@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.ServiceModel;
 using Moq;
@@ -182,5 +183,46 @@ public sealed class RetryPolicyMutationTests
             Assert.NotNull(waited);
             Assert.InRange(waited!.Value, TimeSpan.Zero, TimeSpan.FromMilliseconds(100));
         }
+    }
+
+    [Fact]
+    public void Execute_WaitsARetryAfterOfExactlyMaxDelay()
+    {
+        // MaxDelay is the longest wait the policy accepts, itself included.
+        int calls = 0;
+        List<TimeSpan> waits = [];
+
+        int result = RetryPolicy.Execute(Ctx,
+            () => { calls++; if (calls == 1) { throw Throttled(RetryPolicy.MaxDelay); } return 4; },
+            retryOnTimeout: false,
+            maxAttempts: 2,
+            initialDelayMs: 0,
+            maxElapsed: null,
+            sleep: waits.Add);
+
+        Assert.Equal(4, result);
+        Assert.Equal(new[] { RetryPolicy.MaxDelay }, waits);
+    }
+
+    [Fact]
+    public void Execute_FirstBackoff_CanReachTheInitialDelay()
+    {
+        // Full jitter draws the wait from [0, initialDelayMs], both ends included: with a 1 ms initial delay, 1 ms
+        // comes up about every other draw (a draw that never reaches it in 200 runs has a 2^-200 chance).
+        List<TimeSpan> waits = [];
+        for (int run = 0; run < 200; run++)
+        {
+            int calls = 0;
+            RetryPolicy.Execute(Ctx,
+                () => { calls++; if (calls == 1) { throw Fault("throttled", NumberOfRequestsCode); } return run; },
+                retryOnTimeout: false,
+                maxAttempts: 2,
+                initialDelayMs: 1,
+                maxElapsed: null,
+                sleep: waits.Add);
+        }
+
+        Assert.Contains(TimeSpan.FromMilliseconds(1), waits);
+        Assert.All(waits, w => Assert.InRange(w, TimeSpan.Zero, TimeSpan.FromMilliseconds(1)));
     }
 }
