@@ -597,4 +597,65 @@ public sealed class PluginBaseMutationTests
         Assert.Equal("Plugin execution stopped to prevent recursion.", ex.Message);
         Assert.Contains("Depth guard triggered. Depth=2, MaxDepth=1", builder.TraceCapture.Traces);
     }
+
+    // ---- The handler report to the test harness -------------------------------------------------------------------
+
+    // The Vela.Testing pipeline registers an IHandlerObserver in the plug-in's service provider; Dataverse never does.
+    private sealed class RecordingObserver : IHandlerObserver
+    {
+        public int Invoked { get; private set; }
+
+        public List<string> Skipped { get; } = [];
+
+        public void HandlerInvoked() => Invoked++;
+
+        public void HandlerSkipped(string reason) => Skipped.Add(reason);
+    }
+
+    private sealed class ObservedProvider(IServiceProvider inner, IHandlerObserver observer) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType == typeof(IHandlerObserver) ? observer : inner.GetService(serviceType);
+    }
+
+    [Fact]
+    public void A_plugin_that_overrides_the_dispatch_reports_its_handler_call()
+    {
+        // ExecuteDataversePlugin is the handler of a plain PluginBase, so Execute reports the call itself.
+        RecordingObserver observer = new RecordingObserver();
+        BarePlugin plugin = new BarePlugin(null, null);
+
+        plugin.Execute(new ObservedProvider(UpdatePost().BuildServiceProvider(), observer));
+
+        Assert.True(plugin.Ran);
+        Assert.Equal(1, observer.Invoked);
+        Assert.Empty(observer.Skipped);
+    }
+
+    [Fact]
+    public void A_handler_skipped_for_another_relationship_is_reported_with_its_reason()
+    {
+        RecordingObserver observer = new RecordingObserver();
+        ScopedAssociatePlugin plugin = new ScopedAssociatePlugin();
+
+        plugin.Execute(new ObservedProvider(Associate("account_partners").BuildServiceProvider(), observer));
+
+        Assert.False(plugin.Ran);
+        Assert.Equal(0, observer.Invoked);
+        Assert.Equal("Vela: relationship outside the step's ForRelationship scope; nothing to run.", Assert.Single(observer.Skipped));
+    }
+
+    [Fact]
+    public void An_unmatched_stage_outside_the_enum_is_reported_by_its_value()
+    {
+        // A stage value PluginStages does not name (here 25) is written as the number, not as an empty name.
+        NamedHandlerPlugin plugin = new NamedHandlerPlugin(traceEntry: true);
+        IServiceProvider provider = PluginContext.For<TestAccount>()
+            .OnUpdate().Stage((PluginStages)25).Sync()
+            .WithTarget(new TestAccount { Id = Guid.NewGuid(), Name = "Acme" })
+            .BuildServiceProvider();
+
+        InvalidPluginExecutionException ex = Assert.Throws<InvalidPluginExecutionException>(() => plugin.Execute(provider));
+
+        Assert.Equal($"Plugin '{typeof(NamedHandlerPlugin).FullName}' has no registered step matching message 'Update', stage 25, mode Synchronous on entity 'account'.", ex.Message);
+    }
 }
