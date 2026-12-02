@@ -103,7 +103,7 @@ unless noted.
 | `cli-steps` | `DataverseRegistration.Steps.cs` | 90.5% | 88 |
 | `cli-scanner` | `PackageScanner.cs` | 84.2% (2026-10-11; the 2026-11-23 job hit its timeout) | 82 |
 | `security-cli` | `RoleGenerator.cs` and `RolePrivilegeMapper.cs` | 90.3% | 85 |
-| `analyzers` | the whole `Vela.Analyzers` project (rules and image projection generator) | about 86.3% (earlier run; the 2026-11-23 job hit its timeout) | 85 |
+| `analyzers` | the `Vela.Analyzers` project (rules and image projection generator), except the files it links from `Vela.Plugins` (`StepImageRules.cs`, `SdkMessageNames.cs`) | 85.3% (2026-11-30, the first full run) | 85 |
 | `plugins-steps` | `Vela.Plugins/Steps`, except the generated `StepApi.cs` / `StepBuilder.Impl.cs` and the `SdkMessageNames.cs` data table | 85.1% | 80 |
 | `plugins-context` | `Vela.Plugins/Context` | 92.0% | 89 |
 | `plugins-services` | `Vela.Plugins/DI`, `Caching`, `Localization` | 86.1% | 84 |
@@ -113,11 +113,13 @@ unless noted.
 
 Notes on the scores:
 
-- **`analyzers` has no full Windows score yet.** Its 2026-10-11 job timed out, and so did its 2026-11-23 job.
-  `plugins-steps`, whose 2026-10-11 job lost the runner, has one since 2026-11-23. The `analyzers` timeout has since gone from
-  45 to 180 minutes, then to 360 (the most a GitHub-hosted job may run) after the 2026-11-23 run also stopped it at
-  180; `diff-engine` (done in 28 of its 30 minutes) went to 60, and so did `cli-scanner`, whose 2026-11-23 jobs hit
-  their 30 minutes (the Debug build and the initial run of the 2,265 CLI tests take about 5 of them).
+- **`analyzers` completed its first full run on 2026-11-30** (in about 4 hours of its 360 minutes, on a
+  GitHub-hosted runner), at 74.02%: the area also mutated `SdkMessageNames.cs`, the request-name table that
+  `Vela.Analyzers` links from `Vela.Plugins` and `plugins-steps` excludes, and 359 of its 374 mutants are string
+  literals no test pins short of restating the table. The area now excludes it too; the same run scores 85.3% without
+  it. Its 2026-10-11 and 2026-11-23 jobs had timed out. `diff-engine` (done in 28 of its 30 minutes) went to 60, and so
+  did `cli-scanner`, whose 2026-11-23 jobs hit their 30 minutes (the Debug build and the initial run of the 2,265 CLI
+  tests take about 5 of them).
 - **The `net462` areas** (the harness, security and plugin-runtime areas) are measured only on Windows.
 - **Some CLI methods are excluded** with a `// Stryker disable all` block where a real `ServiceClient` cannot run
   offline (the live-connection methods of `cli-reader`).
