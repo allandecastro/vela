@@ -10,6 +10,10 @@ stryker-config:
     # Linked from Vela.Plugins (one table of image rules for the runtime, VELA007 and the CLI); its mutants are
     # owned and measured by the plugins-steps area.
     - "!**/StepImageRules.cs"
+    # Also linked from Vela.Plugins (VELA008 compares sdkmessages): a data table of ~170 request names that plugins-steps
+    # excludes too, since a test could only pin its string literals by restating it. Mutated here, its ~370 surviving
+    # literals took the weekly score of 2026-11-30 to 74.02% (85.30% without it).
+    - "!**/SdkMessageNames.cs"
   reporters: [cleartext, markdown, html, json]
   thresholds:
     high: 90
