@@ -174,6 +174,46 @@ namespace Demo
             Expected("_legacy", MutablePluginStateAnalyzer.ReadOnlyMutableCollection, 3));
     }
 
+    // Every mutable collection of the generic and non-generic System.Collections families, one at a time
+    // (PriorityQueue is not in the test's reference assemblies).
+    [Theory]
+    [InlineData("List<int>")]
+    [InlineData("Dictionary<int, int>")]
+    [InlineData("HashSet<int>")]
+    [InlineData("SortedDictionary<int, int>")]
+    [InlineData("SortedList<int, int>")]
+    [InlineData("SortedSet<int>")]
+    [InlineData("LinkedList<int>")]
+    [InlineData("Queue<int>")]
+    [InlineData("Stack<int>")]
+    [InlineData("ICollection<int>")]
+    [InlineData("IList<int>")]
+    [InlineData("IDictionary<int, int>")]
+    [InlineData("ISet<int>")]
+    [InlineData("ArrayList")]
+    [InlineData("Hashtable")]
+    [InlineData("Queue")]
+    [InlineData("Stack")]
+    [InlineData("SortedList")]
+    [InlineData("IList")]
+    [InlineData("IDictionary")]
+    public async Task Flags_a_readonly_field_of_each_mutable_collection_type(string type)
+    {
+        string code = Harness + @"
+namespace Demo
+{
+    using System.Collections;
+    using System.Collections.Generic;
+    using Microsoft.Xrm.Sdk;
+    public class MyPlugin : IPlugin
+    {
+        private readonly " + type + @" {|#0:_items|} = null!;
+        public void Execute(System.IServiceProvider sp) { }
+    }
+}";
+        await Verify.VerifyAnalyzerAsync(code, Expected("_items", MutablePluginStateAnalyzer.ReadOnlyMutableCollection));
+    }
+
     [Fact]
     public async Task Flags_a_readonly_field_holding_a_mutable_non_generic_object_model_or_specialized_collection()
     {
