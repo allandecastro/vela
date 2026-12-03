@@ -32,8 +32,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
-- The **AI layer** section follows vela-agentic v0.8.1: see its
-  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.8.1).
+- The **AI layer** section follows vela-agentic v0.9.0: see its
+  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.9.0).
 - The **AI agents** section of the documentation site is now **AI layer**, at `/vela/ai-layer/` (it was
   `/vela/agents/`): it covers the whole vela-agentic pack (skills, agents, hooks, the build loop), not only its
   agents.
