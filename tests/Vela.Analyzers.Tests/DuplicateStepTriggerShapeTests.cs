@@ -201,4 +201,40 @@ namespace Demo
                 .WithLocation(0)
                 .WithArguments("message 'update' at postoperation (async)"));
     }
+
+    // A chain VELA008 cannot read is left out of the comparison: two such chains are not a duplicate, even when they
+    // would read the same.
+    [Theory]
+    [InlineData("WithStepKey(Dynamic)", "private static readonly string Dynamic = \"same\";")]
+    [InlineData("ForRelationship(Dynamic)", "private static readonly string Dynamic = \"account_contacts\";")]
+    [InlineData("FilterOn(Selector)", "private static readonly Expression<Func<Account, object>> Selector = a => a.Name;")]
+    public async Task Does_not_compare_two_chains_it_cannot_read(string modifier, string field)
+    {
+        string trigger = modifier.StartsWith("ForRelationship", System.StringComparison.Ordinal) ? "OnAssociate" : "OnUpdate";
+        string code = InRegister(
+            trigger + "().PostOperation().Sync()." + modifier,
+            trigger + "().PostOperation().Sync()." + modifier).Replace(
+            "public void RegisterPluginSteps()",
+            field + "\n        public void RegisterPluginSteps()");
+        await Verify.VerifyAnalyzerAsync(code);
+    }
+
+    [Fact]
+    public async Task Flags_two_steps_with_the_same_all_columns_image()
+    {
+        // WithPreImage() with no column takes every column: two such steps carry the same image.
+        string code = InRegister(
+            "OnUpdate().PostOperation().Sync().FilterOn(a => a.Name).WithPreImage()",
+            "{|#0:OnUpdate|}().PostOperation().Sync().FilterOn(a => a.Name).WithPreImage()");
+        await Verify.VerifyAnalyzerAsync(code, Expected());
+    }
+
+    [Fact]
+    public async Task Flags_two_steps_with_the_same_images_declared_in_another_order()
+    {
+        string code = InRegister(
+            "OnUpdate().PostOperation().Sync().FilterOn(a => a.Name).WithPreImage(a => a.Name).WithPreImage(\"Other\", a => a.Phone)",
+            "{|#0:OnUpdate|}().PostOperation().Sync().FilterOn(a => a.Name).WithPreImage(\"Other\", a => a.Phone).WithPreImage(a => a.Name)");
+        await Verify.VerifyAnalyzerAsync(code, Expected());
+    }
 }
