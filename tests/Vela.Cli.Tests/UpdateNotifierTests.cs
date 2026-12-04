@@ -1,11 +1,43 @@
 using System;
+using System.IO;
 using Vela.Cli;
 using Xunit;
 
 namespace Vela.Cli.Tests;
 
+[Collection("ConfigDir")]
 public class UpdateNotifierTests
 {
+    [Theory]
+    [InlineData("plan", true)]
+    [InlineData("update", false)] // the running process is still the old version, the new one is installed
+    public void MaybeNotify_is_silent_after_an_update(string command, bool expected)
+    {
+        string dir = Directory.CreateTempSubdirectory("vela-notice-").FullName;
+        string? configDir = Environment.GetEnvironmentVariable("VELA_CONFIG_DIR");
+        string? optOut = Environment.GetEnvironmentVariable("VELA_NO_UPDATE_CHECK");
+        TextWriter stderr = Console.Error;
+        using StringWriter written = new();
+        try
+        {
+            Environment.SetEnvironmentVariable("VELA_CONFIG_DIR", dir);
+            Environment.SetEnvironmentVariable("VELA_NO_UPDATE_CHECK", null);
+            UserConfig.SetUpdateCheckState(DateTimeOffset.UtcNow, "0.34.1"); // fresh cache: no network call
+            Console.SetError(written);
+
+            UpdateNotifier.MaybeNotify(command, "0.34.0", isJsonOutput: false);
+        }
+        finally
+        {
+            Console.SetError(stderr);
+            Environment.SetEnvironmentVariable("VELA_CONFIG_DIR", configDir);
+            Environment.SetEnvironmentVariable("VELA_NO_UPDATE_CHECK", optOut);
+            Directory.Delete(dir, recursive: true);
+        }
+
+        Assert.Equal(expected, written.ToString().Contains("0.34.1 (you have 0.34.0)"));
+    }
+
     [Theory]
     [InlineData("0.1.26", "0.1.27", true)]
     [InlineData("0.1.26", "1.0.0", true)]

@@ -78,8 +78,8 @@ when the update cannot replace it, `vela update` asks you to run `dotnet tool up
 shell.
 
 After a command runs, the CLI checks nuget.org at most once a day and, when a newer version exists, prints a one-line
-notice to stderr. The check never blocks or fails a command and is skipped for `--json` output. Set
-`VELA_NO_UPDATE_CHECK` to turn it off.
+notice to stderr. The check never blocks or fails a command and is skipped for `--json` output and after
+`vela update`. Set `VELA_NO_UPDATE_CHECK` to turn it off.
 
 ## Behind a proxy
 
