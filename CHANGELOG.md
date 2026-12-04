@@ -25,6 +25,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (CLI)
+
+- `vela update` no longer ends with a notice that offers the version it just installed.
+
 ### Docs
 
 - The **AI layer** section follows vela-agentic v0.9.0: see its

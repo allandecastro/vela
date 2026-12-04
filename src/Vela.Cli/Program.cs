@@ -79,9 +79,9 @@ int exitCode = command switch
     _ => Fail($"Unknown command '{effectiveArgs[0]}'.", ExitInvalidArguments)
 };
 
-// After the command runs, best-effort notice if a newer CLI is on nuget.org (throttled, silent for --json / dev
-// builds / VELA_NO_UPDATE_CHECK). Never affects the command's exit code.
-UpdateNotifier.MaybeNotify(ToolInfo.Version, commandArgs.Any(a => string.Equals(a, "--json", StringComparison.OrdinalIgnoreCase)));
+// After the command runs, best-effort notice if a newer CLI is on nuget.org (throttled, silent for --json / update /
+// dev builds / VELA_NO_UPDATE_CHECK). Never affects the command's exit code.
+UpdateNotifier.MaybeNotify(command, ToolInfo.Version, commandArgs.Any(a => string.Equals(a, "--json", StringComparison.OrdinalIgnoreCase)));
 
 return exitCode;
 

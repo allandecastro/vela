@@ -8,8 +8,8 @@ namespace Vela.Cli;
 /// Best-effort "a newer Vela.Cli is available" notice printed to stderr after a command runs. A global .NET tool
 /// cannot update itself, so this only points at <c>dotnet tool update -g Vela.Cli</c>. The nuget.org check is
 /// throttled to once per <see cref="CheckInterval"/> (the result is cached in the user config), never blocks or
-/// fails a command, and is silent for machine output (<c>--json</c>), a dev build, or when
-/// <c>VELA_NO_UPDATE_CHECK</c> is set.
+/// fails a command, and is silent for machine output (<c>--json</c>), after <c>vela update</c>, for
+/// a dev build, or when <c>VELA_NO_UPDATE_CHECK</c> is set.
 /// </summary>
 internal static class UpdateNotifier
 {
@@ -20,16 +20,18 @@ internal static class UpdateNotifier
     /// Prints an upgrade notice to stderr when a newer stable version exists. Best-effort: any failure (offline,
     /// parse, IO) is swallowed so the command's own result is never affected.
     /// </summary>
-    public static void MaybeNotify(string currentVersion, bool isJsonOutput)
+    public static void MaybeNotify(string command, string currentVersion, bool isJsonOutput)
     {
         try
         {
+            // After `update`, this process is still the old version: the notice would offer the version just installed.
             if (isJsonOutput
+                || command == "update"
                 || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("VELA_NO_UPDATE_CHECK"))
                 || !Version.TryParse(currentVersion, out Version? current)
                 || current == new Version(0, 0, 0))
             {
-                return; // machine output, opted out, or a local/dev build with no real version
+                return; // machine output, just updated, opted out, or a local/dev build with no real version
             }
 
             string? latest = GetLatestVersion();
