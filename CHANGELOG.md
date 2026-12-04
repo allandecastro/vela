@@ -25,11 +25,6 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Fixed (CLI)
-
-- `vela help --json` and the exit code table list every cause of exit `4` on `plan` and `apply`: a step on a bound
-  Custom API with another table than the bound one, and a plugin package whose set of assemblies changed, were missing.
-
 ### Docs
 
 - The **AI layer** section follows vela-agentic v0.9.0: see its
@@ -38,6 +33,13 @@ All notable changes to Vela are documented here. The format is based on
   `/vela/agents/`): it covers the whole vela-agentic pack (skills, agents, hooks, the build loop), not only its
   agents.
 - Clicking a diagram on the documentation site shows it full screen; click again or press Escape to close it.
+
+## [0.34.1] - 2026-12-04 (Vela.Cli)
+
+### Fixed
+
+- `vela help --json` and the exit code table list every cause of exit `4` on `plan` and `apply`: a step on a bound
+  Custom API with another table than the bound one, and a plugin package whose set of assemblies changed, were missing.
 
 ## [0.34.0] - 2026-11-26 (Vela.Cli)
 
