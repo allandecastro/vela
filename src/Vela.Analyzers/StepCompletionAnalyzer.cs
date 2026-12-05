@@ -20,6 +20,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Step registration is missing Handle(...)",
             messageFormat: "This step never binds a handler; end the chain with .Handle(...)",
             category: "Vela.Usage",

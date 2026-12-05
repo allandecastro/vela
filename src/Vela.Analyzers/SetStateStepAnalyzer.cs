@@ -22,6 +22,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "A step on SetState never fires",
             messageFormat: "A step on SetState never fires: Dataverse runs a state change as SetStateDynamicEntity. Drop [SdkMessage(\"SetState\")] from '{0}' (On<SetStateRequest>() registers on SetStateDynamicEntity), or register on OnUpdate().FilterOn(statecode).",
             category: "Vela.Reliability",

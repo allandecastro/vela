@@ -25,6 +25,12 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added (Framework)
+
+- Every Vela diagnostic links to its section of the analyzers reference
+  (`https://allandecastro.github.io/vela/reference/analyzers.html#vela013`): the rule id is clickable in the IDE, and
+  the build output and the SARIF log show the link.
+
 ### Fixed (Framework)
 
 - VELA020 (Create/Update step missing `FilterOn(...)`) reports a step whose handler takes the generated

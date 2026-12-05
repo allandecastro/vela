@@ -26,6 +26,7 @@ namespace Vela.Analyzers
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Label longer than Dataverse stores",
             messageFormat: "{0} has {1} characters (Dataverse stores at most {2})",
             category: Category,
@@ -35,6 +36,7 @@ namespace Vela.Analyzers
 
         internal static readonly DiagnosticDescriptor StepRule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Label longer than Dataverse stores",
             messageFormat: "The step description has {0} characters, but Dataverse stores at most {1} once Vela appends its {2}-character step-key marker",
             category: Category,

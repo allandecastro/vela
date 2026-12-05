@@ -27,6 +27,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "HasChanged without a registered pre-image",
             messageFormat: "'{0}' requires a registered pre-image, but the step that runs this handler has no WithPreImage(...); it will throw at runtime",
             category: "Vela.Usage",
@@ -38,6 +39,7 @@ namespace Vela.Analyzers
         // pre-image value reads as null and the column looks changed whenever the Target carries it.
         private static readonly DiagnosticDescriptor ColumnRule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "HasChanged without a registered pre-image",
             messageFormat: "'{0}' compares column '{1}', which the step's WithPreImage(...) does not capture; its previous value reads as null, so it looks changed whenever it is set",
             category: "Vela.Usage",

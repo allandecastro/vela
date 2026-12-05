@@ -23,6 +23,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Empty catch in a plugin",
             messageFormat: "This empty catch swallows the exception, so the failure disappears silently; rethrow it, trace it, or comment why it is ignored",
             category: "Vela.Reliability",

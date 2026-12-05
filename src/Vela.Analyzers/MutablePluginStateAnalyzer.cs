@@ -62,6 +62,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Mutable plugin state",
             messageFormat: "'{0}' is {1}: mutable state on a plugin type, which the sandbox reuses across executions, so it leaks state and races",
             category: "Vela.Reliability",

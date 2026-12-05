@@ -22,6 +22,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "A message with a typed trigger is registered through it",
             messageFormat: "{0} has a typed trigger: register the step with {1}() instead of {2}<{3}>(); {2}<TRequest>() is only for messages without one",
             category: "Vela.Usage",

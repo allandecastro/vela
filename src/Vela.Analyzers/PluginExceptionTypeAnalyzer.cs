@@ -22,6 +22,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Throw InvalidPluginExecutionException",
             messageFormat: "Throw InvalidPluginExecutionException from a plugin instead of '{0}', so the message reaches the caller",
             category: "Vela.Usage",
