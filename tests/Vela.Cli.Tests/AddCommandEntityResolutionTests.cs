@@ -74,9 +74,9 @@ public class AddCommandEntityResolutionTests
     {
         RunInSolution((plugins, pluginsDir, _, _, stderr) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuard", "--entity", "Account", "--message", "Delete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Delete", "--project", plugins]));
 
-            Assert.Contains("EntityPluginBase<Account>", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountGuard.cs")));
+            Assert.Contains("EntityPluginBase<Account>", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountGuardPlugin.cs")));
             Assert.DoesNotContain("--entity", stderr());
         });
     }
@@ -86,9 +86,9 @@ public class AddCommandEntityResolutionTests
     {
         RunInSolution((plugins, pluginsDir, _, _, stderr) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuard", "--entity", "ACCOUNT", "--message", "Delete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "ACCOUNT", "--message", "Delete", "--project", plugins]));
 
-            Assert.Contains("EntityPluginBase<Account>", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountGuard.cs")));
+            Assert.Contains("EntityPluginBase<Account>", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountGuardPlugin.cs")));
             Assert.Contains("Note: --entity 'ACCOUNT' resolved to the early-bound class 'Account'", stderr());
         });
     }
@@ -99,10 +99,10 @@ public class AddCommandEntityResolutionTests
     {
         RunInSolution((plugins, pluginsDir, _, _, _) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuard", "--entity", "Account", "--message", "Delete", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountGuard", "--entity", "account", "--message", "Update", "--filtering-attributes", "name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Delete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountGuardPlugin", "--entity", "account", "--message", "Update", "--filtering-attributes", "name", "--project", plugins]));
 
-            Assert.Contains(".FilterOn(e => e.Name)", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountGuard.cs")));
+            Assert.Contains(".FilterOn(e => e.Name)", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountGuardPlugin.cs")));
         });
     }
 
@@ -111,10 +111,10 @@ public class AddCommandEntityResolutionTests
     {
         RunInSolution((plugins, _, tests, testsDir, _) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuard", "--entity", "Account", "--message", "Delete", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountGuard", "--entity", "account", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Delete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountGuardPlugin", "--entity", "account", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountGuardTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountGuardPluginTests.cs"));
             Assert.Contains("pipeline.Seed(new Account { Id = id });", content);
             Assert.DoesNotContain("new account", content);
         });

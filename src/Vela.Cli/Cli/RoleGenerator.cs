@@ -65,7 +65,8 @@ public static class RoleGenerator
         sb.AppendLine("    /// unit, so plugin logic matches role membership on role.parentrootroleid == Roles.XId. <c>XId</c> is the same");
         sb.AppendLine("    /// across environments only when the role ships in a solution (a role created by hand in each org gets a");
         sb.AppendLine("    /// different id). For a system role, compare on role.roletemplateid with <c>XTemplateId</c>, which is stable");
-        sb.AppendLine("    /// across orgs.");
+        sb.AppendLine("    /// across orgs. Give the harness that template id too, or a plugin that compares on it finds no match in a");
+        sb.AppendLine("    /// test: <c>s.Role(Roles.XName, Roles.XId, Roles.XTemplateId, Roles.X)</c>.");
         sb.AppendLine("    /// </summary>");
         sb.AppendLine("    public static class Roles");
         sb.AppendLine("    {");

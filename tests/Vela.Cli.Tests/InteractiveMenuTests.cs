@@ -93,9 +93,9 @@ public class InteractiveMenuTests
     [Fact]
     public void ComposeAddArgs_Plugin_IncludesEntityAndMessage()
     {
-        string[] args = InteractiveMenu.ComposeAddArgs("plugin", "AccountValidator", "Account", "Update", null, null, function: false, filteringAttributes: "Name,Telephone1");
+        string[] args = InteractiveMenu.ComposeAddArgs("plugin", "AccountValidatorPlugin", "Account", "Update", null, null, function: false, filteringAttributes: "Name,Telephone1");
 
-        Assert.Equal(["plugin", "AccountValidator", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name,Telephone1"], args);
+        Assert.Equal(["plugin", "AccountValidatorPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name,Telephone1"], args);
     }
 
     [Fact]
@@ -135,9 +135,9 @@ public class InteractiveMenuTests
     [Fact]
     public void ComposeAddArgs_Step_IncludesHandler()
     {
-        string[] args = InteractiveMenu.ComposeAddArgs("step", "AccountRouter", "Account", "Update", "HandleUpdate", null, function: false);
+        string[] args = InteractiveMenu.ComposeAddArgs("step", "AccountRouterPlugin", "Account", "Update", "HandleUpdate", null, function: false);
 
-        Assert.Equal(["step", "AccountRouter", "--entity", "Account", "--message", "Update", "--handler", "HandleUpdate"], args);
+        Assert.Equal(["step", "AccountRouterPlugin", "--entity", "Account", "--message", "Update", "--handler", "HandleUpdate"], args);
     }
 
     [Fact]

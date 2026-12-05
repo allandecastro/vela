@@ -36,7 +36,7 @@ public class AddCommandSetStateNoteTests
             File.WriteAllText(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><RootNamespace>Acme.Plugins</RootNamespace></PropertyGroup></Project>");
 
             string note = CaptureError(() => Assert.Equal(0,
-                AddCommand.Run(["plugin", "AccountState", "--entity", "Account", "--message", "SetStateDynamicEntity", "--project", project])));
+                AddCommand.Run(["plugin", "AccountStatePlugin", "--entity", "Account", "--message", "SetStateDynamicEntity", "--project", project])));
 
             Assert.Contains(AddCommand.SetStateDeprecatedNote, note);
         }

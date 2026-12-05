@@ -65,13 +65,18 @@ public class ProjectScaffolderConsoleTests
                 Console.SetOut(original);
             }
 
-            const string Models = "vela models --entities account --out src/Zava.Shared/Models/Generated --namespace Zava.Shared.Models.Generated --interactive";
+            // The same command everywhere, by --project. The README and the next steps are for a human and sign in through
+            // the browser; the AGENTS.md is for an agent, which has no screen and uses the ambient credential.
+            const string Models = "vela models --entities account --project src/Zava.Shared/Zava.Shared.csproj";
             string readme = File.ReadAllText(Path.Combine(temp, "ZavaSales", "README.md"));
             string agents = File.ReadAllText(Path.Combine(temp, "ZavaSales", "AGENTS.md"));
+            Assert.Contains(Models + " --interactive", readme);
+            Assert.Contains(Models + " --interactive", captured.ToString());
+            Assert.Contains(Models + "\n", agents.Replace("\r\n", "\n"));
+            Assert.DoesNotContain("--interactive", agents);
             foreach (string text in new[] { readme, agents, captured.ToString() })
             {
-                Assert.Contains(Models, text);
-                Assert.DoesNotContain("--project src/Zava.Shared", text);
+                Assert.DoesNotContain("--out src/Zava.Shared", text);
             }
         });
     }

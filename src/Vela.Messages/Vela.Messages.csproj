@@ -9,7 +9,7 @@
     <PackageId>Vela.Messages</PackageId>
     <Version>0.0.0-local</Version>
     <Title>Vela.Messages — typed Dataverse request/response contracts</Title>
-    <Description>Lightweight, SDK-only base types (TypedRequest / TypedResponse) that Vela typed message and Custom API request/response classes derive from. Multi-targets net462 (plugins) and net10.0 (clients) so a generated Custom API contract compiles wherever it is called from.</Description>
+    <Description>Lightweight, SDK-only base types (TypedRequest / TypedResponse) that Vela typed message and Custom API request/response classes derive from, and the localized message source types (IMessageSource, DictionaryMessageSource) a Shared project holds its message texts in. Multi-targets net462 (plugins) and net10.0 (clients) so a generated Custom API contract compiles wherever it is called from.</Description>
   </PropertyGroup>
 
   <!-- net462: the plugin sandbox provides the SDK at runtime; reference assemblies for compilation only. -->

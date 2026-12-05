@@ -84,9 +84,9 @@ With a Dataverse environment and an existing solution (here `ZavaSales`, publish
 
 ```bash
 vela init --name ZavaSales --prefix Zava --publisher-prefix zava --solution ZavaSales && cd ZavaSales   # minimal; --samples adds examples
-vela models --entities account --out src/Zava.Shared/Models/Generated --namespace Zava.Shared.Models.Generated --interactive
-vela add plugin AccountValidator --entity Account --filtering-attributes Name --project src/Zava.Plugins
-vela add test AccountValidator --entity Account --project tests/Zava.Plugins.Tests
+vela models --entities account --project src/Zava.Shared/Zava.Shared.csproj --interactive
+vela add plugin --entity Account --filtering-attributes Name --project src/Zava.Plugins
+vela add test AccountPlugin --entity Account --project tests/Zava.Plugins.Tests
 dotnet build ZavaSales.sln -c Release                                   # packs the plugin package into artifacts/
 vela plan  --packages-dir artifacts --solution ZavaSales --interactive  # read-only preview
 vela apply --packages-dir artifacts --solution ZavaSales --interactive  # asks before writing

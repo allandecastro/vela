@@ -15,9 +15,9 @@ dotnet tool install --global Vela.Cli
 # 2. Scaffold a minimal solution, generate the Account model, then add a plugin and its test
 vela init --name ZavaSales --prefix Zava --publisher-prefix zava --solution ZavaSales
 cd ZavaSales
-vela models --entities account --out src/Zava.Shared/Models/Generated --namespace Zava.Shared.Models.Generated --interactive
-vela add plugin AccountValidator --entity Account --filtering-attributes Name --project src/Zava.Plugins
-vela add test AccountValidator --entity Account --project tests/Zava.Plugins.Tests
+vela models --entities account --project src/Zava.Shared/Zava.Shared.csproj --interactive
+vela add plugin --entity Account --filtering-attributes Name --project src/Zava.Plugins
+vela add test AccountPlugin --entity Account --project tests/Zava.Plugins.Tests
 
 # 3. Build (the build packs the plugin package into artifacts/), then run the tests
 dotnet build ZavaSales.sln -c Release
@@ -43,11 +43,11 @@ Custom APIs, services and their tests instead. See [Initialize a solution](initi
 **Model.** `vela models` connects to the environment and writes the early-bound `Account` class into `Zava.Shared`.
 The plugin and its test use it.
 
-**Plugin.** `vela add plugin` writes `src/Zava.Plugins/Account/Plugins/AccountValidator.cs`: a Create PostOperation
+**Plugin.** `vela add plugin` writes `src/Zava.Plugins/Account/Plugins/AccountPlugin.cs`: a Create PostOperation
 step filtered on `Name`, with a `HandleCreate` handler for your logic. `--message`, `--stage` and `--handler` change
 those defaults. See [Add a component (`vela add`)](../guides/add.md).
 
-**Test.** `vela add test` writes `tests/Zava.Plugins.Tests/Account/Plugins/AccountValidatorTests.cs`. It drives the
+**Test.** `vela add test` writes `tests/Zava.Plugins.Tests/Account/Plugins/AccountPluginTests.cs`. It drives the
 plugin through `PluginPipeline`, which simulates the Dataverse pipeline in memory: one test asserts that the step fires, and a skipped
 one is the skeleton for asserting what the plugin does. `dotnet test` runs .NET Framework tests on Windows only; on
 macOS and Linux, run them with Mono (see [Install](install.md#prerequisites)).

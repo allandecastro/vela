@@ -35,7 +35,7 @@ public class AddCommandFilteringWarningTests
                 "public sealed class Account : Entity\n{\n    [AttributeLogicalName(\"name\")]\n    public string? Name\n    {\n        get; set;\n    }\n}\n");
 
             Console.SetError(capture);
-            int exit = AddCommand.Run(["plugin", "AccountWarn", "--entity", "Account", "--message", "Update", "--filtering-attributes", "name", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountWarnPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "name", "--project", project]);
             Console.SetError(original);
 
             // When the model is available, a wrong-case value is corrected to the real property so the emitted
@@ -45,7 +45,7 @@ public class AddCommandFilteringWarningTests
             Assert.Contains("filtering attribute 'name'", note);
             Assert.Contains("corrected to 'Name'", note);
 
-            string content = File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountWarn.cs"));
+            string content = File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountWarnPlugin.cs"));
             Assert.Contains(".FilterOn(e => e.Name)", content);
         }
         finally
@@ -71,9 +71,9 @@ public class AddCommandFilteringWarningTests
             "public sealed class Account : Entity\n{\n    [AttributeLogicalName(\"telephone1\")]\n    [MaxLength(50)]\n    public string? MainPhone\n    {\n        get; set;\n    }\n}\n",
             (project, pluginsDir, stderr) =>
             {
-                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountPhone", "--entity", "Account", "--message", "Update", "--filtering-attributes", "telephone1", "--project", project]));
+                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountPhonePlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "telephone1", "--project", project]));
                 Assert.Contains("corrected to 'MainPhone'", stderr());
-                Assert.Contains(".FilterOn(e => e.MainPhone)", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountPhone.cs")));
+                Assert.Contains(".FilterOn(e => e.MainPhone)", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountPhonePlugin.cs")));
             });
     }
 
@@ -85,8 +85,8 @@ public class AddCommandFilteringWarningTests
             "public sealed class Account : Entity\n{\n    [AttributeLogicalName(\"name\")]\n    public string? Name\n    {\n        get; set;\n    }\n}\n",
             (project, pluginsDir, _) =>
             {
-                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountSlnx", "--entity", "Account", "--message", "Update", "--filtering-attributes", "name", "--project", project]));
-                Assert.Contains(".FilterOn(e => e.Name)", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountSlnx.cs")));
+                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountSlnxPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "name", "--project", project]));
+                Assert.Contains(".FilterOn(e => e.Name)", File.ReadAllText(Path.Combine(pluginsDir, "Account", "Plugins", "AccountSlnxPlugin.cs")));
             });
     }
 
@@ -101,10 +101,10 @@ public class AddCommandFilteringWarningTests
         {
             if (kind == "step")
             {
-                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter", "--entity", "Account", "--message", "Delete", "--project", project]));
+                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouterPlugin", "--entity", "Account", "--message", "Delete", "--project", project]));
             }
 
-            string name = kind == "step" ? "AccountRouter" : "AccountNoModel";
+            string name = kind == "step" ? "AccountRouterPlugin" : "AccountNoModelPlugin";
             string file = Path.Combine(pluginsDir, "Account", "Plugins", $"{name}.cs");
             string before = File.Exists(file) ? File.ReadAllText(file) : string.Empty;
 
@@ -178,7 +178,7 @@ public class AddCommandFilteringWarningTests
                 "public sealed class Account : Entity\n{\n    [AttributeLogicalName(\"name\")]\n    public string? Name\n    {\n        get; set;\n    }\n}\n");
 
             Console.SetError(capture);
-            int exit = AddCommand.Run(["plugin", "AccountOk", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountOkPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]);
             Console.SetError(original);
 
             Assert.Equal(ExitSuccess, exit);

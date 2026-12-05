@@ -192,7 +192,7 @@ internal static class CliCommands
             [
                 ("Options", [
                     new("--name", CliOptionKind.Value, "Solution name (also accepted as the first positional argument).", "SolutionName"),
-                    new("--prefix", CliOptionKind.Value, "Namespace / assembly prefix of the projects.", "Prefix"),
+                    new("--prefix", CliOptionKind.Value, "Namespace / assembly prefix of the projects, in PascalCase (Zava gives Zava.Plugins); distinct from --publisher-prefix (zava).", "Prefix"),
                     new("--publisher-prefix", CliOptionKind.Value, "Dataverse publisher prefix (2-8 chars): names the packages and the sample Custom APIs; written to PROJECT.md.", "prefix"),
                     new("--solution", CliOptionKind.Value, "Unique name of the Dataverse solution every generated package deploys into; written to PROJECT.md (never read by the CLI).", "uniquename"),
                     new("--output", CliOptionKind.Value, "Parent folder: the solution is created in <dir>/<SolutionName> (default: current directory).", "dir", ["-o"]),
@@ -240,7 +240,7 @@ internal static class CliCommands
                     Help]),
             ],
             Notes: [
-                "plugin [<Name>] --entity <ModelType> [--message] [--handler] [--stage] [--mode] [--filtering-attributes] (required for Create/Update(+Multiple)): <Name> defaults to <ModelType>Plugin. An existing file is never edited: the error names the 'vela add step' command that adds the step to it.",
+                "plugin [<Name>] --entity <ModelType> [--message] [--handler] [--stage] [--mode] [--filtering-attributes] (required for Create/Update(+Multiple)): <Name> defaults to <ModelType>Plugin, and a given <Name> is completed to <ModelType><Name>Plugin (prefix and suffix never doubled). An existing file is never edited: the error names the 'vela add step' command that adds the step to it.",
                 "service <Name> [--entity <ModelType>]: without --entity, a service shared by several tables, under Services/.",
                 "customapi <Name> --prefix <publisherprefix> [--entity <ModelType>] [--bound|--global] [--function|--action]: check a solution's prefix with 'vela solution show <solution> --json'.",
                 "test <Name> [--kind plugin|customapi] [--entity] [--message] [--prefix]: run inside the test project (RootNamespace ending in .Tests). An existing test class is completed with the tests of the steps it lacks.",

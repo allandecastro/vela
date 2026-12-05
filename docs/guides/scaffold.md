@@ -28,8 +28,7 @@ ZavaSales/
     Zava.Shared/            # early-bound models and shared services (net48;net10.0); empty until `vela models`
     Zava.Plugins/           # the plugin package project: builds a Dataverse plugin package .nupkg; no plugin until `vela add`
       ProjectServices.cs    #   the assembly's service registrar, empty
-      Messages.cs           #   the project's message keys and their source, empty
-    Zava.Integrations/      # opt-in second plugin package, same two files (add with --integrations)
+    Zava.Integrations/      # opt-in second plugin package, with its own ProjectServices.cs (add with --integrations)
     Zava.WebResources/      # opt-in TypeScript web resources, preview (add with --web-resources)
   tests/
     Zava.Plugins.Tests/     # xUnit tests with Vela.Testing, no connection (omit with --no-tests); empty until `vela add test`
@@ -47,15 +46,15 @@ ZavaSales/
 The minimal solution builds, tests and plans unedited: the package registers nothing, so `vela plan` reports no
 changes, and no demo step is ever deployed.
 
-Each plugin project starts with two assembly-wide files, generated in both modes:
+Each plugin project starts with one assembly-wide file, generated in both modes:
 
 - `ProjectServices.cs`: an empty [`IServiceRegistrar`](dependency-injection.md#share-services-across-the-assembly),
   declared with `[assembly: Vela.DI.VelaServiceRegistrar(typeof(Zava.Plugins.ProjectServices))]`. The services and
   message sources it registers apply to every plugin and Custom API of the assembly, before each one's own
   `ConfigureServices`. It registers nothing until you uncomment or add a line.
-- `Messages.cs`: an empty `ProjectMessages` class for the message key constants and the `DictionaryMessageSource`
-  that holds their texts; register its `Source` in `ProjectServices` once it has a key
-  ([Localized messages](localization.md)).
+
+Message texts are not generated: when the project needs them, keep the keys and their `DictionaryMessageSource` in
+the Shared project and register the source in `ProjectServices` ([Localized messages](localization.md)).
 
 The plugin projects also generate their XML documentation file (`GenerateDocumentationFile`), so a public type or
 member without a `<summary>` is a CS1591 warning; the generated code and the files `vela add` writes document theirs.
@@ -67,9 +66,9 @@ models `vela models` writes there do not document every member. The test project
 `vela models` and `vela plan` connect to your environment; the other commands work offline:
 
 ```powershell
-vela models --entities account --out src/Zava.Shared/Models/Generated --namespace Zava.Shared.Models.Generated --interactive
-vela add plugin AccountValidator --entity Account --filtering-attributes Name --project src/Zava.Plugins
-vela add test AccountValidator --entity Account --project tests/Zava.Plugins.Tests
+vela models --entities account --project src/Zava.Shared/Zava.Shared.csproj --interactive
+vela add plugin --entity Account --filtering-attributes Name --project src/Zava.Plugins
+vela add test AccountPlugin --entity Account --project tests/Zava.Plugins.Tests
 dotnet build ZavaSales.sln -c Release
 dotnet test tests/Zava.Plugins.Tests -c Release   # on Windows; with Mono elsewhere (see Install)
 vela plan --packages-dir artifacts --solution ZavaSales --interactive

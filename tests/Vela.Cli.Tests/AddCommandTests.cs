@@ -63,10 +63,10 @@ public class AddCommandTests
         RunInProject("Acme.Plugins", (project, dir) =>
         {
             string[] filter = AddCommand.RequiresFilter(message) ? ["--filtering-attributes", "Name"] : []; // FilterOn exists only on these
-            int exit = AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", message, .. filter, "--project", project, "--force"]);
+            int exit = AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", message, .. filter, "--project", project, "--force"]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs"));
             Assert.Contains(expectedCall, content);
         });
     }
@@ -102,12 +102,12 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountCustom", "--entity", "Account", "--message", "acme_DoThing", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountCustomPlugin", "--entity", "Account", "--message", "acme_DoThing", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
             // No magic string: the step registers through the request `vela models --custom-apis/--messages`
             // generates, and the handler gets its request-typed context.
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountCustom.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountCustomPlugin.cs"));
             Assert.Contains("RegisterStep().On<acme_DoThingRequest>()", content);
             Assert.Contains("private void Handleacme_DoThing(Handleacme_DoThingContext ctx)", content);
             Assert.DoesNotContain("IMessagePostContext", content);
@@ -139,10 +139,10 @@ public class AddCommandTests
         RunInProject("Acme.Plugins", (project, dir) =>
         {
             string[] filter = AddCommand.RequiresFilter(message) ? ["--filtering-attributes", "Name"] : [];
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", message, "--stage", stage, .. filter, "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", message, "--stage", stage, .. filter, "--project", project]));
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs"));
-            Assert.Contains("public sealed partial class AccountStep(", content);
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs"));
+            Assert.Contains("public sealed partial class AccountStepPlugin(", content);
             Assert.Contains($"                .Handle(Handle{message});", content);
             Assert.Contains($"private void Handle{message}(Handle{message}Context ctx)", content);
             Assert.DoesNotMatch(@"I\w*(Pre|Post)Context<", content);
@@ -157,16 +157,16 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            string pluginPath = Path.Combine(dir, "Account", "Plugins", "AccountRouter.cs");
+            string pluginPath = Path.Combine(dir, "Account", "Plugins", "AccountRouterPlugin.cs");
             Directory.CreateDirectory(Path.GetDirectoryName(pluginPath)!);
             File.WriteAllText(pluginPath, HandlerBasedPlugin);
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountRouter", "--entity", "Account", "--message", message, "--handler", handler, "--stage", "PreOperation", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountRouterPlugin", "--entity", "Account", "--message", message, "--handler", handler, "--stage", "PreOperation", "--project", project]));
 
             string content = File.ReadAllText(pluginPath);
             Assert.Contains($"RegisterStep().{trigger}", content);
             Assert.Contains($"private void {handler}({handler}Context ctx)", content);
-            Assert.Contains("public sealed partial class AccountRouter : EntityPluginBase<Account>", content);
+            Assert.Contains("public sealed partial class AccountRouterPlugin : EntityPluginBase<Account>", content);
             // The existing handler keeps its parameter type.
             Assert.Contains("private void HandleCreate(ILocalPluginContext ctx)", content);
         });
@@ -177,10 +177,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountPre", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountPrePlugin", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountPre.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountPrePlugin.cs"));
             Assert.Contains(".PreOperation()", content);
             Assert.Contains("private void HandleDelete(HandleDeleteContext ctx)", content);
         });
@@ -191,10 +191,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountAsync", "--entity", "Account", "--message", "Delete", "--mode", "Async", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountAsyncPlugin", "--entity", "Account", "--message", "Delete", "--mode", "Async", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountAsync.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountAsyncPlugin.cs"));
             Assert.Contains(".Async()", content);
         });
     }
@@ -204,7 +204,7 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, _) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountBad", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation", "--mode", "Async", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountBadPlugin", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation", "--mode", "Async", "--project", project]);
             Assert.Equal(ExitInvalidArguments, exit);
         });
     }
@@ -214,7 +214,7 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, _) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountBadStage", "--entity", "Account", "--message", "Delete", "--stage", "whenever", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountBadStagePlugin", "--entity", "Account", "--message", "Delete", "--stage", "whenever", "--project", project]);
             Assert.Equal(ExitInvalidArguments, exit);
         });
     }
@@ -224,11 +224,11 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter", "--entity", "Account", "--message", "Delete", "--project", project]));
-            int exit = AddCommand.Run(["step", "AccountRouter", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]);
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouterPlugin", "--entity", "Account", "--message", "Delete", "--project", project]));
+            int exit = AddCommand.Run(["step", "AccountRouterPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountRouter.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountRouterPlugin.cs"));
             Assert.Contains(".FilterOn(e => e.Name)", content);
             Assert.DoesNotContain("// TODO: add .FilterOn", content);
         });
@@ -240,13 +240,13 @@ public class AddCommandTests
         // A Delete config has no FilterOn: emitting one would write a plugin that does not compile.
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["plugin", "AccountDelete", "--entity", "Account", "--message", "Delete", "--filtering-attributes", "Name", "--project", project]));
-            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountDelete.cs")));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["plugin", "AccountDeletePlugin", "--entity", "Account", "--message", "Delete", "--filtering-attributes", "Name", "--project", project]));
+            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountDeletePlugin.cs")));
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter3", "--entity", "Account", "--message", "Delete", "--project", project]));
-            string path = Path.Combine(dir, "Account", "Plugins", "AccountRouter3.cs");
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter3Plugin", "--entity", "Account", "--message", "Delete", "--project", project]));
+            string path = Path.Combine(dir, "Account", "Plugins", "AccountRouter3Plugin.cs");
             string before = File.ReadAllText(path);
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["step", "AccountRouter3", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete2", "--filtering-attributes", "Name", "--project", project]));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["step", "AccountRouter3Plugin", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete2", "--filtering-attributes", "Name", "--project", project]));
             Assert.Equal(before, File.ReadAllText(path));
         });
     }
@@ -269,11 +269,11 @@ public class AddCommandTests
         // An Update step must FilterOn; without --filtering-attributes the step would not build at runtime.
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter2", "--entity", "Account", "--message", "Delete", "--project", project]));
-            string path = Path.Combine(dir, "Account", "Plugins", "AccountRouter2.cs");
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter2Plugin", "--entity", "Account", "--message", "Delete", "--project", project]));
+            string path = Path.Combine(dir, "Account", "Plugins", "AccountRouter2Plugin.cs");
             string before = File.ReadAllText(path);
 
-            int exit = AddCommand.Run(["step", "AccountRouter2", "--entity", "Account", "--message", "Update", "--project", project]);
+            int exit = AddCommand.Run(["step", "AccountRouter2Plugin", "--entity", "Account", "--message", "Update", "--project", project]);
 
             Assert.Equal(ExitInvalidArguments, exit);
             Assert.Equal(before, File.ReadAllText(path));
@@ -290,10 +290,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountBulk", "--entity", "Account", "--message", message, "--filtering-attributes", "Name", "--project", project, "--force"]);
+            int exit = AddCommand.Run(["plugin", "AccountBulkPlugin", "--entity", "Account", "--message", message, "--filtering-attributes", "Name", "--project", project, "--force"]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountBulk.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountBulkPlugin.cs"));
             Assert.Contains(expectedCall, content);
             Assert.Contains(".FilterOn(", content);
         });
@@ -305,10 +305,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountFiltered", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name,Telephone1", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountFilteredPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name,Telephone1", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountFiltered.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountFilteredPlugin.cs"));
             Assert.Contains(".FilterOn(e => e.Name, e => e.Telephone1)", content);
         });
     }
@@ -322,10 +322,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountNoFilter", "--entity", "Account", "--message", message, "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountNoFilterPlugin", "--entity", "Account", "--message", message, "--project", project]);
 
             Assert.Equal(ExitInvalidArguments, exit);
-            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountNoFilter.cs")));
+            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountNoFilterPlugin.cs")));
         });
     }
 
@@ -349,11 +349,11 @@ public class AddCommandTests
             File.WriteAllText(Path.Combine(modelsDir, "Account.cs"),
                 "public sealed class Account : Entity\n{\n    [AttributeLogicalName(\"accountnumber\")]\n    public string? AccountNumber\n    {\n        get; set;\n    }\n\n    [AttributeLogicalName(\"name\")]\n    public string? Name\n    {\n        get; set;\n    }\n}\n");
 
-            int exit = AddCommand.Run(["plugin", "AccountAuto", "--entity", "Account", "--message", "Update", "--project", project]);
+            int exit = AddCommand.Run(["plugin", "AccountAutoPlugin", "--entity", "Account", "--message", "Update", "--project", project]);
 
             // Despite a model with a Name column, no column is auto-selected: the caller must name it.
             Assert.Equal(ExitInvalidArguments, exit);
-            Assert.False(File.Exists(Path.Combine(pluginsDir, "Account", "Plugins", "AccountAuto.cs")));
+            Assert.False(File.Exists(Path.Combine(pluginsDir, "Account", "Plugins", "AccountAutoPlugin.cs")));
         }
         finally
         {
@@ -414,10 +414,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountStep", "--entity", entity, "--message", message, "--project", project, "--force"]);
+            int exit = AddCommand.Run(["plugin", "Step", "--entity", entity, "--message", message, "--project", project, "--force"]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, entity, "Plugins", "AccountStep.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, entity, "Plugins", $"{entity}StepPlugin.cs"));
             Assert.Contains($"RegisterStep().On<{requestType}>()", content);
             Assert.Matches(@"private void (Handle\w+)\(\1Context ctx\)", content);
         });
@@ -446,8 +446,8 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", "Close", "--project", project]));
-            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs")));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", "Close", "--project", project]));
+            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs")));
         });
     }
 
@@ -470,10 +470,10 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            int exit = AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", message, "--project", project, "--force"]);
+            int exit = AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", message, "--project", project, "--force"]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs"));
             Assert.Contains($"RegisterStep().On{message}()", content);
             Assert.DoesNotContain("On<", content);
         });
@@ -569,12 +569,12 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountEol", "--entity", "Account", "--message", "Delete", "--project", project]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountEol", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountEolPlugin", "--entity", "Account", "--message", "Delete", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountEolPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]));
 
             // Generated files must use a single line ending (LF). On a CRLF checkout the raw-string templates
             // and the injected ("\n") step would otherwise mix endings.
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountEol.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountEolPlugin.cs"));
             Assert.DoesNotContain("\r\n", content);
             Assert.DoesNotContain("\r", content);
         });
@@ -698,11 +698,11 @@ public class AddCommandTests
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            string pluginPath = Path.Combine(dir, "Account", "Plugins", "AccountRouter.cs");
+            string pluginPath = Path.Combine(dir, "Account", "Plugins", "AccountRouterPlugin.cs");
             Directory.CreateDirectory(Path.GetDirectoryName(pluginPath)!);
             File.WriteAllText(pluginPath, HandlerBasedPlugin);
 
-            int exit = AddCommand.Run(["step", "AccountRouter", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]);
+            int exit = AddCommand.Run(["step", "AccountRouterPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
             string content = File.ReadAllText(pluginPath);
@@ -710,7 +710,7 @@ public class AddCommandTests
             Assert.Contains(".Handle(HandleUpdate);", content);
             Assert.Contains("private void HandleUpdate(HandleUpdateContext ctx)", content);
             // The generated context is nested in the plugin class, so add step makes the class partial.
-            Assert.Contains("public sealed partial class AccountRouter : EntityPluginBase<Account>", content);
+            Assert.Contains("public sealed partial class AccountRouterPlugin : EntityPluginBase<Account>", content);
             // The original step is preserved.
             Assert.Contains(".Handle(HandleCreate);", content);
         });
@@ -735,9 +735,9 @@ namespace Acme.Plugins.Account.Plugins
     using Vela.Steps;
     using Acme.Shared.Models.Generated;
 
-    public sealed class AccountRouter : EntityPluginBase<Account>
+    public sealed class AccountRouterPlugin : EntityPluginBase<Account>
     {
-        public AccountRouter(string unsecureConfig, string secureConfig) : base(unsecureConfig, secureConfig) { }
+        public AccountRouterPlugin(string unsecureConfig, string secureConfig) : base(unsecureConfig, secureConfig) { }
 
         protected override void RegisterPluginSteps()
         {
@@ -761,9 +761,9 @@ namespace Acme.Plugins.Account.Plugins
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountAssign", "--entity", "Account", "--message", "assign", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountAssignPlugin", "--entity", "Account", "--message", "assign", "--project", project]));
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountAssign.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountAssignPlugin.cs"));
             Assert.Contains("RegisterStep().OnAssign()", content);
             Assert.Contains("private void HandleAssign(HandleAssignContext ctx)", content);
             Assert.DoesNotContain("OnMessage(", content);
@@ -837,18 +837,18 @@ namespace Acme.Plugins.Account.Plugins
     {
         RunInProject("Acme.Plugins", (project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouter", "--entity", "Account", "--filtering-attributes", "Name", "--project", project]));
-            string file = Path.Combine(dir, "Account", "Plugins", "AccountRouter.cs");
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRouterPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", project]));
+            string file = Path.Combine(dir, "Account", "Plugins", "AccountRouterPlugin.cs");
             string before = File.ReadAllText(file);
 
             // Same defaults (Create / PostOperation / Sync) and the same filter column as `add plugin`, under another handler name than its HandleCreate: refused.
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["step", "AccountRouter", "--entity", "Account", "--handler", "OnName", "--filtering-attributes", "Name", "--project", project]));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["step", "AccountRouterPlugin", "--entity", "Account", "--handler", "OnName", "--filtering-attributes", "Name", "--project", project]));
             Assert.Equal(before, File.ReadAllText(file));
 
             // Same trigger, other filter column: allowed (several steps per trigger, told apart by their filters).
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountRouter", "--entity", "Account", "--handler", "OnPhone", "--filtering-attributes", "Telephone1", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountRouterPlugin", "--entity", "Account", "--handler", "OnPhone", "--filtering-attributes", "Telephone1", "--project", project]));
             // A different stage is a different trigger.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountRouter", "--entity", "Account", "--stage", "PreOperation", "--handler", "OnPreCreate", "--filtering-attributes", "Name", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountRouterPlugin", "--entity", "Account", "--stage", "PreOperation", "--handler", "OnPreCreate", "--filtering-attributes", "Name", "--project", project]));
         });
     }
 

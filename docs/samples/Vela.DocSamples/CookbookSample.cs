@@ -12,7 +12,7 @@ namespace Vela.DocSamples.Cookbook
     using Xunit;
 
     #region single-step
-    public sealed partial class AccountPostUpdate(string unsecureConfig, string secureConfig)
+    public sealed partial class AccountPostUpdatePlugin(string unsecureConfig, string secureConfig)
         : EntityPluginBase<Account>(unsecureConfig, secureConfig)
     {
         protected override void RegisterPluginSteps() =>
@@ -109,18 +109,18 @@ namespace Vela.DocSamples.Cookbook
         #endregion
     }
 
-    public sealed class AccountPostUpdateTests
+    public sealed class AccountPostUpdatePluginTests
     {
         #region test
         [Fact]
         public void Fires_On_A_Rename()
         {
-            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPostUpdate>();
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPostUpdatePlugin>();
             Guid id = pipeline.Service.Create(new Account { Name = "Zava" });
 
             pipeline.Service.Update(new Account { Id = id, Name = "Zava Ltd" });
 
-            Assert.Contains(pipeline.ExecutionLog, e => e.PluginTypeName.Contains(nameof(AccountPostUpdate)));
+            Assert.Contains(pipeline.ExecutionLog, e => e.PluginTypeName.Contains(nameof(AccountPostUpdatePlugin)));
             Assert.Equal("Zava Ltd", pipeline.Service.Retrieve<Account>(id, a => a.Name).Name);
         }
         #endregion

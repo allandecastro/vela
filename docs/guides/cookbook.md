@@ -14,7 +14,7 @@ A PostOperation step that fires when an Update sends `Name`. See [Write a plugin
 
 [!code-csharp[](../samples/Vela.DocSamples/CookbookSample.cs#single-step)]
 
-`vela add plugin AccountPostUpdate --entity Account --message Update --filtering-attributes Name` generates the same
+`vela add plugin AccountPostUpdatePlugin --entity Account --message Update --filtering-attributes Name` generates the same
 shape. See [Add a component (`vela add`)](add.md).
 
 ## Several steps in one class

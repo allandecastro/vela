@@ -21,8 +21,8 @@ plugin:
 
 - `src/Zava.Shared`: the project for early-bound models and shared services, empty until `vela models`.
 - `src/Zava.Plugins`: the plugin package project. `dotnet build -c Release` packs it into
-  `artifacts/zava_Zava.Plugins.1.0.0.nupkg`. It starts with `ProjectServices.cs` (assembly-wide services and message
-  sources, see [Localized messages](../guides/localization.md)) and `Messages.cs` (the message keys), both empty.
+  `artifacts/zava_Zava.Plugins.1.0.0.nupkg`. It starts with `ProjectServices.cs`, empty, where assembly-wide services and message
+  sources are registered (see [Localized messages](../guides/localization.md)).
 - `tests/Zava.Plugins.Tests`: an xUnit project with `Vela.Testing`, which runs plugins with no connection.
 - `PROJECT.md`: the publisher prefix and the solution of each package, for the people and agents who run the
   commands. The CLI never reads it: pass the values as flags (`--solution` on `vela plan` and `vela apply`,
@@ -34,9 +34,9 @@ See [The generated layout](../guides/scaffold.md#the-generated-layout) for every
 ## Fill it in
 
 ```powershell
-vela models --entities account --out src/Zava.Shared/Models/Generated --namespace Zava.Shared.Models.Generated --interactive
-vela add plugin AccountValidator --entity Account --filtering-attributes Name --project src/Zava.Plugins
-vela add test AccountValidator --entity Account --project tests/Zava.Plugins.Tests
+vela models --entities account --project src/Zava.Shared/Zava.Shared.csproj --interactive
+vela add plugin --entity Account --filtering-attributes Name --project src/Zava.Plugins
+vela add test AccountPlugin --entity Account --project tests/Zava.Plugins.Tests
 ```
 
 `vela models` generates the early-bound models from your environment ([Early-bound models](../guides/models.md)).
