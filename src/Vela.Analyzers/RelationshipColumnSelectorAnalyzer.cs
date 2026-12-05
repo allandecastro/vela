@@ -11,8 +11,10 @@ namespace Vela.Analyzers
     /// <summary>
     /// Flags a generated relationship navigation property (one carrying <c>[RelationshipSchemaName(...)]</c>) used
     /// where a column is expected - a column selector such as <c>FilterOn</c>, <c>Select</c>, <c>Where</c>,
-    /// <c>OrderBy</c>, <c>WithPreImage</c> / <c>WithPostImage</c>, or the typed reads <c>Retrieve&lt;T&gt;</c> /
-    /// <c>RetrieveByKey&lt;T&gt;</c>. A relationship is not a column: at runtime the
+    /// <c>WhereIn</c> / <c>WhereNotIn</c>, a filter-builder <c>Condition</c>, <c>OrderBy</c>, a join key of <c>Link</c> /
+    /// <c>WhereRelated</c>, <c>GroupBy</c> and the aggregates, <c>WithPreImage</c> / <c>WithPostImage</c>, the typed reads
+    /// <c>Retrieve&lt;T&gt;</c> / <c>RetrieveByKey&lt;T&gt;</c>, or the <c>Contains</c> / <c>GetFormattedValue</c> /
+    /// <c>HasChanged</c> helpers. A relationship is not a column: at runtime the
     /// resolver rejects it (it would otherwise silently build a bogus column from the property name). Load related
     /// records with a relationship-aware read or a deep insert instead.
     /// </summary>
@@ -23,18 +25,30 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Relationship used as a column",
             messageFormat: "'{0}' is a relationship, not a column; it cannot be used in {1}",
             category: "Vela.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
-            description: "A generated relationship navigation property is not a storable column. Using it in a column selector (FilterOn/Select/Where/OrderBy/WithPreImage/WithPostImage/Retrieve/RetrieveByKey) fails at runtime. Load related records with a relationship-aware read or deep insert.");
+            description: "A generated relationship navigation property is not a storable column. Using it in a column selector (FilterOn, Select, Where, WhereIn, Condition, OrderBy, Link, GroupBy, an aggregate, WithPreImage/WithPostImage, Retrieve/RetrieveByKey, Contains, HasChanged, ...) fails at runtime. Load related records with a relationship-aware read or deep insert.");
 
-        // The column-selector methods on Vela's step builder and typed query. A relationship in any of these is wrong.
+        // The column-selector methods of Vela's step builder, typed query (TypedQuery<T>, TypedLink<T>, the filter
+        // builder, the QueryExpression extensions and the aggregate executors), typed reads and the entity/change
+        // helpers: each resolves its selector through the runtime column resolver, which rejects a relationship.
+        // Include (the relationship selector) is deliberately absent.
         private static readonly ImmutableHashSet<string> SelectorMethods = ImmutableHashSet.Create(
-            "FilterOn", "Select", "Where", "WhereAll", "WhereAny", "WhereColumns",
-            "OrderBy", "OrderByDescending", "WithPreImage", "WithPostImage", "WithSubordinatePreImage", "WithSubordinatePostImage",
-            "Retrieve", "RetrieveByKey");
+            // Step builder
+            "FilterOn", "WithPreImage", "WithPostImage", "WithSubordinatePreImage", "WithSubordinatePostImage",
+            // Typed query: columns, conditions, order and joins
+            "Select", "Where", "WhereAll", "WhereAny", "WhereColumns", "WhereIn", "WhereNotIn", "WhereLink", "WhereRelated",
+            "Condition", "ConditionIn", "ConditionNotIn", "OrderBy", "OrderByDescending", "Link",
+            // Typed query: grouping and aggregates (MinScalar / MaxScalar select a value type or Money, which a
+            // navigation property never is, so they cannot receive one)
+            "GroupBy", "Count", "Sum", "Average", "Min", "Max", "CountColumnDistinct", "RowAggregate",
+            "CountScalar", "SumScalar", "AverageScalar",
+            // Typed reads and the entity / change helpers
+            "Retrieve", "RetrieveByKey", "Contains", "ContainsAny", "GetFormattedValue", "HasChanged", "HasAnyChanged");
 
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 

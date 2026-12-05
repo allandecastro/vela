@@ -22,6 +22,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Create/Update step is missing FilterOn(...)",
             messageFormat: "This {0} step has no filtering attribute; {1}",
             category: "Vela.Usage",

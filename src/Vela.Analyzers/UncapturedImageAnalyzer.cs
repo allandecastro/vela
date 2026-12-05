@@ -28,6 +28,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Image read but not captured by the step",
             messageFormat: "The step bound to this handler captures no {0}; 'ctx.{1}' is inherited from the base context and returns null at runtime. Add .{2}(...) to the step (or read the image it captures).",
             category: "Vela.Usage",

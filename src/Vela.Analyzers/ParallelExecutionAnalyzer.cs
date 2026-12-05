@@ -24,6 +24,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Parallel execution in a plugin",
             messageFormat: "'{0}' {1} in a plugin; plug-in code must run on the calling thread",
             category: "Vela.Reliability",

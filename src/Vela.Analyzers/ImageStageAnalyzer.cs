@@ -25,6 +25,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Image not valid for the step's message",
             messageFormat: "{0} is not valid on a {1} step: {2}",
             category: "Vela.Usage",

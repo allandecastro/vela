@@ -14,7 +14,8 @@ namespace Vela.Analyzers
     /// Flags <c>ctx.HasChanged(...)</c> / <c>ctx.HasAnyChanged(...)</c> in a handler whose step registers no
     /// pre-image: these throw at runtime because they diff the Target against a registered pre-image
     /// (StepBuilder / HasChangedCore). To keep false positives at zero this fires only in the unambiguous case:
-    /// the handler is an instance method referenced by exactly one <c>RegisterStep()</c> chain in the same class,
+    /// the handler is an instance method referenced by exactly one <c>RegisterStep()</c> chain in the same class (any
+    /// part of a partial class),
     /// that chain has no <c>WithPreImage(...)</c>, and the call uses the default pre-image alias. Lambda handlers,
     /// handlers shared across steps, custom aliases, and anything else are left alone. When that chain's pre-image
     /// lists its columns as selectors, a compared column missing from the list is reported too: its previous value
@@ -27,6 +28,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "HasChanged without a registered pre-image",
             messageFormat: "'{0}' requires a registered pre-image, but the step that runs this handler has no WithPreImage(...); it will throw at runtime",
             category: "Vela.Usage",
@@ -38,6 +40,7 @@ namespace Vela.Analyzers
         // pre-image value reads as null and the column looks changed whenever the Target carries it.
         private static readonly DiagnosticDescriptor ColumnRule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "HasChanged without a registered pre-image",
             messageFormat: "'{0}' compares column '{1}', which the step's WithPreImage(...) does not capture; its previous value reads as null, so it looks changed whenever it is set",
             category: "Vela.Usage",
@@ -63,12 +66,12 @@ namespace Vela.Analyzers
                 // Per-type cache of the Handle-chain scan: without it, a type with N HasChanged calls re-scans all its
                 // Handle chains N times (quadratic). Computed once per owning type; the value factory is pure so a
                 // concurrent double-compute is harmless. (#309 P2)
-                var perTypeBindings = new ConcurrentDictionary<TypeDeclarationSyntax, IReadOnlyDictionary<ISymbol, Binding>>();
+                var perTypeBindings = new ConcurrentDictionary<INamedTypeSymbol, IReadOnlyDictionary<ISymbol, Binding>>(SymbolEqualityComparer.Default);
                 start.RegisterSyntaxNodeAction(nodeContext => AnalyzeInvocation(nodeContext, contextType, fluent, perTypeBindings), SyntaxKind.InvocationExpression);
             });
         }
 
-        private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, INamedTypeSymbol contextType, INamedTypeSymbol fluent, ConcurrentDictionary<TypeDeclarationSyntax, IReadOnlyDictionary<ISymbol, Binding>> perTypeBindings)
+        private static void AnalyzeInvocation(SyntaxNodeAnalysisContext context, INamedTypeSymbol contextType, INamedTypeSymbol fluent, ConcurrentDictionary<INamedTypeSymbol, IReadOnlyDictionary<ISymbol, Binding>> perTypeBindings)
         {
             var invocation = (InvocationExpressionSyntax)context.Node;
             if (invocation.Expression is not MemberAccessExpressionSyntax member)
@@ -102,20 +105,17 @@ namespace Vela.Analyzers
             // The enclosing handler must be a plain method (not a lambda/local function/property) so it can be bound
             // to a RegisterStep chain by name.
             MethodDeclarationSyntax? handler = invocation.FirstAncestorOrSelf<MethodDeclarationSyntax>();
-            TypeDeclarationSyntax? owningType = handler?.FirstAncestorOrSelf<TypeDeclarationSyntax>();
-            if (handler is null || owningType is null)
+            if (handler is null
+                || context.SemanticModel.GetDeclaredSymbol(handler, context.CancellationToken) is not IMethodSymbol handlerSymbol
+                || handlerSymbol.ContainingType is not INamedTypeSymbol owningType)
             {
                 return;
             }
 
-            if (context.SemanticModel.GetDeclaredSymbol(handler, context.CancellationToken) is not IMethodSymbol handlerSymbol)
-            {
-                return;
-            }
-
-            // Find every RegisterStep()...Handle(handler) chain in the same type that binds THIS handler by method
-            // group. Only act when exactly one chain owns it (unambiguous) and that chain has no WithPreImage. The
-            // scan is cached per owning type (see perTypeBindings) so it runs once, not once per HasChanged call.
+            // Find every RegisterStep()...Handle(handler) chain in the same type (every part of a partial type, so a
+            // chain in one file binds a handler declared in another) that binds THIS handler by method group. Only act
+            // when exactly one chain owns it (unambiguous) and that chain has no WithPreImage. The scan is cached per
+            // owning type (see perTypeBindings) so it runs once, not once per HasChanged call.
             IReadOnlyDictionary<ISymbol, Binding> bindings = perTypeBindings.GetOrAdd(
                 owningType, ot => BuildHandlerBindings(ot, context.SemanticModel, fluent, context.CancellationToken));
 
@@ -145,13 +145,14 @@ namespace Vela.Analyzers
             }
         }
 
-        // Scans a type once, mapping each method-group handler bound by a RegisterStep()...Handle(handler) chain to the
+        // Scans a type once (every part of a partial type), mapping each method-group handler bound by a RegisterStep()...Handle(handler) chain to the
         // number of chains that own it and whether any of those chains declares a WithPreImage.
         private static IReadOnlyDictionary<ISymbol, Binding> BuildHandlerBindings(
-            TypeDeclarationSyntax owningType, SemanticModel model, INamedTypeSymbol fluent, CancellationToken cancellationToken)
+            INamedTypeSymbol owningType, SemanticModel currentModel, INamedTypeSymbol fluent, CancellationToken cancellationToken)
         {
             var result = new Dictionary<ISymbol, Binding>(SymbolEqualityComparer.Default);
-            foreach (InvocationExpressionSyntax handleCall in owningType.DescendantNodes().OfType<InvocationExpressionSyntax>())
+            foreach ((TypeDeclarationSyntax declaration, SemanticModel model) in FluentStep.TypeDeclarations(owningType, currentModel, cancellationToken))
+            foreach (InvocationExpressionSyntax handleCall in declaration.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
                 if (handleCall.Expression is not MemberAccessExpressionSyntax handleMember || handleMember.Name.Identifier.ValueText != "Handle")
                 {
