@@ -78,6 +78,21 @@ public sealed class DiagnosticCatalogTests
     }
 
     [Fact]
+    public void Every_shipped_rule_links_to_its_section_of_the_analyzers_reference()
+    {
+        // The IDE makes the rule id a link to HelpLinkUri. The anchor is the id in lowercase, the one docfx derives
+        // from the rule's "## VELAnnn" heading, which the test below requires.
+        string markdown = File.ReadAllText(RepoFile("docs", "reference", "analyzers.md")).Replace("\r\n", "\n");
+        foreach (DiagnosticDescriptor rule in ShippedRules())
+        {
+            Assert.Equal("https://allandecastro.github.io/vela/reference/analyzers.html#" + rule.Id.ToLowerInvariant(), rule.HelpLinkUri);
+            Assert.Contains("\n## " + rule.Id + "\n", markdown);
+        }
+
+        Assert.Equal("https://allandecastro.github.io/vela/reference/analyzers.html#vela013", HelpLinks.For("VELA013"));
+    }
+
+    [Fact]
     public void Every_documented_rule_has_its_own_section()
     {
         string markdown = File.ReadAllText(RepoFile("docs", "reference", "analyzers.md"));

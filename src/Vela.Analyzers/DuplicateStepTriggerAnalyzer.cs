@@ -26,6 +26,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Duplicate step trigger in a plugin",
             messageFormat: "This plugin already registers a step for {0} with the same filtering attributes, images and relationship scope; give one a WithStepKey(...), or merge them",
             category: "Vela.Usage",
@@ -43,6 +44,7 @@ namespace Vela.Analyzers
         // Same rule, the step key case: the runtime rejects a step key used twice within a plugin, on any trigger.
         private static readonly DiagnosticDescriptor DuplicateKeyRule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Duplicate step key in a plugin",
             messageFormat: "This plugin already registers a step with the step key '{0}'; step keys must be unique within a plugin",
             category: "Vela.Usage",

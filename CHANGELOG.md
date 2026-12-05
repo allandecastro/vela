@@ -25,12 +25,33 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added (Framework)
+
+- Every Vela diagnostic links to its section of the analyzers reference
+  (`https://allandecastro.github.io/vela/reference/analyzers.html#vela013`): the rule id is clickable in the IDE, and
+  the build output and the SARIF log show the link.
+
 ### Fixed (Framework)
 
 - VELA020 (Create/Update step missing `FilterOn(...)`) reports a step whose handler takes the generated
   `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
   plain message context. This may report new VELA020 errors in existing code: those steps already failed when the
   plugin built them at runtime.
+- VELA009 (`HasChanged` without a registered pre-image) and VELA016 (typed-context handler bound on more than one
+  image-capturing step) read every part of a `partial` plugin class: a step registered in one file now counts with a
+  handler or another step in a different file. They only looked at the part that held the call. This may report new
+  VELA009 or VELA016 errors in existing code.
+- VELA019 (filesystem access in a plugin) reports the target-typed form, `FileStream fs = new("x", FileMode.Open);`,
+  `StreamReader reader = new("path.txt");` or `FileInfo file = new("x");`, as it reports `new FileStream(...)`. It
+  only saw the form that names the type. This may report new VELA019 warnings in existing plugins: that code
+  already threw in the sandbox.
+- VELA010 (relationship used as a column) checks every column selector of the typed query and helpers: `WhereIn`,
+  `WhereNotIn`, `WhereLink`, the join keys of `Link` and `WhereRelated`, the filter-builder `Condition`,
+  `ConditionIn` and `ConditionNotIn`, `GroupBy`, the aggregates (`Count`, `Sum`, `Average`, `Min`, `Max`,
+  `CountColumnDistinct`, `RowAggregate`, `CountScalar`, `SumScalar`, `AverageScalar`), `Contains`, `ContainsAny`,
+  `GetFormattedValue`, `HasChanged` and `HasAnyChanged`. It only checked `FilterOn`, the image selectors, `Select`,
+  `Where`, `OrderBy` and the typed reads, so `Query.For<Account>().WhereIn(a => a.Owner, ids)` built and then threw
+  at runtime. This may report new VELA010 errors in existing code: those calls already threw when they ran.
 - A column listed twice in an image capture (`WithPreImage(a => a.Name, a => a.Name)`) now fails the build with
   VELA005 on the call. The generated projection had the column twice, a `CS0102` in a generated file that also hid
   every other Vela diagnostic of the build.
@@ -40,6 +61,24 @@ All notable changes to Vela are documented here. The format is based on
 - A handler on a step chain the generator cannot read (an unknown trigger, a call that does not bind) no longer
   turns the build into a single "type `{Handler}Context` could not be found" error: the chain's own error and the
   Vela diagnostics of the project are reported.
+- The analyzers read the message of `On<TRequest>()`, `OnAsyncOnly<TRequest>()` and `OnMessage<TMessage>()` the way
+  the runtime does: the `RequestName` a request's constructor sets, then `[CustomMessage]`, then `[SdkMessage]`, now
+  also when `[SdkMessage]` sits on a base type. A request declared in the plugin project whose constructor sets a
+  constant name is now recognised, including the Custom API requests (`: base("name")`) and SDK message requests
+  that `vela models` generates, and the `On{Api}()` triggers it generates for them. As a result:
+  - VELA007 (image not valid for the message) also checks `Vela.Messages` typed requests
+    (`On<CreateRequest<Account>>().WithPreImage(...)`) and these requests, against the sdkmessage the step
+    registers on.
+  - VELA008 (duplicate step trigger) also compares steps on Custom API and generated message requests, through
+    `On<TRequest>()` or their generated `On{Api}()` trigger.
+  - VELA020 (missing `FilterOn`) also reports a request-typed step on these requests and on `Vela.Messages` typed
+    requests that name Create or Update.
+  - VELA022 (step on SetState) also reports a type that inherits `[SdkMessage("SetState")]`.
+  - VELA023 (typed trigger required) also reports a request whose constructor names a message with a typed trigger
+    and a `[CustomMessage]` marker that does (`OnMessage<UpdateMarker>()`).
+
+  This may report new errors and warnings in existing code: the runtime already rejected those registrations, or
+  registered a step that never fires.
 
 ### Fixed (CLI)
 
