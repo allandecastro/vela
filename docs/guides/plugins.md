@@ -20,7 +20,7 @@ namespace Zava.Plugins.Account.Plugins
     using Zava.Shared.Models.Generated;
 
     // partial: the generated step context (OnAccountUpdatedContext) nests in this class (VELA014).
-    public sealed partial class AccountPostUpdate(string unsecureConfig, string secureConfig)
+    public sealed partial class AccountPostUpdatePlugin(string unsecureConfig, string secureConfig)
         : EntityPluginBase<Account>(unsecureConfig, secureConfig)
     {
         protected override void RegisterPluginSteps() =>

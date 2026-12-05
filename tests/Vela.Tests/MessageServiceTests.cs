@@ -19,6 +19,18 @@ namespace Vela.Tests;
 /// </summary>
 public sealed class MessageServiceTests
 {
+    [Fact]
+    public void The_Source_Types_Live_In_Vela_Messages_And_Vela_Plugins_Forwards_Them()
+    {
+        // In Vela.Messages, so a Shared project (net48 and net10.0) can hold a project's message texts.
+        Assert.Equal("Vela.Messages", typeof(IMessageSource).Assembly.GetName().Name);
+        Assert.Equal("Vela.Messages", typeof(DictionaryMessageSource).Assembly.GetName().Name);
+
+        // An assembly compiled against an earlier Vela.Plugins names them there: the forwards resolve them.
+        Assert.Same(typeof(IMessageSource), Type.GetType("Vela.Localization.IMessageSource, Vela.Plugins", throwOnError: true));
+        Assert.Same(typeof(DictionaryMessageSource), Type.GetType("Vela.Localization.DictionaryMessageSource, Vela.Plugins", throwOnError: true));
+    }
+
     private static readonly Guid User = Guid.NewGuid();
     private static readonly Guid Org = Guid.NewGuid();
 

@@ -17,20 +17,20 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRenamed", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name,Telephone1", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountRenamed", "--entity", "Account", "--message", "Update", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRenamedPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name,Telephone1", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountRenamedPlugin", "--entity", "Account", "--message", "Update", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountRenamedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountRenamedPluginTests.cs"));
             Assert.Contains("namespace Acme.Plugins.Tests.Account.Plugins", content);
             Assert.Contains("using Acme.Plugins.Account.Plugins;", content);
-            Assert.Contains("PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountRenamed>();", content);
+            Assert.Contains("PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountRenamedPlugin>();", content);
             Assert.Contains("pipeline.Seed(new Account { Id = id });", content);
             Assert.Contains("pipeline.Service.Update(new Account { Id = id, Name = default, Telephone1 = default });", content);
             Assert.Contains("[Fact]\n        public void Fires_On_Update_PostOperation()", content);
-            Assert.Contains("e.PluginTypeName == typeof(AccountRenamed).FullName && e.Message == \"Update\" && e.Stage == Vela.Constants.PluginStages.PostOperation", content);
+            Assert.Contains("e.PluginTypeName == typeof(AccountRenamedPlugin).FullName && e.Message == \"Update\" && e.Stage == Vela.Constants.PluginStages.PostOperation", content);
 
             // The behaviour test is a skipped skeleton; nothing asserts the scaffold's trace line any more.
-            Assert.Contains("[Fact(Skip = \"TODO: assert what AccountRenamed does on Update PostOperation\")]", content);
+            Assert.Contains("[Fact(Skip = \"TODO: assert what AccountRenamedPlugin does on Update PostOperation\")]", content);
             Assert.DoesNotContain("TraceCapture", content);
             Assert.DoesNotContain("WithTarget(", content);
         });
@@ -41,11 +41,11 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRenamed", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRenamedPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", plugins]));
             // Neither --message nor --entity: both come from the plugin's source.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountRenamed", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountRenamedPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountRenamedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountRenamedPluginTests.cs"));
             Assert.Contains("public void Fires_On_Update_PostOperation()", content);
             Assert.Contains("pipeline.Service.Update(new Account { Id = id, Name = default });", content);
         });
@@ -56,10 +56,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountCreated", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountCreated", "--entity", "Account", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountCreatedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountCreatedPlugin", "--entity", "Account", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountCreatedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountCreatedPluginTests.cs"));
             Assert.Contains("pipeline.Service.Create(new Account { Name = default });", content);
             Assert.Contains("e.Message == \"Create\"", content);
         });
@@ -72,10 +72,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountLinked", "--entity", "Account", "--message", message, "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountLinked", "--entity", "Account", "--message", message, "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountLinkedPlugin", "--entity", "Account", "--message", message, "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountLinkedPlugin", "--entity", "Account", "--message", message, "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountLinkedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountLinkedPluginTests.cs"));
             Assert.DoesNotContain("WithTarget(", content);
             Assert.Contains("pipeline.WithManyToMany(RelationshipName, ", content);
             Assert.Contains($"pipeline.Service.{message}(Account.EntityLogicalNameValue, id, new Relationship(RelationshipName) {{ PrimaryEntityRole = EntityRole.Referencing }}, related);", content);
@@ -88,10 +88,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuard", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountGuard", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountGuardPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountGuardTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountGuardPluginTests.cs"));
             Assert.DoesNotContain("WithTarget(", content);
             Assert.Contains("pipeline.Seed(new Account { Id = id });", content);
             Assert.Contains("pipeline.Service.Delete(Account.EntityLogicalNameValue, id);", content);
@@ -103,10 +103,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountAssigned", "--entity", "Account", "--message", "Assign", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountAssigned", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountAssignedPlugin", "--entity", "Account", "--message", "Assign", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountAssignedPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountAssignedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountAssignedPluginTests.cs"));
             Assert.Contains("new Microsoft.Crm.Sdk.Messages.AssignRequest", content);
             Assert.Contains("Target = new EntityReference(Account.EntityLogicalNameValue, id),", content);
         });
@@ -117,10 +117,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountBulk", "--entity", "Account", "--message", "CreateMultiple", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountBulk", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountBulkPlugin", "--entity", "Account", "--message", "CreateMultiple", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountBulkPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountBulkTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountBulkPluginTests.cs"));
             Assert.Contains("new Microsoft.Xrm.Sdk.Messages.CreateMultipleRequest", content);
             Assert.Contains("Targets = new EntityCollection(new Entity[] { new Account { Name = default } }) { EntityName = Account.EntityLogicalNameValue },", content);
             Assert.Contains("e.Message == \"CreateMultiple\"", content);
@@ -132,10 +132,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountSearch", "--entity", "Account", "--message", "RetrieveMultiple", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountSearch", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountSearchPlugin", "--entity", "Account", "--message", "RetrieveMultiple", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountSearchPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountSearchTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountSearchPluginTests.cs"));
             Assert.Contains("pipeline.Service.RetrieveMultiple(Query.For<Account>().Select(x => x.Id));", content);
             Assert.DoesNotContain("Targets", content);
             Assert.DoesNotContain("ColumnSet(true)", content);
@@ -147,10 +147,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountRead", "--entity", "Account", "--message", "Retrieve", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountRead", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountReadPlugin", "--entity", "Account", "--message", "Retrieve", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountReadPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountReadTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountReadPluginTests.cs"));
             Assert.Contains("    using Vela.Context;\n", content);
             Assert.Contains("            // Read only the columns the test needs (the primary key), not every column.\n            pipeline.Service.Retrieve<Account>(id, x => x.Id);\n", content);
             Assert.Contains("//   Account saved = pipeline.Service.Retrieve<Account>(id, x => x.SomeColumn);", content);
@@ -164,10 +164,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountState", "--entity", "Account", "--message", "SetState", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountState", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStatePlugin", "--entity", "Account", "--message", "SetState", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountStatePlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountStateTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountStatePluginTests.cs"));
             Assert.Contains("pipeline.Service.Execute(new Microsoft.Crm.Sdk.Messages.SetStateRequest", content);
             Assert.Contains("[Fact(Skip = \"TODO: set the SetState request's inputs above, then remove Skip.\")]", content);
             Assert.DoesNotContain("WithTarget(", content);
@@ -219,11 +219,11 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "EmailSent", "--entity", "Email", "--message", "SendEmail", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "EmailSentPlugin", "--entity", "Email", "--message", "SendEmail", "--project", plugins]));
             // `Send` is the sdkmessage SendEmail runs as: it must find the OnSendEmail() step, not invent a SendRequest.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "EmailSent", "--message", "Send", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "EmailSentPlugin", "--message", "Send", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Email", "Plugins", "EmailSentTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Email", "Plugins", "EmailSentPluginTests.cs"));
             Assert.Contains("public void Fires_On_SendEmail_PostOperation()", content);
             Assert.Contains("new Microsoft.Crm.Sdk.Messages.SendEmailRequest", content);
             Assert.DoesNotContain("SendRequest", content);
@@ -253,10 +253,10 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountUnlinked", "--entity", "Account", "--message", "Disassociate", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountUnlinked", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountUnlinkedPlugin", "--entity", "Account", "--message", "Disassociate", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountUnlinkedPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountUnlinkedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountUnlinkedPluginTests.cs"));
             Assert.DoesNotContain("pipeline.Service.Associate(", content);
             Assert.Contains("pipeline.Seed(new Entity(\"todo_intersect\", Guid.NewGuid())", content);
         });
@@ -277,7 +277,7 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, _, _) =>
         {
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "AccountValidator", "--entity", "Account", "--project", plugins]));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "AccountValidatorPlugin", "--entity", "Account", "--project", plugins]));
         });
     }
 
@@ -400,11 +400,11 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Telephone1", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Telephone1", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedPluginTests.cs"));
             Assert.Contains("public void Fires_On_Create_PostOperation()", content);
             Assert.Contains("public void Does_What_It_Should_On_Create_PostOperation()", content);
             Assert.Contains("public void Fires_On_Update_PostOperation()", content);
@@ -418,11 +418,11 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
 
             // The user edits the generated class: a test of their own, a comment, a helper type after it.
-            string path = Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedTests.cs");
+            string path = Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedPluginTests.cs");
             string generated = File.ReadAllText(path);
             int classClose = generated.LastIndexOf("    }\n}", StringComparison.Ordinal);
             string edited = generated.Substring(0, classClose) +
@@ -430,8 +430,8 @@ public class AddTestCommandTests
                 generated.Substring(classClose) + "\n// trailing user comment\n";
             File.WriteAllText(path, edited);
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
 
             string completed = File.ReadAllText(path);
             int insertAt = edited.LastIndexOf("    }\n}", StringComparison.Ordinal);
@@ -445,7 +445,7 @@ public class AddTestCommandTests
             Assert.DoesNotContain("using ", added);
 
             // Every step has its test now: a rerun changes nothing and succeeds.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
             Assert.Equal(completed, File.ReadAllText(path));
         });
     }
@@ -455,18 +455,18 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Create", "--project", tests]));
-            string path = Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedTests.cs");
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Create", "--project", tests]));
+            string path = Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedPluginTests.cs");
             Assert.DoesNotContain("Fires_On_Delete", File.ReadAllText(path));
 
             // Create is tested already: nothing to add.
             string before = File.ReadAllText(path);
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Create", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Create", "--project", tests]));
             Assert.Equal(before, File.ReadAllText(path));
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Delete", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Delete", "--project", tests]));
             Assert.Contains("public void Fires_On_Delete_PostOperation()", File.ReadAllText(path));
         });
     }
@@ -480,13 +480,13 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Create", "--project", tests]));
-            string path = Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedTests.cs");
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Create", "--project", tests]));
+            string path = Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedPluginTests.cs");
             string before = File.ReadAllText(path);
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Create", "--handler", "HandleCreateAgain", "--stage", stage, "--filtering-attributes", "Telephone1", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Create", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Create", "--handler", "HandleCreateAgain", "--stage", stage, "--filtering-attributes", "Telephone1", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Create", "--project", tests]));
 
             string completed = File.ReadAllText(path);
             string added = completed.Substring(before.LastIndexOf("    }\n}", StringComparison.Ordinal), completed.Length - before.Length);
@@ -496,7 +496,7 @@ public class AddTestCommandTests
             Assert.Single(Regex.Matches(completed, @"public void Fires_On_Create_PostOperation\(\)"));
 
             // Both Create steps are tested now: a rerun changes nothing.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Create", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Create", "--project", tests]));
             Assert.Equal(completed, File.ReadAllText(path));
         });
     }
@@ -506,12 +506,12 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Create", "--handler", "HandleCreateAgain", "--stage", "PreOperation", "--filtering-attributes", "Telephone1", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--message", "Create", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Create", "--handler", "HandleCreateAgain", "--stage", "PreOperation", "--filtering-attributes", "Telephone1", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--message", "Create", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Account", "Plugins", "AccountTouchedPluginTests.cs"));
             Assert.Contains("public void Fires_On_Create_PostOperation()", content);
             Assert.Contains("public void Fires_On_Create_PreOperation()", content);
             Assert.DoesNotContain("Fires_On_Delete", content);
@@ -523,19 +523,19 @@ public class AddTestCommandTests
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
 
             // A class written by an earlier `vela add test` (Fires_On_<Message>), in a file-scoped namespace, with
             // CRLF line endings and without the usings the new tests need.
             string folder = Path.Combine(testsDir, "Account", "Plugins");
             Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, "AccountTouchedTests.cs");
-            string legacy = "using Xunit;\r\n\r\nnamespace Acme.Plugins.Tests.Account.Plugins;\r\n\r\npublic sealed class AccountTouchedTests\r\n{\r\n" +
+            string path = Path.Combine(folder, "AccountTouchedPluginTests.cs");
+            string legacy = "using Xunit;\r\n\r\nnamespace Acme.Plugins.Tests.Account.Plugins;\r\n\r\npublic sealed class AccountTouchedPluginTests\r\n{\r\n" +
                 "    [Fact]\r\n    public void Fires_On_Create() { }\r\n}\r\n";
             File.WriteAllText(path, legacy);
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
 
             string completed = File.ReadAllText(path);
             Assert.DoesNotContain("Fires_On_Create_PostOperation", completed);
@@ -552,22 +552,22 @@ public class AddTestCommandTests
 
     [Theory]
     [InlineData("namespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed class SomethingElse\n    {\n    }\n}\n")]
-    [InlineData("namespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed class AccountTouchedTests\n    {\n        public void Broken()\n        {\n    }\n")]
+    [InlineData("namespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed class AccountTouchedPluginTests\n    {\n        public void Broken()\n        {\n    }\n")]
     public void PluginTest_ExistingFileWithoutAReadableClass_Fails_AndLeavesItAlone(string text)
     {
         RunInSolution((plugins, tests, testsDir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
             string folder = Path.Combine(testsDir, "Account", "Plugins");
             Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, "AccountTouchedTests.cs");
+            string path = Path.Combine(folder, "AccountTouchedPluginTests.cs");
             File.WriteAllText(path, text);
 
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
             Assert.Equal(text, File.ReadAllText(path));
 
             // --force still overwrites it with a fresh class.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--force", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--force", "--project", tests]));
             Assert.Contains("public void Fires_On_Create_PostOperation()", File.ReadAllText(path));
         });
     }
@@ -596,7 +596,7 @@ public class AddTestCommandTests
     {
         CompleteTouched(
             "namespace Acme.Plugins.Tests.Account.Plugins\n{\n    using System;\n    using Microsoft.Xrm.Sdk;\n    using Vela.Context;\n    using Vela.Querying;\n    using Vela.Testing;\n    using Xunit;\n" +
-            "    using Acme.Plugins.Account.Plugins;\n    using Acme.Shared.Models.Generated;\n\n    public sealed class AccountTouchedTests\n    {\n" +
+            "    using Acme.Plugins.Account.Plugins;\n    using Acme.Shared.Models.Generated;\n\n    public sealed class AccountTouchedPluginTests\n    {\n" +
             "        [Fact]\n        public void Fires_On_Create_PostOperation() { }\n\n" +
             "        [Fact]\n        public void Does_What_It_Should_On_Delete_PostOperation() { Assert.True(true); }\n    }\n}\n",
             completed =>
@@ -610,7 +610,7 @@ public class AddTestCommandTests
     public void PluginTest_ExistingClass_KeepsTheFilesEncodingAndByteOrderMark()
     {
         string text = "namespace Acme.Plugins.Tests.Account.Plugins\n{\n    using System;\n    using Microsoft.Xrm.Sdk;\n    using Vela.Context;\n    using Vela.Querying;\n    using Vela.Testing;\n    using Xunit;\n" +
-            "    using Acme.Plugins.Account.Plugins;\n    using Acme.Shared.Models.Generated;\n\n    // café\n    public sealed class AccountTouchedTests\n    {\n" +
+            "    using Acme.Plugins.Account.Plugins;\n    using Acme.Shared.Models.Generated;\n\n    // café\n    public sealed class AccountTouchedPluginTests\n    {\n" +
             "        [Fact]\n        public void Fires_On_Create_PostOperation() { }\n    }\n}\n";
         foreach (System.Text.Encoding encoding in new System.Text.Encoding[] { new System.Text.UTF8Encoding(true), System.Text.Encoding.Unicode })
         {
@@ -621,7 +621,7 @@ public class AddTestCommandTests
                 byte[] before = File.ReadAllBytes(path);
                 int head = encoding.GetPreamble().Length + encoding.GetByteCount(text.Substring(0, text.LastIndexOf("    }\n}", StringComparison.Ordinal)));
 
-                Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+                Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
 
                 byte[] after = File.ReadAllBytes(path);
                 Assert.Equal(before.Take(head), after.Take(head));
@@ -634,7 +634,7 @@ public class AddTestCommandTests
     public void PluginTest_ExistingClass_CompactFile_AddsTheUsingsBeforeTheNamespace()
     {
         CompleteTouched(
-            "using Xunit; namespace Acme.Plugins.Tests.Account.Plugins { public sealed class AccountTouchedTests { [Fact] public void Fires_On_Create_PostOperation() { } } }\n",
+            "using Xunit; namespace Acme.Plugins.Tests.Account.Plugins { public sealed class AccountTouchedPluginTests { [Fact] public void Fires_On_Create_PostOperation() { } } }\n",
             completed =>
             {
                 Assert.StartsWith("using Xunit;\nusing System;\nusing Microsoft.Xrm.Sdk;\nusing Vela.Context;\nusing Vela.Querying;\nusing Vela.Testing;\nusing Acme.Plugins.Account.Plugins;\nusing Acme.Shared.Models.Generated; namespace", completed, StringComparison.Ordinal);
@@ -646,7 +646,7 @@ public class AddTestCommandTests
     public void PluginTest_ExistingClass_CountsOnlyTheUsingsTheClassSees()
     {
         CompleteTouched(
-            "namespace Other\n{\n    using Xunit;\n}\n\nnamespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed class AccountTouchedTests\n    {\n" +
+            "namespace Other\n{\n    using Xunit;\n}\n\nnamespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed class AccountTouchedPluginTests\n    {\n" +
             "        [Xunit.Fact]\n        public void Fires_On_Create_PostOperation() { }\n    }\n}\n",
             completed =>
             {
@@ -660,7 +660,7 @@ public class AddTestCommandTests
     {
         CompleteTouched(
             "namespace Acme.Plugins.Tests.Account.Plugins\n{\n    using System;\n    using Microsoft.Xrm.Sdk;\n    using Vela.Context;\n    using Vela.Querying;\n    using Vela.Testing;\n    using Xunit;\n" +
-            "    using Acme.Plugins.Account.Plugins;\n    using Acme.Shared.Models.Generated;\n\n    public sealed class AccountTouchedTests\n    {\n" +
+            "    using Acme.Plugins.Account.Plugins;\n    using Acme.Shared.Models.Generated;\n\n    public sealed class AccountTouchedPluginTests\n    {\n" +
             "        [Fact]\n        public void Fires_On_Create_PostOperation() { new Helper().Fires_On_Delete_PostOperation(); }\n\n" +
             "        private void Run() => Fires_On_Delete_PostOperation();\n\n" +
             "        private sealed class Helper\n        {\n            public void Fires_On_Delete_PostOperation() { }\n        }\n    }\n}\n",
@@ -673,15 +673,15 @@ public class AddTestCommandTests
         RunInSolution((plugins, tests, testsDir) =>
         {
             string path = TouchedTestPath(plugins, testsDir);
-            string text = "namespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed partial class AccountTouchedTests;\n\n    public sealed class Helper\n    {\n    }\n}\n";
+            string text = "namespace Acme.Plugins.Tests.Account.Plugins\n{\n    public sealed partial class AccountTouchedPluginTests;\n\n    public sealed class Helper\n    {\n    }\n}\n";
             File.WriteAllText(path, text);
 
-            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
             Assert.Equal(text, File.ReadAllText(path));
         });
     }
 
-    // AccountTouched registers Create then Delete; its test file holds <paramref name="text"/> before `vela add test`.
+    // AccountTouchedPlugin registers Create then Delete; its test file holds <paramref name="text"/> before `vela add test`.
     private static void CompleteTouched(string text, Action<string> assert)
     {
         RunInSolution((plugins, tests, testsDir) =>
@@ -689,18 +689,18 @@ public class AddTestCommandTests
             string path = TouchedTestPath(plugins, testsDir);
             File.WriteAllText(path, text);
 
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
             assert(File.ReadAllText(path));
         });
     }
 
     private static string TouchedTestPath(string plugins, string testsDir)
     {
-        Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-        Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
+        Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+        Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Delete", "--handler", "HandleDelete", "--project", plugins]));
         string folder = Path.Combine(testsDir, "Account", "Plugins");
         Directory.CreateDirectory(folder);
-        return Path.Combine(folder, "AccountTouchedTests.cs");
+        return Path.Combine(folder, "AccountTouchedPluginTests.cs");
     }
 
     // A solution with a plugins project (Acme.Plugins) and a test project referencing it (Acme.Plugins.Tests), as

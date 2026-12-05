@@ -40,11 +40,12 @@ Instructions for AI coding agents in this Dataverse solution, scaffolded by `vel
 
 ```bash
 dotnet build {{options.SolutionName}}.sln -c Release   # build, analyzers, and the plugin package in artifacts/
-{{testCommand}}vela models --entities account --out src/{{prefix}}.Shared/Models/Generated --namespace {{prefix}}.Shared.Models.Generated --interactive
-vela add plugin AccountGuard --entity Account --message Update --stage PreOperation --filtering-attributes Name --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
+{{testCommand}}vela models --entities account --project src/{{prefix}}.Shared/{{prefix}}.Shared.csproj
+vela add plugin --entity Account --message Update --stage PreOperation --filtering-attributes Name --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
+vela add step AccountPlugin --entity Account --message Update --stage PostOperation --mode Async --filtering-attributes CreditLimit --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
 vela add customapi EstimateValue --global --function --prefix <publisherPrefix> --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
 vela plan  --packages-dir artifacts --solution <solution> --json   # read-only; JSON with "schemaVersion": 1
-vela apply --packages-dir artifacts --solution <solution>          # writes; asks for confirmation - run only when the user asks
+vela apply --packages-dir artifacts --solution <solution>          # writes: a human runs it, not the agent
 vela help --json                                                   # every command, option and exit code
 ```
 
@@ -58,7 +59,7 @@ vela plan -p artifacts/{{options.PluginsPackageId}}.1.0.0.nupkg --solution <solu
 vela plan -p artifacts/{{secondPackage}}.1.0.0.nupkg --solution <solution of {{secondPackage}}> --json
 ```
 
-Run `vela plan` and read its result before any `vela apply`, and never apply without being asked to.
+Run `vela plan` and stop there: a human reads the plan and runs `vela apply`, which asks for confirmation.
 
 ## Code conventions
 
@@ -69,9 +70,12 @@ Run `vela plan` and read its result before any `vela apply`, and never apply wit
   namespace `{{prefix}}.Plugins` itself, `Account` is always the namespace: keep table code in its table's folder.
 - Name a handler after the behaviour (`OnCreditLimitChanging`, not `OnUpdate`); `vela add plugin` and
   `vela add step` take `--handler <Method>`.
-- Project-wide services and message sources go in the generated `ProjectServices.cs` (an `IServiceRegistrar` with
-  `[assembly: VelaServiceRegistrar]`), the message keys in `Messages.cs`:
-  https://allandecastro.github.io/vela/guides/localization.html
+- One plugin class per table, `<Entity>Plugin` (`AccountPlugin`): `vela add plugin --entity Account` creates it,
+  `vela add step AccountPlugin ...` adds the next steps to it. A name passed to `vela add plugin` is completed to
+  `<Entity><Name>Plugin`.
+- Project-wide services are registered in the generated `ProjectServices.cs` (an `IServiceRegistrar` with
+  `[assembly: VelaServiceRegistrar]`). User-facing message keys and texts live in `src/{{prefix}}.Shared`, and their
+  source is registered in `ProjectServices.cs` too: https://allandecastro.github.io/vela/guides/localization.html
 - Give every public type a `/// <summary>`: the projects generate their XML documentation.
 
 ## Write a step
@@ -84,8 +88,8 @@ namespace {{prefix}}.Plugins.Account.Plugins
     using Vela.Plugin;
     using {{prefix}}.Shared.Models.Generated;
 
-    /// <summary>Guards and reviews changes to an account's credit limit.</summary>
-    public sealed partial class AccountCreditPlugin(string unsecureConfig, string secureConfig)
+    /// <summary>The steps on the account table: guards and reviews credit limit changes.</summary>
+    public sealed partial class AccountPlugin(string unsecureConfig, string secureConfig)
         : EntityPluginBase<Account>(unsecureConfig, secureConfig)
     {
         protected override void RegisterPluginSteps()
@@ -97,7 +101,6 @@ namespace {{prefix}}.Plugins.Account.Plugins
 
             RegisterStep().OnUpdate().PostOperation().Async()
                 .FilterOn(a => a.CreditLimit)
-                .WithStepKey("credit-review")          // needed only when two steps on one trigger look identical
                 .Handle(OnCreditLimitChanged);
         }
 
@@ -112,9 +115,14 @@ namespace {{prefix}}.Plugins.Account.Plugins
             }
         }
 
-        // An async step runs after the commit: write through a service, never to the Target (VELA018).
+        // An async step runs after the commit: write through a service, never to the Target (VELA018). It writes
+        // another record: an update of this account from its own PostOperation step could trigger the plugin again.
         private void OnCreditLimitChanged(OnCreditLimitChangedContext ctx) =>
-            ctx.Service.Update(new Account { Id = ctx.PrimaryEntityId, Description = "Credit limit reviewed." });
+            ctx.Service.Create(new Task
+            {
+                Subject = "Review the new credit limit.",
+                RegardingObjectId = ctx.Request.Target.ToEntityReference(),
+            });
     }
 }
 ```
@@ -129,7 +137,8 @@ namespace {{prefix}}.Plugins.Account.Plugins
 - Services: `ctx.Service` (the step's user), `ctx.SystemService` (SYSTEM), `ctx.AsUser(userId)`.
 - Keep plugins stateless (no mutable fields). Throw `InvalidPluginExecutionException` for a message the user sees.
 - Secrets: `WithSecureConfigFrom("Name")`, with the value given at deploy time
-  (`vela apply --secure-config Name=...` or `VELA_SECURE_CONFIG_Name`). Never put a secret in code.
+  (`vela apply --secure-config Name=@secret.txt` or `VELA_SECURE_CONFIG_Name`). Never put a secret in code or on the
+  command line.
 
 ## Write a Custom API
 
@@ -205,13 +214,13 @@ namespace {{prefix}}.Plugins.Tests.Account.Plugins
     using {{prefix}}.Plugins.Account.Plugins;
     using {{prefix}}.Shared.Models.Generated;
 
-    /// <summary>Tests of <see cref="AccountCreditPlugin"/>.</summary>
-    public sealed class AccountCreditPluginTests
+    /// <summary>Tests of <see cref="AccountPlugin"/>.</summary>
+    public sealed class AccountPluginTests
     {
         [Fact]
         public void Rejects_A_Credit_Limit_That_More_Than_Doubles()
         {
-            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountCreditPlugin>();
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPlugin>();
             Guid id = pipeline.Service.Create(new Account { Name = "Zava", CreditLimit = new Money(100m) });
 
             Assert.Throws<InvalidPluginExecutionException>(() =>

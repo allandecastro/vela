@@ -91,7 +91,7 @@ internal static class ProjectScaffolder
         Console.WriteLine("Next steps:");
         if (!options.IncludeSamples)
         {
-            Console.WriteLine($"  vela models --entities account --out src/{prefix}.Shared/Models/Generated --namespace {prefix}.Shared.Models.Generated --interactive");
+            Console.WriteLine($"  vela models --entities account --project src/{prefix}.Shared/{prefix}.Shared.csproj --interactive");
             Console.WriteLine($"  vela add plugin MyPlugin --entity Account --filtering-attributes Name --project src/{prefix}.Plugins");
         }
 
@@ -163,9 +163,9 @@ internal static class ProjectScaffolder
         // Custom APIs live under GlobalCustomApis/. A minimal package has no plugin types, so it registers nothing.
         AddProject(pluginsName, "src");
         Add(Path.Combine("src", pluginsName, $"{pluginsName}.csproj"), PluginCsproj(pluginsName, sharedName, options.CoreVersion, packageId: options.PluginsPackageId));
-        // The assembly's service registrar and message catalogue, empty, in both modes (one registrar per assembly).
+        // The assembly's service registrar, empty, in both modes (one registrar per assembly). Message texts are not
+        // scaffolded: a project that needs them keeps them in the Shared project (docs/guides/localization.md).
         Add(Path.Combine("src", pluginsName, "ProjectServices.cs"), ProjectServicesFile(pluginsName));
-        Add(Path.Combine("src", pluginsName, "Messages.cs"), ProjectMessagesFile(pluginsName));
         if (options.IncludeSamples)
         {
             Add(Path.Combine("src", pluginsName, "Account", "Plugins", "AccountPostCreatePlugin.cs"), AccountPostCreatePlugin(prefix));
@@ -186,8 +186,7 @@ internal static class ProjectScaffolder
         {
             AddProject(integrationsName, "src");
             Add(Path.Combine("src", integrationsName, $"{integrationsName}.csproj"), PluginCsproj(integrationsName, sharedName, options.CoreVersion, withSigningTarget: options.ManagedIdentity, packageId: options.IntegrationsPackageId));
-        Add(Path.Combine("src", integrationsName, "ProjectServices.cs"), ProjectServicesFile(integrationsName));
-        Add(Path.Combine("src", integrationsName, "Messages.cs"), ProjectMessagesFile(integrationsName));
+            Add(Path.Combine("src", integrationsName, "ProjectServices.cs"), ProjectServicesFile(integrationsName));
         }
 
         if (options.IncludeIntegrations && options.IncludeSamples)

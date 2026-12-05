@@ -11,8 +11,8 @@ namespace Zava.Plugins.Account.Plugins
     using Vela.Plugin;
     using Vela.DocSamples.Models;
 
-    /// <summary>Guards and reviews changes to an account's credit limit.</summary>
-    public sealed partial class AccountCreditPlugin(string unsecureConfig, string secureConfig)
+    /// <summary>The steps on the account table: guards and reviews credit limit changes.</summary>
+    public sealed partial class AccountPlugin(string unsecureConfig, string secureConfig)
         : EntityPluginBase<Account>(unsecureConfig, secureConfig)
     {
         protected override void RegisterPluginSteps()
@@ -24,7 +24,6 @@ namespace Zava.Plugins.Account.Plugins
 
             RegisterStep().OnUpdate().PostOperation().Async()
                 .FilterOn(a => a.CreditLimit)
-                .WithStepKey("credit-review")          // needed only when two steps on one trigger look identical
                 .Handle(OnCreditLimitChanged);
         }
 
@@ -39,9 +38,14 @@ namespace Zava.Plugins.Account.Plugins
             }
         }
 
-        // An async step runs after the commit: write through a service, never to the Target (VELA018).
+        // An async step runs after the commit: write through a service, never to the Target (VELA018). It writes
+        // another record: an update of this account from its own PostOperation step could trigger the plugin again.
         private void OnCreditLimitChanged(OnCreditLimitChangedContext ctx) =>
-            ctx.Service.Update(new Account { Id = ctx.PrimaryEntityId, Description = "Credit limit reviewed." });
+            ctx.Service.Create(new Task
+            {
+                Subject = "Review the new credit limit.",
+                RegardingObjectId = ctx.Request.Target.ToEntityReference(),
+            });
     }
 }
 
@@ -100,13 +104,13 @@ namespace Zava.Plugins.Tests.Account.Plugins
     using Zava.Plugins.Account.Plugins;
     using Vela.DocSamples.Models;
 
-    /// <summary>Tests of <see cref="AccountCreditPlugin"/>.</summary>
-    public sealed class AccountCreditPluginTests
+    /// <summary>Tests of <see cref="AccountPlugin"/>.</summary>
+    public sealed class AccountPluginTests
     {
         [Fact]
         public void Rejects_A_Credit_Limit_That_More_Than_Doubles()
         {
-            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountCreditPlugin>();
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPlugin>();
             Guid id = pipeline.Service.Create(new Account { Name = "Zava", CreditLimit = new Money(100m) });
 
             Assert.Throws<InvalidPluginExecutionException>(() =>
@@ -116,13 +120,13 @@ namespace Zava.Plugins.Tests.Account.Plugins
         [Fact]
         public void Reviews_A_Credit_Limit_Change_After_The_Commit()
         {
-            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountCreditPlugin>();
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPlugin>();
             Guid id = pipeline.Service.Create(new Account { Name = "Zava", CreditLimit = new Money(100m) });
 
             pipeline.Service.Update(new Account { Id = id, CreditLimit = new Money(150m) });
 
-            Entity stored = Assert.Single(pipeline.GetAll(Account.EntityLogicalNameValue));
-            Assert.Equal("Credit limit reviewed.", stored.GetAttributeValue<string>("description"));
+            Entity task = Assert.Single(pipeline.GetAll(Task.EntityLogicalNameValue));
+            Assert.Equal(id, task.GetAttributeValue<EntityReference>("regardingobjectid").Id);
         }
     }
 }

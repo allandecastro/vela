@@ -18,8 +18,8 @@ It connects with the **same connection flags** as `plan` and `apply` (no separat
 # Tables from a solution's components, into <Prefix>.Shared.Models.Generated
 vela models --solution ZavaSales --url https://zava.crm.dynamics.com --interactive
 
-# An explicit table list, with an explicit namespace and output folder
-vela models --entities account,contact --namespace Zava.Shared.Models.Generated --out src/Zava.Shared/Models/Generated --overwrite
+# An explicit table list, into the Shared project (its Models/Generated folder and namespace)
+vela models --entities account,contact --project src/Zava.Shared/Zava.Shared.csproj --overwrite
 
 # Typed Request/Response classes for Custom APIs (one, or every one when the value is omitted)
 vela models --custom-apis zava_Recalculate --interactive
@@ -29,8 +29,8 @@ vela models --custom-apis --package artifacts/zava_Zava.Plugins.1.0.0.nupkg --in
 vela models --messages AddToQueue,RouteTo --interactive
 
 # Security roles: a dependency-light Roles class
-vela models --roles "Salesperson,Sales Manager" --namespace Zava.Shared.Models.Generated --out src/Zava.Shared/Models/Generated
-vela models --solution ZavaSales --solution-roles --namespace Zava.Shared.Models.Generated --out src/Zava.Shared/Models/Generated
+vela models --roles "Salesperson,Sales Manager" --project src/Zava.Shared/Zava.Shared.csproj
+vela models --solution ZavaSales --solution-roles --project src/Zava.Shared/Zava.Shared.csproj
 
 # Check the committed models against an environment (writes nothing, exit 5 on drift)
 vela models --verify --entities account,contact --url https://zava.crm.dynamics.com
@@ -174,7 +174,7 @@ query you need its model, but its logical name is rarely known. Add `--intersect
 intersect tables of the scoped tables from their N:N relationship metadata and generates them too:
 
 ```bash
-vela models --solution ZavaSales --intersect --namespace Zava.Shared.Models.Generated
+vela models --solution ZavaSales --intersect --project src/Zava.Shared/Zava.Shared.csproj
 ```
 
 It is opt-in and goes **one level** deep (the intersect tables of the scoped tables, not of those). It removes
@@ -432,10 +432,10 @@ for example while onboarding or migrating a project.
 
 ```bash
 # Export the solution once (any tool), then generate offline.
-vela models --from-solution ./MySolution.zip --namespace Acme.Shared.Models.Generated --out src/Acme.Shared/Models/Generated
+vela models --from-solution ./MySolution.zip --project src/Acme.Shared/Acme.Shared.csproj
 
 # Only some tables of the zip.
-vela models --from-solution ./MySolution.zip --entities adc_widget,adc_part --namespace Acme.Shared.Models.Generated
+vela models --from-solution ./MySolution.zip --entities adc_widget,adc_part --project src/Acme.Shared/Acme.Shared.csproj
 ```
 
 The offline path feeds the same generator as the connected path, so the classes have the same shape. It generates

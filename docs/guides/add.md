@@ -12,7 +12,7 @@ scaffolded solution.
 
 ```powershell
 # run inside the project folder, or pass --project <csproj or its folder>
-vela add plugin AccountValidatorPlugin --entity Account --message Update --filtering-attributes Name
+vela add plugin --entity Account --message Update --filtering-attributes Name    # named AccountPlugin
 vela add plugin --entity Contact --message Delete                 # named ContactPlugin
 vela add service AccountFollowUpService --entity Account          # table-scoped interface and implementation
 vela add service AuditService                                     # shared by several tables, under Services/
@@ -20,7 +20,7 @@ vela add customapi RecalculateTotals --prefix zava                # global (unbo
 vela add customapi ExportContact --entity Contact --prefix zava   # typed Custom API bound to a table
 
 # run inside the test project (RootNamespace ending in .Tests)
-vela add test AccountValidatorPlugin --entity Account             # test for a plugin
+vela add test AccountPlugin --entity Account                      # test for a plugin
 vela add test RecalculateTotals --kind customapi                  # test for a global Custom API
 
 # add a step to an existing multi-step plugin (edits the file in place)
@@ -49,8 +49,12 @@ vela add --interactive
 
 ## Plugin (`add plugin`)
 
-- **Name.** `<Name>` is optional and defaults to `<Entity>Plugin` (`--entity Account` writes
-  `Account/Plugins/AccountPlugin.cs`). Every other kind requires its name.
+- **Name.** One plugin class per table is the default: without `<Name>`, `--entity Account` writes
+  `Account/Plugins/AccountPlugin.cs`, and `vela add step` adds the next steps to it. A `<Name>` is completed to
+  `<Entity><Name>Plugin` for a second class on the table: `vela add plugin PostCreate --entity Account` writes
+  `AccountPostCreatePlugin`. The entity prefix and the `Plugin` suffix are never doubled, so `AccountPostCreate` and
+  `AccountPostCreatePlugin` give the same class, and `Account` or `AccountPlugin` give `AccountPlugin`. Every other
+  kind takes its name as given, and requires it.
 - **An existing plugin file is never edited.** When `<Table>/Plugins/<Name>.cs` exists and `--force` is not passed,
   `add plugin` writes nothing, exits `2` and prints the `vela add step <Name> --entity <Entity> --message ...`
   command (with the `--handler`, `--stage`, `--mode`, `--filtering-attributes` and `--project` you passed) that adds

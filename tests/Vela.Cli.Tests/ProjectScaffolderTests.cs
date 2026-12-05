@@ -59,10 +59,10 @@ public class ProjectScaffolderTests
             Assert.False(Directory.Exists(Path.Combine(root, "src", "Zava.ConsoleApp")), "minimal should not emit the ConsoleApp project");
             Assert.False(Directory.Exists(Path.Combine(root, "tests")), "minimal should not emit the tests project");
 
-            // The Plugins project holds only the empty assembly-wide registrar and message catalogue - no plugin type.
+            // The Plugins project holds only the empty assembly-wide registrar - no plugin type, no message catalogue.
             string pluginsDir = Path.Combine(root, "src", "Zava.Plugins");
             Assert.Equal(
-                ["Messages.cs", "ProjectServices.cs"],
+                ["ProjectServices.cs"],
                 Directory.GetFiles(pluginsDir, "*.cs", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)!).OrderBy(f => f, StringComparer.Ordinal).ToArray());
         });
     }
@@ -93,7 +93,6 @@ public class ProjectScaffolderTests
                     "PROJECT.md",
                     "README.md",
                     "ZavaSales.sln",
-                    "src/Zava.Plugins/Messages.cs",
                     "src/Zava.Plugins/ProjectServices.cs",
                     "src/Zava.Plugins/Zava.Plugins.csproj",
                     "src/Zava.Shared/Zava.Shared.csproj",
@@ -133,10 +132,8 @@ public class ProjectScaffolderTests
                     "PROJECT.md",
                     "README.md",
                     "ZavaSales.sln",
-                    "src/Zava.Integrations/Messages.cs",
                     "src/Zava.Integrations/ProjectServices.cs",
                     "src/Zava.Integrations/Zava.Integrations.csproj",
-                    "src/Zava.Plugins/Messages.cs",
                     "src/Zava.Plugins/ProjectServices.cs",
                     "src/Zava.Plugins/Zava.Plugins.csproj",
                     "src/Zava.Shared/Zava.Shared.csproj",
@@ -181,7 +178,7 @@ public class ProjectScaffolderTests
             Assert.Contains("<PackageId>zava_Zava.Plugins</PackageId>", pluginsCsproj);
             Assert.Contains("<AssemblyName>Zava.Plugins</AssemblyName>", pluginsCsproj);
             Assert.Equal(
-                ["Messages.cs", "ProjectServices.cs"],
+                ["ProjectServices.cs"],
                 Directory.GetFiles(integrations, "*.cs", SearchOption.AllDirectories).Select(f => Path.GetFileName(f)!).OrderBy(f => f, StringComparer.Ordinal).ToArray());
             Assert.False(Directory.Exists(Path.Combine(root, "tests")));
 
@@ -548,7 +545,7 @@ public class ProjectScaffolderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Generate_EachPluginProject_DeclaresOneEmptyRegistrar_AndAnEmptyMessageCatalogue(bool samples)
+    public void Generate_EachPluginProject_DeclaresOneEmptyRegistrar_AndNoMessageCatalogue(bool samples)
     {
         RunInTempDir(temp =>
         {
@@ -562,7 +559,9 @@ public class ProjectScaffolderTests
             {
                 string dir = Path.Combine(root, "src", project);
                 string services = File.ReadAllText(Path.Combine(dir, "ProjectServices.cs"));
-                string messages = File.ReadAllText(Path.Combine(dir, "Messages.cs"));
+
+                // Message texts belong to the Shared project, written when the project needs them: none is generated.
+                Assert.False(File.Exists(Path.Combine(dir, "Messages.cs")));
 
                 // The registrar is declared at assembly scope, before the namespace, for this project's own type.
                 Assert.StartsWith($"[assembly: Vela.DI.VelaServiceRegistrar(typeof({project}.ProjectServices))]", services);
@@ -571,21 +570,13 @@ public class ProjectScaffolderTests
                 Assert.Contains("public void Register(SimpleServiceResolver services, ILocalPluginContext context)", services);
                 Assert.Contains("apply to every\n    /// plugin and Custom API of this assembly, before each one's own <c>ConfigureServices</c>", services.Replace("\r\n", "\n"));
 
-                // Registers nothing by default: the message source line is a comment until Messages.cs has a key.
+                // Registers nothing by default: the message source line is a comment until Shared holds message texts.
                 Assert.Contains("// context.GetRequiredService<IMessageService>().AddSource(ProjectMessages.Source);", services);
                 Assert.DoesNotMatch(@"(?m)^\s*context\.", services);
                 Assert.DoesNotMatch(@"(?m)^\s*services\.", services);
 
-                Assert.Contains($"namespace {project}\n{{", messages.Replace("\r\n", "\n"));
-                Assert.Contains("public static class ProjectMessages", messages);
-                Assert.Contains("public static readonly IMessageSource Source = new DictionaryMessageSource();", messages);
-                Assert.DoesNotMatch(@"(?m)^\s*public const string", messages);
-
                 // `using` directives sit inside the namespace block, like every other generated source file.
-                foreach (string source in new[] { services, messages })
-                {
-                    Assert.True(source.IndexOf("using ", StringComparison.Ordinal) > source.IndexOf("namespace ", StringComparison.Ordinal), "usings must be inside the namespace");
-                }
+                Assert.True(services.IndexOf("using ", StringComparison.Ordinal) > services.IndexOf("namespace ", StringComparison.Ordinal), "usings must be inside the namespace");
 
                 // Exactly one registrar attribute per assembly, the samples included (the attribute allows one).
                 int declarations = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
@@ -594,13 +585,13 @@ public class ProjectScaffolderTests
 
                 // Tracked by the manifest, so `vela init --force` regenerates them only while unedited.
                 Assert.True(tracked.TryGetProperty($"src/{project}/ProjectServices.cs", out _));
-                Assert.True(tracked.TryGetProperty($"src/{project}/Messages.cs", out _));
+                Assert.False(tracked.TryGetProperty($"src/{project}/Messages.cs", out _));
             }
         });
     }
 
     [Fact]
-    public void Force_KeepsAnEditedRegistrar_AndRestoresADeletedMessageCatalogue()
+    public void Force_KeepsAnEditedRegistrar_AndAddsNoMessageCatalogue()
     {
         RunInTempDir(temp =>
         {
@@ -609,12 +600,11 @@ public class ProjectScaffolderTests
             string services = Path.Combine(dir, "ProjectServices.cs");
             string edited = File.ReadAllText(services).Replace("// context.GetRequiredService", "context.GetRequiredService");
             File.WriteAllText(services, edited);
-            File.Delete(Path.Combine(dir, "Messages.cs"));
 
             Assert.Equal(ExitSuccess, ProjectScaffolder.Generate(Options(temp, demos: false, force: true)));
 
             Assert.Equal(edited, File.ReadAllText(services));
-            Assert.Equal(OutputWriter.GeneratedFileText(ScaffoldTemplates.ProjectMessagesFile("Zava.Plugins")), File.ReadAllText(Path.Combine(dir, "Messages.cs")).Replace("\r\n", "\n"));
+            Assert.False(File.Exists(Path.Combine(dir, "Messages.cs")));
         });
     }
 
@@ -663,14 +653,14 @@ public class ProjectScaffolderTests
             Assert.Contains("## Write a step", agents);
             Assert.Contains("RegisterStep().OnUpdate().PreOperation().Sync()", agents);
             Assert.Contains(".FilterOn(a => a.CreditLimit)", agents);
-            Assert.Contains(".WithStepKey(\"credit-review\")", agents);
+            Assert.Contains("ctx.Service.Create(new Task", agents);
             Assert.Contains("ctx.Service", agents);
             Assert.Contains("ctx.SystemService", agents);
             Assert.Contains("ctx.AsUser(userId)", agents);
             Assert.Contains("## Write a Custom API", agents);
             Assert.Contains("RegisterCustomApi(\"zava_EstimateValue\")", agents);
             Assert.Contains("## Write a test", agents);
-            Assert.Contains("PluginPipeline.Empty().Register<AccountCreditPlugin>()", agents);
+            Assert.Contains("PluginPipeline.Empty().Register<AccountPlugin>()", agents);
             Assert.Contains("Test with `PluginPipeline` from `Vela.Testing`", agents);
             Assert.DoesNotContain("PluginContext.", agents);
 
@@ -683,9 +673,16 @@ public class ProjectScaffolderTests
             Assert.Contains("--project src/Zava.Plugins/Zava.Plugins.csproj", agents);
             Assert.DoesNotContain("{{", agents);
 
-            // The guide never tells an agent how to skip the apply confirmation.
+            // The agent stops at the plan: a human runs apply, and the guide never says how to skip its confirmation.
             Assert.DoesNotContain("--auto-approve", agents);
-            Assert.Contains("asks for confirmation - run only when the user asks", agents);
+            Assert.Contains("# writes: a human runs it, not the agent", agents);
+            Assert.Contains("Run `vela plan` and stop there: a human reads the plan and runs `vela apply`", agents);
+
+            // One plugin class per table, and secrets never on the command line.
+            Assert.Contains("vela add plugin --entity Account --message Update", agents);
+            Assert.Contains("vela add step AccountPlugin --entity Account", agents);
+            Assert.Contains("--secure-config Name=@secret.txt", agents);
+            Assert.DoesNotContain("--interactive", agents);
 
             // Each C# block carries its usings, inside the namespace the scaffold gives its folder, so it compiles
             // pasted into a file `vela add` created: above the namespace, the Account segment would hide the model.
@@ -1121,19 +1118,19 @@ public class ProjectScaffolderTests
             string tests = Path.Combine(root, "tests", "Zava.Plugins.Tests", "Zava.Plugins.Tests.csproj");
             string[][] adds =
             [
-                ["plugin", "AccountCreated", "--entity", "Account", "--filtering-attributes", "Name"],
-                ["step", "AccountCreated", "--entity", "Account", "--message", "Update", "--filtering-attributes", "name,Telephone1"],
-                ["plugin", "AccountBulk", "--entity", "Account", "--message", "UpdateMultiple", "--filtering-attributes", "Name"],
-                ["plugin", "AccountAssigned", "--entity", "Account", "--message", "Assign"],
-                ["plugin", "AccountGuard", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation"],
-                ["plugin", "AccountLinked", "--entity", "Account", "--message", "Associate"],
-                ["plugin", "AccountUnlinked", "--entity", "Account", "--message", "Disassociate"],
-                ["plugin", "AccountRead", "--entity", "Account", "--message", "Retrieve"],
-                ["plugin", "AccountSearch", "--entity", "Account", "--message", "RetrieveMultiple"],
+                ["plugin", "AccountCreatedPlugin", "--entity", "Account", "--filtering-attributes", "Name"],
+                ["step", "AccountCreatedPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "name,Telephone1"],
+                ["plugin", "AccountBulkPlugin", "--entity", "Account", "--message", "UpdateMultiple", "--filtering-attributes", "Name"],
+                ["plugin", "AccountAssignedPlugin", "--entity", "Account", "--message", "Assign"],
+                ["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Delete", "--stage", "PreOperation"],
+                ["plugin", "AccountLinkedPlugin", "--entity", "Account", "--message", "Associate"],
+                ["plugin", "AccountUnlinkedPlugin", "--entity", "Account", "--message", "Disassociate"],
+                ["plugin", "AccountReadPlugin", "--entity", "Account", "--message", "Retrieve"],
+                ["plugin", "AccountSearchPlugin", "--entity", "Account", "--message", "RetrieveMultiple"],
                 // A table logical name resolves to its early-bound class, and a column logical name to its property,
                 // through the model.
-                ["plugin", "AccountImported", "--entity", "account", "--message", "CreateMultiple", "--filtering-attributes", "name"],
-                ["plugin", "AccountState", "--entity", "Account", "--message", "SetState"],
+                ["plugin", "AccountImportedPlugin", "--entity", "account", "--message", "CreateMultiple", "--filtering-attributes", "name"],
+                ["plugin", "AccountStatePlugin", "--entity", "Account", "--message", "SetState"],
                 ["service", "AccountScoring", "--entity", "Account"],
                 ["customapi", "Recalculate", "--global", "--prefix", "zava"],
                 ["customapi", "Score", "--entity", "Account", "--function", "--prefix", "zava"],
@@ -1146,16 +1143,16 @@ public class ProjectScaffolderTests
             string[][] testAdds =
             [
                 // Each one drives its step through PluginPipeline the way a caller sends the message, and must pass.
-                ["test", "AccountCreated", "--message", "Update"],
-                ["test", "AccountAssigned", "--entity", "Account", "--message", "Assign"],
-                ["test", "AccountBulk", "--entity", "Account", "--message", "UpdateMultiple"],
-                ["test", "AccountGuard"],
-                ["test", "AccountLinked"],
-                ["test", "AccountUnlinked"],
-                ["test", "AccountRead"],
-                ["test", "AccountSearch"],
-                ["test", "AccountImported"],
-                ["test", "AccountState"],
+                ["test", "AccountCreatedPlugin", "--message", "Update"],
+                ["test", "AccountAssignedPlugin", "--entity", "Account", "--message", "Assign"],
+                ["test", "AccountBulkPlugin", "--entity", "Account", "--message", "UpdateMultiple"],
+                ["test", "AccountGuardPlugin"],
+                ["test", "AccountLinkedPlugin"],
+                ["test", "AccountUnlinkedPlugin"],
+                ["test", "AccountReadPlugin"],
+                ["test", "AccountSearchPlugin"],
+                ["test", "AccountImportedPlugin"],
+                ["test", "AccountStatePlugin"],
                 ["test", "Recalculate", "--kind", "customapi"],
                 ["test", "Score", "--kind", "customapi", "--entity", "Account"],
             ];
@@ -1165,19 +1162,19 @@ public class ProjectScaffolderTests
             }
 
             // `vela add test` completes an existing class: a step added after its test gets its tests on the next run,
-            // and AccountCreated, tested for its Update step only above, gets its Create step's.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouched", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouched", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Telephone1", "--project", plugins]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouched", "--project", tests]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountCreated", "--project", tests]));
-            string touchedTests = File.ReadAllText(Path.Combine(root, "tests", "Zava.Plugins.Tests", "Account", "Plugins", "AccountTouchedTests.cs"));
+            // and AccountCreatedPlugin, tested for its Update step only above, gets its Create step's.
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountTouchedPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "AccountTouchedPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Telephone1", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountTouchedPlugin", "--project", tests]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountCreatedPlugin", "--project", tests]));
+            string touchedTests = File.ReadAllText(Path.Combine(root, "tests", "Zava.Plugins.Tests", "Account", "Plugins", "AccountTouchedPluginTests.cs"));
             Assert.Contains("public void Fires_On_Update_PostOperation()", touchedTests);
 
             // Every handler `add` writes takes its generated {Handler}Context, at a PreValidation stage too, and `add
             // step` makes a hand-written, non-partial plugin partial so that context compiles; the existing handler
             // typed with the message interface keeps compiling.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountChecked", "--entity", "Account", "--message", "Update", "--stage", "PreValidation", "--filtering-attributes", "Name", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountCheckedPlugin", "--entity", "Account", "--message", "Update", "--stage", "PreValidation", "--filtering-attributes", "Name", "--project", plugins]));
             string legacy = Path.Combine(root, "src", "Zava.Plugins", "Account", "Plugins", "AccountLegacy.cs");
             File.WriteAllText(legacy, """
                 namespace Zava.Plugins.Account.Plugins
@@ -1226,14 +1223,14 @@ public class ProjectScaffolderTests
             File.WriteAllText(Path.Combine(root, "src", "Zava.Shared", "Models", "Generated", "Account.cs"), ScaffoldTemplates.AccountModel("Zava"));
             string integrations = Path.Combine(root, "src", "Zava.Integrations", "Zava.Integrations.csproj");
             string integrationsTests = Path.Combine(root, "tests", "Zava.Integrations.Tests", "Zava.Integrations.Tests.csproj");
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountSync", "--entity", "Account", "--filtering-attributes", "Name", "--project", integrations]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountSyncPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", integrations]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Export", "--global", "--prefix", "zava", "--project", integrations]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["service", "AuditService", "--project", integrations]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Export", "--kind", "customapi", "--project", integrationsTests]));
 
             // Every generated tests project must run at least one test, so give the Plugins pair one too.
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountAssigned", "--entity", "Account", "--message", "Assign", "--project", Path.Combine(root, "src", "Zava.Plugins", "Zava.Plugins.csproj")]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountAssigned", "--entity", "Account", "--message", "Assign", "--project", Path.Combine(root, "tests", "Zava.Plugins.Tests", "Zava.Plugins.Tests.csproj")]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountAssignedPlugin", "--entity", "Account", "--message", "Assign", "--project", Path.Combine(root, "src", "Zava.Plugins", "Zava.Plugins.csproj")]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountAssignedPlugin", "--entity", "Account", "--message", "Assign", "--project", Path.Combine(root, "tests", "Zava.Plugins.Tests", "Zava.Plugins.Tests.csproj")]));
 
             BuildTestAndScan(temp, root, expectedCustomApis: ["zava_Export"], minimumSteps: 2, maximumSteps: 2);
         });

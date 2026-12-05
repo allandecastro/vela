@@ -379,7 +379,7 @@ client project with [`vela init --web-resources`](scaffold.md).
 an assembly declares. Call it yourself, for example in a test:
 
 ```csharp
-var manifest = FrameworkManifestScanner.Scan(typeof(AccountPostUpdate).Assembly);
+var manifest = FrameworkManifestScanner.Scan(typeof(AccountPostUpdatePlugin).Assembly);
 foreach (var def in manifest.PluginSteps)
 {
     Console.WriteLine($"{def.PluginTypeName}: {def.Message} / {def.Stage}");
@@ -392,7 +392,7 @@ Pass `Strict = true` to make the scan throw when it reports any diagnostic:
 
 ```csharp
 var manifest = FrameworkManifestScanner.Scan(
-    typeof(AccountPostUpdate).Assembly,
+    typeof(AccountPostUpdatePlugin).Assembly,
     new FrameworkManifestScanOptions { Strict = true });
 ```
 

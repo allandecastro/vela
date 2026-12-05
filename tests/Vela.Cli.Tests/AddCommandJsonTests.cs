@@ -20,12 +20,12 @@ public sealed class AddCommandJsonTests
         RunInProject("Acme.Plugins", (project, dir) =>
         {
             string output = CaptureOut(() =>
-                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountValidator", "--entity", "Account", "--filtering-attributes", "Name", "--project", project, "--json"])));
+                Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountValidatorPlugin", "--entity", "Account", "--filtering-attributes", "Name", "--project", project, "--json"])));
 
             using JsonDocument doc = JsonDocument.Parse(output);
-            Assert.Contains("plugin AccountValidator", doc.RootElement.GetProperty("description").GetString());
+            Assert.Contains("plugin AccountValidatorPlugin", doc.RootElement.GetProperty("description").GetString());
             string created = doc.RootElement.GetProperty("created")[0].GetString()!;
-            Assert.EndsWith(Path.Combine("Account", "Plugins", "AccountValidator.cs"), created);
+            Assert.EndsWith(Path.Combine("Account", "Plugins", "AccountValidatorPlugin.cs"), created);
             Assert.True(File.Exists(created));
             // Only a service carries a DI registration line; a plugin report omits the field entirely.
             Assert.False(doc.RootElement.TryGetProperty("registration", out _));

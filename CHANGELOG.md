@@ -25,6 +25,46 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (Framework)
+
+- `IMessageSource` and `DictionaryMessageSource` move from `Vela.Plugins` to `Vela.Messages`, in the same
+  `Vela.Localization` namespace, so a Shared project (net48 and net10.0) can hold the project's message keys and
+  texts for the plugins, their tests and a client. Source-compatible: a project that references `Vela.Plugins` still
+  finds them, and `Vela.Plugins` forwards both types for assemblies compiled against an earlier version.
+
+### Changed (CLI, breaking)
+
+- `vela add plugin <Name> --entity <Entity>` completes the class name to `<Entity><Name>Plugin`: `PostCreate`,
+  `AccountPostCreate` and `AccountPostCreatePlugin` all give `AccountPostCreatePlugin` (the entity prefix and the
+  `Plugin` suffix are never doubled). It used to take the name as given, so `vela add plugin DefaultDescription`
+  wrote a class `DefaultDescription`. Without a name the class is still `<Entity>Plugin`, the default: one plugin
+  class per table, with `vela add step` adding its next steps. A script that re-creates a plugin by its old bare
+  name now writes a differently named class, so a deployed plugin type changes.
+
+### Changed (CLI)
+
+- `vela init` no longer writes `Messages.cs` (`ProjectMessages`) in the plugin projects: a project that needs
+  localized messages keeps the keys and their `DictionaryMessageSource` in the Shared project and registers the
+  source in `ProjectServices.cs`, as the localization guide shows. An existing `Messages.cs` keeps building, and
+  nothing flags it.
+- The `vela init` next steps, README and AGENTS.md give `vela models --project src/<Prefix>.Shared/<Prefix>.Shared.csproj`
+  instead of `--out` and `--namespace`: the folder and namespace follow from the project.
+- The AGENTS.md written by `vela init` follows how agents drive Vela: one plugin class per table (`vela add plugin
+  --entity Account`, then `vela add step AccountPlugin`); `vela models` without `--interactive`, which an agent
+  without a screen cannot complete; the agent stops after `vela plan` and a human runs `vela apply`; a secure
+  configuration passed as `--secure-config Name=@secret.txt` or `VELA_SECURE_CONFIG_Name`, never as a literal value;
+  and an async example that creates a follow-up task instead of updating the account that triggered it.
+- `vela init --help` says `--prefix` is a PascalCase name (`Zava` gives `Zava.Plugins`), distinct from
+  `--publisher-prefix`.
+- `vela models --roles` documents in the generated `Roles` class the harness overload that takes a system role's
+  template id (`s.Role(Roles.XName, Roles.XId, Roles.XTemplateId, Roles.X)`): without it, a plugin that recognizes
+  the role by `roletemplateid` finds no match in a test.
+
+### Docs
+
+- The localization guide keeps the message keys and texts in the Shared project. The docs samples name their plugin
+  classes `<Entity><Name>Plugin`, and the getting-started pages add one plugin per table.
+
 ## [0.35.0] - 2026-12-05 (Vela.Cli)
 
 ### Changed

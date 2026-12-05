@@ -181,7 +181,8 @@ internal static class AddCommand
             entity = modelType;
         }
 
-        name = defaultName ? DefaultPluginName(entity!) : name!;
+        // A plugin without --entity is refused further on; its name is completed only once the entity is known.
+        name = defaultName ? DefaultPluginName(entity!) : kind == "plugin" && entity is not null ? PluginName(entity, name!) : name!;
 
         string rootNamespace = ReadRootNamespace(projectFile);
         string prefix = StripRoleSuffix(rootNamespace);
@@ -462,6 +463,21 @@ internal static class AddCommand
 
     // The class `vela add plugin` writes when no name is passed.
     internal static string DefaultPluginName(string entity) => $"{entity}Plugin";
+
+    // A plugin class is named <Entity><Name>Plugin: `vela add plugin PostCreate --entity Account` gives
+    // AccountPostCreatePlugin. A name that already carries the entity prefix or the Plugin suffix is not doubled, so
+    // AccountPostCreate, PostCreatePlugin and AccountPostCreatePlugin give the same class, and Account or
+    // AccountPlugin give the default AccountPlugin.
+    internal static string PluginName(string entity, string name)
+    {
+        string core = name.StartsWith(entity, StringComparison.OrdinalIgnoreCase) ? name.Substring(entity.Length) : name;
+        if (core.EndsWith("Plugin", StringComparison.Ordinal))
+        {
+            core = core.Substring(0, core.Length - "Plugin".Length);
+        }
+
+        return $"{entity}{core}Plugin";
+    }
 
     // The --handler of `add plugin` / `add step`, else the default Handle{Message}; null (with the error) when invalid.
     private static string? ResolveHandler(string[] args, string message, out string error)

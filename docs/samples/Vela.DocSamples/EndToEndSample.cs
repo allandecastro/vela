@@ -8,7 +8,7 @@ namespace Vela.DocSamples.EndToEnd
     using Xunit;
 
     #region plugin
-    public sealed partial class AccountPostUpdate(string unsecureConfig, string secureConfig)
+    public sealed partial class AccountPostUpdatePlugin(string unsecureConfig, string secureConfig)
         : EntityPluginBase<Account>(unsecureConfig, secureConfig)
     {
         protected override void RegisterPluginSteps() =>
@@ -24,13 +24,13 @@ namespace Vela.DocSamples.EndToEnd
     }
     #endregion
 
-    public sealed class AccountPostUpdateTests
+    public sealed class AccountPostUpdatePluginTests
     {
         #region test
         [Fact]
         public void Traces_The_Old_And_New_Name()
         {
-            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPostUpdate>();
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountPostUpdatePlugin>();
             Guid id = pipeline.Service.Create(new Account { Name = "Zava" });
 
             pipeline.Service.Update(new Account { Id = id, Name = "Zava Ltd" });

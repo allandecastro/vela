@@ -12,7 +12,7 @@ environment.
 
 ## 1. Write the plugin
 
-Add `src/Zava.Plugins/Account/Plugins/AccountPostUpdate.cs` to the plugin package project. Its namespace is
+Add `src/Zava.Plugins/Account/Plugins/AccountPostUpdatePlugin.cs` to the plugin package project. Its namespace is
 `Zava.Plugins.Account.Plugins`, with `using Vela.Plugin;` and `using Zava.Shared.Models.Generated;` inside the
 namespace block (see [Namespaces and usings](scaffold.md#namespaces-and-usings)).
 

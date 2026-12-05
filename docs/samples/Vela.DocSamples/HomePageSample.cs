@@ -9,7 +9,7 @@ namespace Vela.DocSamples
     using Xunit;
 
     #region plugin
-    public sealed partial class AccountValidator(string unsecureConfig, string secureConfig)
+    public sealed partial class AccountValidatorPlugin(string unsecureConfig, string secureConfig)
         : EntityPluginBase<Account>(unsecureConfig, secureConfig)
     {
         protected override void RegisterPluginSteps() =>
@@ -25,13 +25,13 @@ namespace Vela.DocSamples
     }
     #endregion
 
-    public sealed class AccountValidatorTests
+    public sealed class AccountValidatorPluginTests
     {
         #region test
         [Fact]
         public void Rejects_An_Empty_Name()
         {
-            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountValidator>();
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<AccountValidatorPlugin>();
             Guid id = pipeline.Service.Create(new Account { Name = "Zava" });
 
             Assert.Throws<InvalidPluginExecutionException>(() =>

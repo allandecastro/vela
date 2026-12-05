@@ -25,6 +25,52 @@ public class AddPluginDefaultsTests
         });
     }
 
+    [Theory]
+    [InlineData("PostCreate", "AccountPostCreatePlugin")]
+    [InlineData("AccountPostCreate", "AccountPostCreatePlugin")]
+    [InlineData("PostCreatePlugin", "AccountPostCreatePlugin")]
+    [InlineData("AccountPostCreatePlugin", "AccountPostCreatePlugin")]
+    [InlineData("Account", "AccountPlugin")]
+    [InlineData("AccountPlugin", "AccountPlugin")]
+    [InlineData("Plugin", "AccountPlugin")]
+    [InlineData("DefaultDescription", "AccountDefaultDescriptionPlugin")]
+    [InlineData("Accountant", "AccountantPlugin")]
+    [InlineData("accountPostCreate", "AccountPostCreatePlugin")]
+    public void PluginName_CompletesToEntityNamePlugin_WithoutDoubling(string name, string expected) =>
+        Assert.Equal(expected, AddCommand.PluginName("Account", name));
+
+    [Fact]
+    public void Add_Plugin_WithAName_WritesTheCompletedClass()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "DefaultDescription", "--entity", "Account", "--message", "Delete", "--project", project]));
+
+            string file = Path.Combine(dir, "Account", "Plugins", "AccountDefaultDescriptionPlugin.cs");
+            Assert.True(File.Exists(file));
+            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "DefaultDescription.cs")));
+            Assert.Contains("public sealed partial class AccountDefaultDescriptionPlugin(string unsecureConfig, string secureConfig) : EntityPluginBase<Account>", File.ReadAllText(file));
+        });
+    }
+
+    [Fact]
+    public void Add_Plugin_TheEntityPluginName_IsTheDefault_AndAnExistingOneIsNotRewritten()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "--entity", "Account", "--message", "Delete", "--project", project]));
+            string file = Path.Combine(dir, "Account", "Plugins", "AccountPlugin.cs");
+            string before = File.ReadAllText(file);
+
+            // AccountPlugin passed explicitly names the same class: the file exists, so add plugin refuses it.
+            (int exit, string error) = CaptureError(() => AddCommand.Run(["plugin", "AccountPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--project", project]));
+
+            Assert.Equal(ExitInvalidArguments, exit);
+            Assert.Contains("vela add step AccountPlugin", error);
+            Assert.Equal(before, File.ReadAllText(file));
+        });
+    }
+
     [Fact]
     public void Add_Plugin_WithoutNameOrEntity_Fails_AndWritesNothing()
     {
@@ -62,9 +108,9 @@ public class AddPluginDefaultsTests
         RunInProject((project, dir) =>
         {
             string[] filter = AddCommand.RequiresFilter(message) ? ["--filtering-attributes", "Name"] : [];
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", message, .. filter, "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", message, .. filter, "--project", project]));
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs"));
             Assert.Contains($"                .Handle({handler});", content);
             Assert.Contains($"private void {handler}({handler}Context ctx)", content);
             Assert.DoesNotContain("OnExecute", content);
@@ -76,9 +122,9 @@ public class AddPluginDefaultsTests
     {
         RunInProject((project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--handler", "OnNameChanged", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", "Update", "--filtering-attributes", "Name", "--handler", "OnNameChanged", "--project", project]));
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs"));
             Assert.Contains("                .Handle(OnNameChanged);", content);
             Assert.Contains("private void OnNameChanged(OnNameChangedContext ctx)", content);
             Assert.DoesNotContain("HandleUpdate", content);
@@ -93,11 +139,11 @@ public class AddPluginDefaultsTests
     {
         RunInProject((project, dir) =>
         {
-            (int exit, string error) = CaptureError(() => AddCommand.Run(["plugin", "AccountStep", "--entity", "Account", "--message", "Delete", "--handler", handler, "--project", project]));
+            (int exit, string error) = CaptureError(() => AddCommand.Run(["plugin", "AccountStepPlugin", "--entity", "Account", "--message", "Delete", "--handler", handler, "--project", project]));
 
             Assert.Equal(ExitInvalidArguments, exit);
             Assert.Contains($"Invalid --handler '{handler}'", error);
-            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountStep.cs")));
+            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "AccountStepPlugin.cs")));
         });
     }
 
@@ -136,12 +182,12 @@ public class AddPluginDefaultsTests
     {
         RunInProject((project, dir) =>
         {
-            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuard", "--entity", "Account", "--message", "Delete", "--project", project]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Delete", "--project", project]));
 
-            (int exit, string error) = CaptureError(() => AddCommand.Run(["plugin", "AccountGuard", "--entity", "Account", "--message", "Assign", "--project", project]));
+            (int exit, string error) = CaptureError(() => AddCommand.Run(["plugin", "AccountGuardPlugin", "--entity", "Account", "--message", "Assign", "--project", project]));
 
             Assert.Equal(ExitInvalidArguments, exit);
-            Assert.Contains($"vela add step AccountGuard --entity Account --message Assign --project {project}\n", error.Replace("\r\n", "\n"));
+            Assert.Contains($"vela add step AccountGuardPlugin --entity Account --message Assign --project {project}\n", error.Replace("\r\n", "\n"));
             Assert.DoesNotContain("--handler", error);
             Assert.DoesNotContain("--stage", error);
             Assert.DoesNotContain("--filtering-attributes", error);

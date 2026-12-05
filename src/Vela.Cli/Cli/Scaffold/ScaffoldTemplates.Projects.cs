@@ -48,9 +48,10 @@ $$"""
     <Compile Remove="Models\Generated\Messages\*.Steps.cs" />
   </ItemGroup>
 
-  <!-- Vela.Messages holds the SDK-only TypedRequest/TypedResponse base types and multi-targets net462;net10.0, so
-       generated Custom API request/response contracts compile here and can be called from anywhere (plugins on
-       net48, the ConsoleApp / integrations on net10.0). -->
+  <!-- Vela.Messages holds the SDK-only TypedRequest/TypedResponse base types and the message source types
+       (IMessageSource, DictionaryMessageSource), and multi-targets net462;net10.0, so generated Custom API
+       request/response contracts and the project's message texts compile here and can be used from anywhere
+       (plugins on net48, the ConsoleApp / integrations on net10.0). -->
   <ItemGroup>
     <PackageReference Include="Vela.Messages" Version="{{options.CoreVersion}}" />
   </ItemGroup>
@@ -182,7 +183,7 @@ $$"""
 
     // The assembly's IServiceRegistrar (docs/guides/dependency-injection.md, docs/guides/localization.md). Generated
     // empty in every plugin project, minimal or --samples: the attribute may appear once per assembly, so the samples
-    // never declare their own. The message source registration stays commented until Messages.cs holds a key.
+    // never declare their own. The message source line stays commented until the Shared project holds message texts.
     public static string ProjectServicesFile(string ns) =>
 $$"""
 [assembly: Vela.DI.VelaServiceRegistrar(typeof({{ns}}.ProjectServices))]
@@ -202,40 +203,13 @@ namespace {{ns}}
         /// <inheritdoc />
         public void Register(SimpleServiceResolver services, ILocalPluginContext context)
         {
-            // The project's messages (Messages.cs), once it has a key; add `using Vela.Localization;`:
+            // The project's message texts, once the Shared project holds them (see the localization guide), with
+            // `using Vela.Localization;` and the Shared namespace that declares ProjectMessages:
             // context.GetRequiredService<IMessageService>().AddSource(ProjectMessages.Source);
 
             // A service every plugin of the assembly resolves with ctx.GetRequiredService<IMyService>():
             // services.AddScoped<IMyService>(_ => new MyService(context.Service));
         }
-    }
-}
-""";
-
-    // The project's message keys and their texts, empty until the first message (see ProjectServicesFile).
-    public static string ProjectMessagesFile(string ns) =>
-$$"""
-namespace {{ns}}
-{
-    using Vela.Localization;
-
-    /// <summary>
-    /// The project's message keys, and the one source that holds their texts per language. Once a key exists,
-    /// register <see cref="Source"/> in <see cref="ProjectServices"/> and throw a localized business error with
-    /// <c>throw ctx.BusinessError(ProjectMessages.NameRequired);</c>.
-    /// </summary>
-    public static class ProjectMessages
-    {
-        // An example key:
-        // /// <summary>The account name is required.</summary>
-        // public const string NameRequired = "ERR_NAME_REQUIRED";
-
-        /// <summary>
-        /// The texts of the keys above per language code (LCID), for example
-        /// <c>new DictionaryMessageSource().Add(1033, NameRequired, "The account name is required.")</c>. Built once
-        /// and only read afterwards, so every execution can share it.
-        /// </summary>
-        public static readonly IMessageSource Source = new DictionaryMessageSource();
     }
 }
 """;
