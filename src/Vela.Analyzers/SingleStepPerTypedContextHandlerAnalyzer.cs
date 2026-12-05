@@ -23,6 +23,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Typed-context handler must bind a single step",
             messageFormat: "Handler '{0}' is bound on more than one image-capturing step; its generated typed context needs one step per handler",
             category: "Vela.Usage",

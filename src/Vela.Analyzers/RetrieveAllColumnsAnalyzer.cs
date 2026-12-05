@@ -20,6 +20,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Retrieving all columns",
             messageFormat: "new ColumnSet(true) retrieves every column; request only the columns you use",
             category: "Vela.Performance",

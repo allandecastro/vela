@@ -23,6 +23,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Duplicate column in a selector list",
             messageFormat: "Column '{0}' is listed more than once in this call; list each column at most once",
             category: "Vela.Usage",

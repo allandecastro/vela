@@ -21,6 +21,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Duplicate step modifier",
             messageFormat: "'{0}' is already set on this step; call it at most once",
             category: "Vela.Usage",

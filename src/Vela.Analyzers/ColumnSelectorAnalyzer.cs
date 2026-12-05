@@ -22,6 +22,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Column selector targets a member that is not a Dataverse column",
             messageFormat: "'{0}' is not a Dataverse column; a Vela column selector must target a generated early-bound column property",
             category: "Vela.Usage",

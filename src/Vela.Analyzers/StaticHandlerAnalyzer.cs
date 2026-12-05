@@ -21,6 +21,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Step handler must be an instance method",
             messageFormat: "Handler '{0}' is a static method; use an instance method (or a lambda) so it can access the plugin instance",
             category: "Vela.Usage",

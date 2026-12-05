@@ -24,6 +24,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "HttpClient without a timeout",
             messageFormat: "This HttpClient never sets Timeout; its 100-second default is close to the time a plug-in has to complete",
             category: "Vela.Reliability",
