@@ -17,7 +17,9 @@ is nothing else to reference and nothing to configure: they run in the editor an
 - **Code fixes** (the editor lightbulb) exist for VELA003, VELA004, VELA005, VELA007, VELA012, VELA014, VELA015,
   VELA023, VELA026 and VELA027.
 
-Each rule section below follows the same order: what the rule flags, why it matters, and how to fix it.
+Each rule section below follows the same order: what the rule flags, why it matters, and how to fix it. Each
+diagnostic links to its section: the rule id is clickable in Visual Studio and Rider, and the build output and the
+SARIF log carry the URL.
 
 ## Rules at a glance
 

@@ -22,6 +22,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Plugin must be partial",
             messageFormat: "'{0}' must be declared 'partial' so the generated step context (and any typed image projection) for plugin '{1}' can nest inside it",
             category: "Vela.Usage",

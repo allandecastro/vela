@@ -34,6 +34,7 @@ namespace Vela.Analyzers
         // generated for it, so the developer learns why instead of meeting only a CS0246 on the missing type.
         internal static readonly DiagnosticDescriptor NotGeneratedRule = new DiagnosticDescriptor(
             id: NotGeneratedDiagnosticId,
+            helpLinkUri: HelpLinks.For(NotGeneratedDiagnosticId),
             title: "Typed image projection not generated",
             messageFormat: "No typed projection is generated for this {0}(...): {1}; read the full image with {2} instead, or fix the capture",
             category: "Vela.Usage",

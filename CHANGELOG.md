@@ -25,12 +25,22 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added (Framework)
+
+- Every Vela diagnostic links to its section of the analyzers reference
+  (`https://allandecastro.github.io/vela/reference/analyzers.html#vela013`): the rule id is clickable in the IDE, and
+  the build output and the SARIF log show the link.
+
 ### Fixed (Framework)
 
 - VELA020 (Create/Update step missing `FilterOn(...)`) reports a step whose handler takes the generated
   `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
   plain message context. This may report new VELA020 errors in existing code: those steps already failed when the
   plugin built them at runtime.
+- VELA009 (`HasChanged` without a registered pre-image) and VELA016 (typed-context handler bound on more than one
+  image-capturing step) read every part of a `partial` plugin class: a step registered in one file now counts with a
+  handler or another step in a different file. They only looked at the part that held the call. This may report new
+  VELA009 or VELA016 errors in existing code.
 - VELA019 (filesystem access in a plugin) reports the target-typed form, `FileStream fs = new("x", FileMode.Open);`,
   `StreamReader reader = new("path.txt");` or `FileInfo file = new("x");`, as it reports `new FileStream(...)`. It
   only saw the form that names the type. This may report new VELA019 warnings in existing plugins: that code

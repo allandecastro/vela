@@ -25,6 +25,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Relationship used as a column",
             messageFormat: "'{0}' is a relationship, not a column; it cannot be used in {1}",
             category: "Vela.Usage",

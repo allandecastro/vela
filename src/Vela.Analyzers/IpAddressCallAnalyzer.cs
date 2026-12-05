@@ -31,6 +31,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Outbound call to an IP address",
             messageFormat: "'{0}' is an IP address; a plug-in in the Dataverse sandbox can only call a named host resolved by DNS",
             category: "Vela.Reliability",

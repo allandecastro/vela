@@ -27,6 +27,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Step handler context must match the step",
             messageFormat: "Handler '{0}' takes a context that does not match this {1} step; expected '{2}' (or its generated typed context)",
             category: "Vela.Usage",
@@ -38,6 +39,7 @@ namespace Vela.Analyzers
         // builder rejects when the step is registered (StepBuilder.SetHandler). Reported on every trigger path.
         private static readonly DiagnosticDescriptor ShapeRule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Step handler context must match the step",
             messageFormat: "Handler '{0}' must be a void method taking exactly one context parameter; it takes {1} parameter(s) and returns '{2}'",
             category: "Vela.Usage",

@@ -39,6 +39,7 @@ namespace Vela.Analyzers
 
         private static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
             id: DiagnosticId,
+            helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Filesystem access in a plugin",
             messageFormat: "'{0}' accesses the filesystem, which the Dataverse sandbox denies - it throws at runtime",
             category: "Vela.Reliability",
