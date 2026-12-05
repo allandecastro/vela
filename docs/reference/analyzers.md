@@ -363,7 +363,9 @@ the generator itself whether it emits a nested type, so a capture the generator 
 explicit image generates nothing and does not need `partial`.
 
 **Why.** A nested generated type needs a second `partial` declaration of the class and of every enclosing class,
-struct or record. Without this rule the build fails later with an obscure `CS0260`.
+struct or record. Until the plugin and its enclosing types are `partial`, the generator emits its types in the
+plugin's namespace instead, so the handler still compiles and the build fails with this rule's error, not a compiler
+error in generated code.
 
 **Fix.** Add `partial` to the plugin class and its enclosing types (the code fix does this). `vela init` and
 `vela add` scaffold plugins as `partial` already.

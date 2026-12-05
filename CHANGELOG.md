@@ -52,6 +52,15 @@ All notable changes to Vela are documented here. The format is based on
   `GetFormattedValue`, `HasChanged` and `HasAnyChanged`. It only checked `FilterOn`, the image selectors, `Select`,
   `Where`, `OrderBy` and the typed reads, so `Query.For<Account>().WhereIn(a => a.Owner, ids)` built and then threw
   at runtime. This may report new VELA010 errors in existing code: those calls already threw when they ran.
+- A column listed twice in an image capture (`WithPreImage(a => a.Name, a => a.Name)`) now fails the build with
+  VELA005 on the call. The generated projection had the column twice, a `CS0102` in a generated file that also hid
+  every other Vela diagnostic of the build.
+- A plugin (or a type enclosing it) that is not `partial` now fails `dotnet build` with VELA014 and its code fix. The
+  command-line build only showed a `CS0260` in a generated file and hid every Vela diagnostic; VELA014 appeared only
+  in the IDE.
+- A handler on a step chain the generator cannot read (an unknown trigger, a call that does not bind) no longer
+  turns the build into a single "type `{Handler}Context` could not be found" error: the chain's own error and the
+  Vela diagnostics of the project are reported.
 - The analyzers read the message of `On<TRequest>()`, `OnAsyncOnly<TRequest>()` and `OnMessage<TMessage>()` the way
   the runtime does: the `RequestName` a request's constructor sets, then `[CustomMessage]`, then `[SdkMessage]`, now
   also when `[SdkMessage]` sits on a base type. A request declared in the plugin project whose constructor sets a
