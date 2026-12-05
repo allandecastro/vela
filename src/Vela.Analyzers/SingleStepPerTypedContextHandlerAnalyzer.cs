@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -42,16 +44,49 @@ namespace Vela.Analyzers
                     return;
                 }
 
-                start.RegisterSyntaxNodeAction(nodeContext => AnalyzeClass(nodeContext, fluent), SyntaxKind.ClassDeclaration);
+                // Per-type cache of the scan across every part of a partial class: each part is analysed on its own and
+                // reports the occurrences it holds, so without it a type in N parts would be scanned N times.
+                var perType = new ConcurrentDictionary<INamedTypeSymbol, IReadOnlyDictionary<string, List<ExpressionSyntax>>>(SymbolEqualityComparer.Default);
+                start.RegisterSyntaxNodeAction(nodeContext => AnalyzeClass(nodeContext, fluent, perType), SyntaxKind.ClassDeclaration);
             });
         }
 
-        private static void AnalyzeClass(SyntaxNodeAnalysisContext context, INamedTypeSymbol fluent)
+        private static void AnalyzeClass(SyntaxNodeAnalysisContext context, INamedTypeSymbol fluent, ConcurrentDictionary<INamedTypeSymbol, IReadOnlyDictionary<string, List<ExpressionSyntax>>> perType)
         {
             ClassDeclarationSyntax declaration = (ClassDeclarationSyntax)context.Node;
+            if (context.SemanticModel.GetDeclaredSymbol(declaration, context.CancellationToken) is not INamedTypeSymbol type)
+            {
+                return;
+            }
 
-            // Collect the handler-name occurrences of image-capturing steps in this class.
+            IReadOnlyDictionary<string, List<ExpressionSyntax>> byHandler = perType.GetOrAdd(
+                type, t => CollectHandlers(t, context.SemanticModel, fluent, context.CancellationToken));
+
+            foreach (KeyValuePair<string, List<ExpressionSyntax>> entry in byHandler)
+            {
+                if (entry.Value.Count < 2)
+                {
+                    continue;
+                }
+
+                // Each part of a partial class reports the occurrences it declares; the other parts report theirs.
+                foreach (ExpressionSyntax occurrence in entry.Value)
+                {
+                    if (occurrence.SyntaxTree == declaration.SyntaxTree && declaration.Span.Contains(occurrence.Span))
+                    {
+                        context.ReportDiagnostic(Diagnostic.Create(Rule, occurrence.GetLocation(), entry.Key));
+                    }
+                }
+            }
+        }
+
+        // The handler-name occurrences of image-capturing steps in a class, across every part of a partial class: a
+        // step registered in one file and another in a second file can share a handler.
+        private static IReadOnlyDictionary<string, List<ExpressionSyntax>> CollectHandlers(
+            INamedTypeSymbol type, SemanticModel currentModel, INamedTypeSymbol fluent, CancellationToken cancellationToken)
+        {
             Dictionary<string, List<ExpressionSyntax>> byHandler = new Dictionary<string, List<ExpressionSyntax>>(System.StringComparer.Ordinal);
+            foreach ((TypeDeclarationSyntax declaration, SemanticModel model) in FluentStep.TypeDeclarations(type, currentModel, cancellationToken))
             foreach (InvocationExpressionSyntax invocation in declaration.DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
                 // Only this class's own steps: the generated context nests in the class that registers the step, so a
@@ -66,7 +101,7 @@ namespace Vela.Analyzers
                 string? handlerName = FluentStep.MethodGroupName(argument); // a lambda -> no generated context
 
                 if (handlerName is null || !ChainCapturesTypedImage(member.Expression) ||
-                    !FluentStep.IsFluentMethod(context.SemanticModel, invocation, fluent, context.CancellationToken))
+                    !FluentStep.IsFluentMethod(model, invocation, fluent, cancellationToken))
                 {
                     continue;
                 }
@@ -80,18 +115,7 @@ namespace Vela.Analyzers
                 occurrences.Add(argument);
             }
 
-            foreach (KeyValuePair<string, List<ExpressionSyntax>> entry in byHandler)
-            {
-                if (entry.Value.Count < 2)
-                {
-                    continue;
-                }
-
-                foreach (ExpressionSyntax occurrence in entry.Value)
-                {
-                    context.ReportDiagnostic(Diagnostic.Create(Rule, occurrence.GetLocation(), entry.Key));
-                }
-            }
+            return byHandler;
         }
 
         // True when the fluent chain preceding .Handle(...) captures a typed image (a With...Image call with
