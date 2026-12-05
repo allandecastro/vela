@@ -9,7 +9,8 @@ namespace Vela.Analyzers
     /// <summary>
     /// Flags filesystem access inside a plugin / Custom API type. The Dataverse sandbox denies file I/O
     /// (<c>FileIOPermission</c>), so a call to <c>System.IO.File</c> / <c>Directory</c> or a <c>new FileStream</c> /
-    /// <c>FileInfo</c> / <c>DirectoryInfo</c> / <c>DriveInfo</c> / <c>FileSystemWatcher</c> throws at runtime. This is a
+    /// <c>FileInfo</c> / <c>DirectoryInfo</c> / <c>DriveInfo</c> / <c>FileSystemWatcher</c> (explicit or target-typed
+    /// <c>new(...)</c>) throws at runtime. This is a
     /// type-identity check (not a behavioural guess), so it is precise: a <c>StreamReader</c> / <c>StreamWriter</c> is flagged
     /// only when built from a path, a <c>File</c> / <c>Directory</c> call also through <c>using static</c>; in-memory
     /// types (<c>MemoryStream</c>, <c>StringReader</c>/<c>Writer</c>, <c>BinaryReader</c>/<c>Writer</c>, a stream reader
@@ -60,7 +61,10 @@ namespace Vela.Analyzers
                     return; // neither the Dataverse SDK nor Vela: no plugin type to analyze
                 }
 
-                start.RegisterSyntaxNodeAction(c => AnalyzeObjectCreation(c, plugins), SyntaxKind.ObjectCreationExpression);
+                start.RegisterSyntaxNodeAction(
+                    c => AnalyzeObjectCreation(c, plugins),
+                    SyntaxKind.ObjectCreationExpression,
+                    SyntaxKind.ImplicitObjectCreationExpression);
                 start.RegisterSyntaxNodeAction(c => AnalyzeMemberAccess(c, plugins), SyntaxKind.SimpleMemberAccessExpression);
                 start.RegisterSyntaxNodeAction(c => AnalyzeUnqualifiedCall(c, plugins), SyntaxKind.InvocationExpression);
             });
@@ -68,7 +72,9 @@ namespace Vela.Analyzers
 
         private static void AnalyzeObjectCreation(SyntaxNodeAnalysisContext context, PluginTypes plugins)
         {
-            var creation = (ObjectCreationExpressionSyntax)context.Node;
+            // Both `new FileStream(...)` and the target-typed `FileStream fs = new(...)`: the bound type and constructor
+            // come from the semantic model, so the two forms only differ in where the diagnostic is reported.
+            var creation = (BaseObjectCreationExpressionSyntax)context.Node;
             if (context.SemanticModel.GetTypeInfo(creation, context.CancellationToken).Type is not INamedTypeSymbol type)
             {
                 return;
@@ -81,11 +87,16 @@ namespace Vela.Analyzers
                 return;
             }
 
-            context.ReportDiagnostic(Diagnostic.Create(Rule, creation.Type.GetLocation(), type.Name));
+            // The explicit form is reported on its type name; the target-typed form names no type, so on the whole
+            // `new(...)` expression.
+            Location location = creation is ObjectCreationExpressionSyntax explicitCreation
+                ? explicitCreation.Type.GetLocation()
+                : creation.GetLocation();
+            context.ReportDiagnostic(Diagnostic.Create(Rule, location, type.Name));
         }
 
         // The bound constructor's first parameter is the path string (StreamReader(string path, ...)), not a Stream.
-        private static bool TakesPath(ObjectCreationExpressionSyntax creation, SemanticModel model, System.Threading.CancellationToken cancellationToken)
+        private static bool TakesPath(BaseObjectCreationExpressionSyntax creation, SemanticModel model, System.Threading.CancellationToken cancellationToken)
             => model.GetSymbolInfo(creation, cancellationToken).Symbol is IMethodSymbol constructor
                 && constructor.Parameters.Length > 0
                 && constructor.Parameters[0].Type.SpecialType == SpecialType.System_String;

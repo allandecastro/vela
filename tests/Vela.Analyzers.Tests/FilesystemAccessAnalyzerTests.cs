@@ -176,4 +176,66 @@ namespace Demo
         await Verify.VerifyAnalyzerAsync(code, Expected("File"),
             new DiagnosticResult(Vela.Analyzers.FilesystemAccessAnalyzer.DiagnosticId, DiagnosticSeverity.Warning).WithLocation(1).WithArguments("Directory"));
     }
+    // Target-typed `new(...)` binds the same constructor as `new FileStream(...)`; the diagnostic lands on the whole
+    // `new(...)` expression, since that form names no type.
+    [Theory]
+    [InlineData("FileStream fs = {|#0:new(\"c:\\\\x\", FileMode.Open)|};", "FileStream")]
+    [InlineData("StreamReader reader = {|#0:new(\"path.txt\")|};", "StreamReader")]
+    [InlineData("StreamWriter writer = {|#0:new(\"out.txt\", true)|};", "StreamWriter")]
+    [InlineData("FileInfo file = {|#0:new(\"x\")|};", "FileInfo")]
+    [InlineData("DirectoryInfo dir = {|#0:new(\"x\")|};", "DirectoryInfo")]
+    [InlineData("using FileStream fs = {|#0:new(\"x\", FileMode.Create)|};", "FileStream")]
+    public async Task Flags_a_target_typed_new_of_a_filesystem_type(string statement, string type)
+    {
+        string code = Harness + @"
+namespace Demo
+{
+    using System;
+    using System.IO;
+    using Microsoft.Xrm.Sdk;
+    public class MyPlugin : IPlugin
+    {
+        public void Execute(IServiceProvider sp) { " + statement + @" }
+    }
+}";
+        await Verify.VerifyAnalyzerAsync(code, Expected(type));
+    }
+
+    [Fact]
+    public async Task Does_not_flag_a_target_typed_new_of_an_in_memory_type()
+    {
+        string code = Harness + @"
+namespace Demo
+{
+    using System;
+    using System.IO;
+    using Microsoft.Xrm.Sdk;
+    public class MyPlugin : IPlugin
+    {
+        public void Execute(IServiceProvider sp)
+        {
+            MemoryStream buffer = new();
+            StreamReader reader = new(buffer);
+            StreamWriter writer = new(buffer, System.Text.Encoding.UTF8);
+            System.Text.StringBuilder text = new(""x"");
+        }
+    }
+}";
+        await Verify.VerifyAnalyzerAsync(code);
+    }
+
+    [Fact]
+    public async Task Does_not_flag_a_target_typed_new_outside_a_plugin_type()
+    {
+        string code = Harness + @"
+namespace Demo
+{
+    using System.IO;
+    public static class Helper
+    {
+        public static FileInfo Open(string p) { FileInfo file = new(p); return file; }
+    }
+}";
+        await Verify.VerifyAnalyzerAsync(code);
+    }
 }

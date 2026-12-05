@@ -233,9 +233,19 @@ column missing from the pre-image reads as `null`, so it looks changed whenever 
 **Relationship used as a column.** Error.
 
 **Flags.** A relationship navigation property of a generated model (a typed parent for N:1, a typed collection for
-1:N, marked `[RelationshipSchemaName(...)]`) passed to a Vela column selector: `FilterOn`, `Select`, `Where`,
-`OrderBy`, `WithPreImage`, `WithPostImage`, `Retrieve<T>` or `RetrieveByKey<T>`. Only Vela's own selectors are
-checked, so ordinary LINQ `Select` / `Where` is never flagged.
+1:N, marked `[RelationshipSchemaName(...)]`) passed to a Vela column selector:
+
+- the step builder: `FilterOn`, `WithPreImage`, `WithPostImage` and their subordinate forms;
+- the typed query and its links: `Select`, `Where`, `WhereIn`, `WhereNotIn`, `WhereColumns`, `WhereLink`, the
+  join keys of `Link` and `WhereRelated`, `OrderBy`, `OrderByDescending`, and the filter-builder `Condition`,
+  `ConditionIn` and `ConditionNotIn` inside `WhereAll` / `WhereAny`;
+- grouping and aggregates: `GroupBy`, `Count`, `Sum`, `Average`, `Min`, `Max`, `CountColumnDistinct`,
+  `RowAggregate`, `CountScalar`, `SumScalar` and `AverageScalar`;
+- the typed reads `Retrieve<T>` and `RetrieveByKey<T>`, and the helpers `Contains`, `ContainsAny`,
+  `GetFormattedValue`, `HasChanged` and `HasAnyChanged`.
+
+Only Vela's own selectors are checked, so ordinary LINQ `Select` / `Where` / `Count` / `GroupBy` is never flagged.
+`Include(...)` takes a relationship by design and is not a column selector.
 
 **Why.** A relationship has no storable column. The runtime resolver rejects it; without this rule the mistake would
 surface only at run time.
@@ -443,7 +453,8 @@ Target there is neither written to the database nor seen by any later step. See
 
 **Flags.** In a plugin or Custom API type: calls to `System.IO.File` and `Directory` (also through
 `using static System.IO.File;`), `new FileStream`, `FileInfo`, `DirectoryInfo`, `DriveInfo` or `FileSystemWatcher`,
-and a `new StreamReader(path)` / `new StreamWriter(path)` built from a path. The check matches type identity. Not
+and a `new StreamReader(path)` / `new StreamWriter(path)` built from a path. The target-typed form
+(`FileStream fs = new("x", FileMode.Open);`) is flagged too. The check matches type identity. Not
 flagged: in-memory types (`MemoryStream`, `StringReader` / `StringWriter`, `BinaryReader` / `BinaryWriter`, a
 `StreamReader` / `StreamWriter` over a `Stream`), the string
 helpers of `System.IO.Path` (`Path.Combine`, `Path.GetExtension`, ...), and
