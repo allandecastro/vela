@@ -25,14 +25,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Changed (Framework)
+## [0.36.0] - 2026-12-05 (Vela.Cli)
 
-- `IMessageSource` and `DictionaryMessageSource` move from `Vela.Plugins` to `Vela.Messages`, in the same
-  `Vela.Localization` namespace, so a Shared project (net48 and net10.0) can hold the project's message keys and
-  texts for the plugins, their tests and a client. Source-compatible: a project that references `Vela.Plugins` still
-  finds them, and `Vela.Plugins` forwards both types for assemblies compiled against an earlier version.
-
-### Changed (CLI, breaking)
+### Changed (breaking)
 
 - `vela add plugin <Name> --entity <Entity>` completes the class name to `<Entity><Name>Plugin`: `PostCreate`,
   `AccountPostCreate` and `AccountPostCreatePlugin` all give `AccountPostCreatePlugin` (the entity prefix and the
@@ -41,7 +36,7 @@ All notable changes to Vela are documented here. The format is based on
   class per table, with `vela add step` adding its next steps. A script that re-creates a plugin by its old bare
   name now writes a differently named class, so a deployed plugin type changes.
 
-### Changed (CLI)
+### Changed
 
 - `vela init` no longer writes `Messages.cs` (`ProjectMessages`) in the plugin projects: a project that needs
   localized messages keeps the keys and their `DictionaryMessageSource` in the Shared project and registers the
@@ -59,6 +54,17 @@ All notable changes to Vela are documented here. The format is based on
 - `vela models --roles` documents in the generated `Roles` class the harness overload that takes a system role's
   template id (`s.Role(Roles.XName, Roles.XId, Roles.XTemplateId, Roles.X)`): without it, a plugin that recognizes
   the role by `roletemplateid` finds no match in a test.
+- `vela init` scaffolds against framework 0.47.0 (`Vela.Messages`, `Vela.Plugins` and `Vela.Testing`): it takes the
+  newest listed 0.47.x on nuget.org, and 0.47.0 itself when nuget.org is unreachable.
+
+## [0.47.0] - 2026-12-05 (Vela.Messages + Vela.Plugins + Vela.Testing)
+
+### Changed
+
+- `IMessageSource` and `DictionaryMessageSource` move from `Vela.Plugins` to `Vela.Messages`, in the same
+  `Vela.Localization` namespace, so a Shared project (net48 and net10.0) can hold the project's message keys and
+  texts for the plugins, their tests and a client. Source-compatible: a project that references `Vela.Plugins` still
+  finds them, and `Vela.Plugins` forwards both types for assemblies compiled against an earlier version.
 
 ### Docs
 
