@@ -31,6 +31,15 @@ All notable changes to Vela are documented here. The format is based on
   `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
   plain message context. This may report new VELA020 errors in existing code: those steps already failed when the
   plugin built them at runtime.
+- A column listed twice in an image capture (`WithPreImage(a => a.Name, a => a.Name)`) now fails the build with
+  VELA005 on the call. The generated projection had the column twice, a `CS0102` in a generated file that also hid
+  every other Vela diagnostic of the build.
+- A plugin (or a type enclosing it) that is not `partial` now fails `dotnet build` with VELA014 and its code fix. The
+  command-line build only showed a `CS0260` in a generated file and hid every Vela diagnostic; VELA014 appeared only
+  in the IDE.
+- A handler on a step chain the generator cannot read (an unknown trigger, a call that does not bind) no longer
+  turns the build into a single "type `{Handler}Context` could not be found" error: the chain's own error and the
+  Vela diagnostics of the project are reported.
 
 ### Fixed (CLI)
 

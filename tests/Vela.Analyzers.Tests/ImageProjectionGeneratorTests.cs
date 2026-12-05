@@ -167,7 +167,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountAudit : EntityPluginBase<Account>
+    public sealed partial class AccountAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -201,7 +201,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountAudit : EntityPluginBase<Account>
+    public sealed partial class AccountAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -233,7 +233,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class ValueTypeAudit : EntityPluginBase<Account>
+    public sealed partial class ValueTypeAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -255,7 +255,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class CollisionLambda : EntityPluginBase<Account>
+    public sealed partial class CollisionLambda : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
         {
@@ -278,7 +278,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class CaptureAll : EntityPluginBase<Account>
+    public sealed partial class CaptureAll : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -299,7 +299,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AliasedImage : EntityPluginBase<Account>
+    public sealed partial class AliasedImage : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -322,7 +322,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class TypedDelete : EntityPluginBase<Account>
+    public sealed partial class TypedDelete : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().On<DeleteRequest>().PreOperation().Sync()
@@ -345,7 +345,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class BulkAudit : EntityPluginBase<Account>
+    public sealed partial class BulkAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdateMultiple().PostOperation().Sync()
@@ -367,7 +367,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class NamedHandlerPlugin : EntityPluginBase<Account>
+    public sealed partial class NamedHandlerPlugin : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -394,7 +394,7 @@ namespace Demo
 {
     using Vela.Plugin;
     public sealed class Merge { }
-    public sealed class GenericMessageAudit : EntityPluginBase<Account>
+    public sealed partial class GenericMessageAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnMessage<Merge>().PostOperation().Sync()
@@ -503,7 +503,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class CastAudit : EntityPluginBase<Account>
+    public sealed partial class CastAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -528,7 +528,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class SharedHandlerPlugin : EntityPluginBase<Account>
+    public sealed partial class SharedHandlerPlugin : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
         {
@@ -556,7 +556,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class NestedPlugin : EntityPluginBase<Account>
+    public sealed partial class NestedPlugin : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -637,10 +637,10 @@ namespace Demo
     }
 
     [Fact]
-    public void A_non_partial_plugin_that_captures_a_typed_image_fails_to_compile()
+    public void A_non_partial_plugin_gets_its_generated_types_in_the_namespace_without_a_CS0260()
     {
-        // Why VELA014 exists: without partial, the generated partial reopening of the class collides with the
-        // developer's non-partial declaration (CS0260).
+        // A partial part reopening a non-partial plugin would be a CS0260, a declaration error that makes the compiler
+        // drop every analyzer diagnostic, VELA014 included. Until the plugin is partial, the types go to the namespace.
         ImmutableArray<Diagnostic> diagnostics = CompileDiagnostics(@"
 namespace Demo
 {
@@ -650,12 +650,14 @@ namespace Demo
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
                 .WithPostImage(a => a.Name)
-                .Handle(() => { });
+                .Handle(OnUpdated);
+
+        private void OnUpdated() { OnUpdatedContext context = null!; OnUpdated_PostImage? image = context.PostImage; _ = image?.Name; }
     }
 }
 ");
 
-        Assert.Contains(diagnostics, d => d.Id == "CS0260");
+        Assert.Empty(diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 
     [Fact]
@@ -665,7 +667,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountAudit : EntityPluginBase<Account>
+    public sealed partial class AccountAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -853,7 +855,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountCreate : EntityPluginBase<Account>
+    public sealed partial class AccountCreate : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnCreate().PostOperation().Sync()
@@ -876,7 +878,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountDelete : EntityPluginBase<Account>
+    public sealed partial class AccountDelete : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnDelete().PreOperation().Sync()
@@ -900,7 +902,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountGuard : EntityPluginBase<Account>
+    public sealed partial class AccountGuard : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PreValidation().Sync()
@@ -926,7 +928,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountDeleteGuard : EntityPluginBase<Account>
+    public sealed partial class AccountDeleteGuard : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnDelete().PreValidation().Sync()
@@ -948,7 +950,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountGuard : EntityPluginBase<Account>
+    public sealed partial class AccountGuard : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PreValidation().Sync()
@@ -972,7 +974,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountValidate : EntityPluginBase<Account>
+    public sealed partial class AccountValidate : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync().Handle(OnUpdated);
@@ -996,7 +998,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountBulk : EntityPluginBase<Account>
+    public sealed partial class AccountBulk : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnCreateMultiple().PostOperation().Sync().Handle(OnCreatedMany);
@@ -1045,7 +1047,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountAssign : EntityPluginBase<Account>
+    public sealed partial class AccountAssign : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnAssign().PostOperation().Sync().Handle(OnAssigned);
@@ -1066,7 +1068,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountRecalc : EntityPluginBase<Account>
+    public sealed partial class AccountRecalc : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnRecalc().PostOperation().Sync().Handle(OnRecalced);
@@ -1088,7 +1090,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountScore : EntityPluginBase<Account>
+    public sealed partial class AccountScore : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnRecalculateScore().PreOperation().Sync().Handle(OnScoring);
@@ -1107,7 +1109,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountScore : EntityPluginBase<Account>
+    public sealed partial class AccountScore : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnRecalculateScore().PostOperation().Sync()
@@ -1131,7 +1133,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountScore : EntityPluginBase<Account>
+    public sealed partial class AccountScore : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnRecalculateScoreLater().PostOperation().Handle(OnScoredLater);
@@ -1150,7 +1152,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountScore : EntityPluginBase<Account>
+    public sealed partial class AccountScore : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnAsyncOnly<new_RecalculateScoreRequest>().PostOperation().Handle(OnScoredAsync);
@@ -1194,7 +1196,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class AccountTypedPre : EntityPluginBase<Account>
+    public sealed partial class AccountTypedPre : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().On<DeleteRequest>().PreOperation().Sync().Handle(OnDeleting);
@@ -1213,7 +1215,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class LambdaAudit : EntityPluginBase<Account>
+    public sealed partial class LambdaAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().OnUpdate().PostOperation().Sync()
@@ -1237,7 +1239,7 @@ namespace Demo
 namespace Demo
 {
     using Vela.Plugin;
-    public sealed class TypedAudit : EntityPluginBase<Account>
+    public sealed partial class TypedAudit : EntityPluginBase<Account>
     {
         protected override void RegisterPluginSteps()
             => RegisterStep().On<DeleteRequest>().PostOperation().Sync()

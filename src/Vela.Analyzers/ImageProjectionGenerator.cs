@@ -21,7 +21,8 @@ namespace Vela.Analyzers
     /// recognized from the typed stages they return) and permissive (<c>OnMessage("...")</c> / <c>OnMessage&lt;TMessage&gt;()</c>)
     /// trigger paths. Each type is emitted as a nested type inside the plugin's own <c>partial</c> class (named
     /// <c>{Handler}_{PreImage|PostImage|SubordinatePreImage|SubordinatePostImage}</c>, so the handler reads it unqualified), which is why a plugin declaring
-    /// typed images must be <c>partial</c> (VELA014). The generator is purely additive (it never rewrites the fluent
+    /// typed images must be <c>partial</c> (VELA014; until it is, the types are emitted in the plugin's namespace so that
+    /// no CS0260 hides the analyzers' diagnostics). The generator is purely additive (it never rewrites the fluent
     /// chain). When a capture lists columns it cannot read statically it emits no projection (the developer keeps the
     /// full early-bound image) and reports why (VELA021), unless an analyzer already reports the selector.
     /// </summary>
@@ -227,7 +228,13 @@ namespace Vela.Analyzers
                         : ProjectionResult.Skipped(invocation, method, accessor, $"'{selector}' does not select a column property of the entity");
                 }
 
-                columns.Add(column.Value);
+                // A column listed twice (WithPreImage(a => a.Name, a => a.Name)) is one property of the projection:
+                // a second one would be a CS0102 in the generated file, a declaration error that hides every analyzer
+                // diagnostic of the build, VELA005 (which reports the duplicate) included.
+                if (!columns.Contains(column.Value))
+                {
+                    columns.Add(column.Value);
+                }
             }
 
             string role = (isSubordinate ? "Subordinate" : string.Empty) + (isPre ? "PreImage" : "PostImage");
@@ -270,8 +277,44 @@ namespace Vela.Analyzers
         private static HandlerModel? ExtractHandler(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
         {
             if (!FluentStep.IsHandleCall(invocation, out MemberAccessExpressionSyntax member, out ExpressionSyntax handler) ||
-                FluentStep.MethodGroupName(handler) is not string handlerName ||
-                ResolvePlugin(invocation, model, cancellationToken) is not { } plugin)
+                FluentStep.MethodGroupName(handler) is not string handlerName)
+            {
+                return null;
+            }
+
+            return ExtractTypedHandler(invocation, member, handlerName, model, cancellationToken)
+                ?? ExtractPlaceholderHandler(invocation, member, handlerName, model, cancellationToken);
+        }
+
+        // A step chain with a compile error the generator cannot read through (an unknown trigger, a call that does not
+        // bind) gives no message context, yet its handler names the {Handler}Context it would get. Without that type the
+        // handler's signature is a CS0246, a declaration error that makes the compiler drop every analyzer diagnostic and
+        // leaves only "type not found" in the build. A placeholder context (no base, no members) keeps the declaration
+        // valid so the chain's own error and the VELA rules surface. It is emitted only while the chain has an error, so
+        // a build never succeeds with it.
+        private static HandlerModel? ExtractPlaceholderHandler(InvocationExpressionSyntax invocation, MemberAccessExpressionSyntax member, string handlerName,
+            SemanticModel model, CancellationToken cancellationToken)
+        {
+            string contextName = handlerName + "Context";
+            if (!FluentStep.SpineHasCall(member.Expression, "RegisterStep") ||
+                invocation.FirstAncestorOrSelf<ClassDeclarationSyntax>() is not { } pluginClass ||
+                model.GetDeclaredSymbol(pluginClass, cancellationToken) is not INamedTypeSymbol plugin ||
+                PluginTypes.EntityOf(plugin, model.Compilation) is not { } entity ||
+                !plugin.GetMembers(handlerName).OfType<IMethodSymbol>().Any(m =>
+                    m.Parameters.Length == 1 && m.Parameters[0].Type is INamedTypeSymbol { TypeKind: TypeKind.Error, Arity: 0 } type && type.Name == contextName) ||
+                !model.GetDiagnostics(member.Expression.Span, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                return null;
+            }
+
+            return new HandlerModel(NamespaceOf(plugin), ContainingDeclarations(plugin), handlerName, string.Empty,
+                false, entity.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), null);
+        }
+
+        private static HandlerModel? ExtractTypedHandler(InvocationExpressionSyntax invocation, MemberAccessExpressionSyntax member, string handlerName,
+            SemanticModel model, CancellationToken cancellationToken)
+        {
+            if (ResolvePlugin(invocation, model, cancellationToken) is not { } plugin)
             {
                 return null;
             }
@@ -316,11 +359,20 @@ namespace Vela.Analyzers
         // generated partial part reopens: its kind (class, struct, record, record struct, interface) and its type
         // parameters, so a nested plugin inside a struct or record, or a generic plugin, gets a matching partial
         // part instead of a new, unrelated 'partial class Name'.
+        // Empty when a type of the chain is not declared partial (VELA014): the generated types then go to the
+        // plugin's namespace instead. A partial part would be a CS0260, and that declaration error makes the compiler
+        // drop every analyzer diagnostic, VELA014 itself included; at namespace level the handler still finds its
+        // {Handler}Context unqualified, so the build reports VELA014 (and the project's other diagnostics) alone.
         private static ImmutableArray<string> ContainingDeclarations(INamedTypeSymbol plugin)
         {
             List<string> declarations = new List<string>();
             for (INamedTypeSymbol? t = plugin; t is not null; t = t.ContainingType)
             {
+                if (!IsPartial(t))
+                {
+                    return ImmutableArray<string>.Empty;
+                }
+
                 string keyword = t.TypeKind switch
                 {
                     TypeKind.Struct => t.IsRecord ? "record struct" : "struct",
@@ -335,6 +387,10 @@ namespace Vela.Analyzers
 
             return declarations.ToImmutableArray();
         }
+
+        // True when every declaration of the type carries the partial modifier, so a generated part can reopen it.
+        private static bool IsPartial(INamedTypeSymbol type) =>
+            type.DeclaringSyntaxReferences.All(r => r.GetSyntax() is TypeDeclarationSyntax declaration && declaration.Modifiers.Any(SyntaxKind.PartialKeyword));
 
         // The type name of a containing declaration ("record struct Outer" -> "Outer", "class P<T>" -> "P<T>").
         // Variance (in/out) is kept: a partial interface must repeat it (CS1067).
@@ -762,13 +818,19 @@ namespace Vela.Analyzers
             }
 
             HashSet<string> emitted = new HashSet<string>(System.StringComparer.Ordinal);
-            foreach (HandlerModel handler in handlers)
+            // A handler bound by a readable step and by a broken one gets the readable step's context, not a placeholder.
+            foreach (HandlerModel handler in handlers.OrderBy(h => h.IsPlaceholder))
             {
-                string baseTypeFull;
-                bool baseHasPre;
-                bool baseHasPost;
+                string? baseTypeFull;
+                // A placeholder has no base context, so no typed image either.
+                bool baseHasPre = false;
+                bool baseHasPost = false;
                 bool bulk = false;
-                if (handler.RequestType is not null)
+                if (handler.IsPlaceholder)
+                {
+                    baseTypeFull = null;
+                }
+                else if (handler.RequestType is not null)
                 {
                     // Typed On<TRequest>() -> generic message context (pre at a pre-stage, post with a Response at
                     // post-stage). Every stage config carries Handle(Delegate), so both bind.
@@ -818,8 +880,7 @@ namespace Vela.Analyzers
                 ProjectionModel? subordinatePost = baseHasSubordinate && baseHasPost && byHandlerAndRole.TryGetValue(handlerKey + RoleKey(false, true), out ProjectionModel spo) ? spo : null;
 
                 string contextName = Sanitize(handler.HandlerName) + "Context";
-                string prefix = handler.Namespace.Length == 0 ? string.Empty : handler.Namespace + ".";
-                string contextFull = prefix + string.Join(".", handler.ContainingTypes.Select(DeclarationName)) + "." + contextName;
+                string contextFull = QualifiedName(handler.Namespace, handler.ContainingTypes, contextName);
 
                 // A handler reused across steps would key two contexts to the same name; emit once (VELA016 reports
                 // the reuse as an error).
@@ -904,7 +965,7 @@ namespace Vela.Analyzers
             }
         }
 
-        private static string RenderContext(HandlerModel model, string contextName, string baseTypeFull, ProjectionModel? pre, ProjectionModel? post,
+        private static string RenderContext(HandlerModel model, string contextName, string? baseTypeFull, ProjectionModel? pre, ProjectionModel? post,
             ProjectionModel? subordinatePre, ProjectionModel? subordinatePost, bool bulk = false)
         {
             StringBuilder sb = new StringBuilder();
@@ -931,6 +992,14 @@ namespace Vela.Analyzers
             string images = pre != null || post != null || subordinatePre != null || subordinatePost != null
                 ? "plus the typed image(s) this step captured"
                 : "for this step";
+            if (baseTypeFull is null)
+            {
+                // ExtractPlaceholderHandler: the chain has an error that hides its message, so no base is known.
+                sb.AppendLine($"{Pad(indent)}/// <summary>Placeholder for the '{model.HandlerName}' handler's step context: the step chain has an error, fix it to get the typed context.</summary>");
+                sb.AppendLine($"{Pad(indent)}public sealed class {contextName} {{ }}");
+                return CloseContext(sb, model, indent);
+            }
+
             sb.AppendLine($"{Pad(indent)}/// <summary>");
             sb.AppendLine($"{Pad(indent)}/// Generated step context for the '{model.HandlerName}' handler: the message context {images}.");
             sb.AppendLine($"{Pad(indent)}/// Bind it with .Handle({model.HandlerName}). Capturing an image later adds a typed ctx.PreImage / ctx.PostImage without changing this signature.");
@@ -981,14 +1050,19 @@ namespace Vela.Analyzers
             }
 
             sb.AppendLine($"{Pad(indent)}}}");
+            return CloseContext(sb, model, indent);
+        }
 
+        // Closes the containing types and the namespace RenderContext opened.
+        private static string CloseContext(StringBuilder sb, HandlerModel model, int indent)
+        {
             foreach (string _ in model.ContainingTypes)
             {
                 indent--;
                 sb.AppendLine($"{Pad(indent)}}}");
             }
 
-            if (hasNamespace)
+            if (model.Namespace.Length != 0)
             {
                 sb.AppendLine("}");
             }
@@ -998,11 +1072,11 @@ namespace Vela.Analyzers
 
         // The fully-qualified generated name: namespace (if any) + the containing type chain + the projection type,
         // used to collapse duplicates, disambiguate collisions and key the generated file name.
-        private static string FullName(ProjectionModel model)
-        {
-            string prefix = model.Namespace.Length == 0 ? string.Empty : model.Namespace + ".";
-            return prefix + string.Join(".", model.ContainingTypes.Select(DeclarationName)) + "." + model.TypeName;
-        }
+        private static string FullName(ProjectionModel model) => QualifiedName(model.Namespace, model.ContainingTypes, model.TypeName);
+
+        // Namespace (if any), then the containing type chain (empty for a type generated at namespace level), then the name.
+        private static string QualifiedName(string @namespace, ImmutableArray<string> containingTypes, string name)
+            => string.Join(".", new[] { @namespace }.Concat(containingTypes.Select(DeclarationName)).Where(part => part.Length != 0).Concat(new[] { name }));
 
         private static string Render(ProjectionModel model)
         {
@@ -1226,6 +1300,8 @@ namespace Vela.Analyzers
             public bool IsPost { get; }
             public string EntityType { get; }
             public string? RequestType { get; }
+            // A handler whose step chain cannot be read (ExtractPlaceholderHandler): no message, so no base context.
+            public bool IsPlaceholder => Message.Length == 0;
 
             public bool Equals(HandlerModel other) =>
                 Namespace == other.Namespace &&

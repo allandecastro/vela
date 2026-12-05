@@ -11,8 +11,8 @@ namespace Vela.Analyzers
     /// Flags an entity plugin into which the source generator nests a type (a <c>{Handler}Context</c> for a named
     /// handler, or a typed image projection for a <c>WithPreImage(...)</c> / <c>WithPostImage(...)</c> capture) but
     /// whose class - or a type enclosing it - is not <c>partial</c>. The generated part reopens each of those types,
-    /// so without <c>partial</c> the build fails with an obscure CS0260; this reports it up front, and the code fix
-    /// adds the modifier. The decision is the generator's own (<see cref="ImageProjectionGenerator.EmitsNestedType"/>),
+    /// so it needs <c>partial</c>; until the type has it the generator emits its types in the namespace instead (no
+    /// CS0260, which would hide every analyzer diagnostic), this reports the missing modifier, and the code fix adds it. The decision is the generator's own (<see cref="ImageProjectionGenerator.EmitsNestedType"/>),
     /// so <c>partial</c> is asked for exactly when something is generated.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
