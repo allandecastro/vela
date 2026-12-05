@@ -25,6 +25,13 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (Framework)
+
+- VELA020 (Create/Update step missing `FilterOn(...)`) reports a step whose handler takes the generated
+  `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
+  plain message context. This may report new VELA020 errors in existing code: those steps already failed when the
+  plugin built them at runtime.
+
 ### Fixed (CLI)
 
 - `vela update` no longer ends with a notice that offers the version it just installed.
