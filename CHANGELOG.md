@@ -31,6 +31,17 @@ All notable changes to Vela are documented here. The format is based on
   `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
   plain message context. This may report new VELA020 errors in existing code: those steps already failed when the
   plugin built them at runtime.
+- VELA019 (filesystem access in a plugin) reports the target-typed form, `FileStream fs = new("x", FileMode.Open);`,
+  `StreamReader reader = new("path.txt");` or `FileInfo file = new("x");`, as it reports `new FileStream(...)`. It
+  only saw the form that names the type. This may report new VELA019 warnings in existing plugins: that code
+  already threw in the sandbox.
+- VELA010 (relationship used as a column) checks every column selector of the typed query and helpers: `WhereIn`,
+  `WhereNotIn`, `WhereLink`, the join keys of `Link` and `WhereRelated`, the filter-builder `Condition`,
+  `ConditionIn` and `ConditionNotIn`, `GroupBy`, the aggregates (`Count`, `Sum`, `Average`, `Min`, `Max`,
+  `CountColumnDistinct`, `RowAggregate`, `CountScalar`, `SumScalar`, `AverageScalar`), `Contains`, `ContainsAny`,
+  `GetFormattedValue`, `HasChanged` and `HasAnyChanged`. It only checked `FilterOn`, the image selectors, `Select`,
+  `Where`, `OrderBy` and the typed reads, so `Query.For<Account>().WhereIn(a => a.Owner, ids)` built and then threw
+  at runtime. This may report new VELA010 errors in existing code: those calls already threw when they ran.
 
 ### Fixed (CLI)
 
