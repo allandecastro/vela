@@ -73,7 +73,10 @@ namespace Vela.Analyzers
                 return;
             }
 
-            Match match = FilteredConfig.Match(handle.ContainingType.Name);
+            // The step config is the receiver's type, not the type that declares Handle: a handler taking the generated
+            // {Handler}Context binds to Handle(Delegate), declared once on the IStepConfig<TEntity> base (#727).
+            string config = (context.SemanticModel.GetTypeInfo(member.Expression, context.CancellationToken).Type ?? handle.ContainingType).Name;
+            Match match = FilteredConfig.Match(config);
             if (match.Success)
             {
                 if (ReachesRegisterStepWithoutFilter(member.Expression))
@@ -87,7 +90,7 @@ namespace Vela.Analyzers
 
             // The type-stated On<UpdateRequest>() / OnMessage<TMarker>() paths offer no FilterOn at all, so a
             // filter-required message there always fails when the step is built: point at the typed trigger, which does.
-            if (PermissiveConfig.IsMatch(handle.ContainingType.Name)
+            if (PermissiveConfig.IsMatch(config)
                 && FindTypeStatedMessage(member.Expression, context.SemanticModel, context.CancellationToken) is { } message
                 && FilteredMessages.FirstOrDefault(m => string.Equals(m, message, System.StringComparison.OrdinalIgnoreCase)) is { } canonical)
             {

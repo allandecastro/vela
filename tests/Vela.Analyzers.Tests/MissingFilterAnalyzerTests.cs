@@ -119,4 +119,65 @@ namespace Demo
             new DiagnosticResult(MissingFilterAnalyzer.DiagnosticId, DiagnosticSeverity.Error).WithLocation(1).WithArguments("Update", updateHint),
             new DiagnosticResult(MissingFilterAnalyzer.DiagnosticId, DiagnosticSeverity.Error).WithLocation(2).WithArguments("Update", updateHint));
     }
+
+    // The shape of the real builder surface: generic config interfaces, and Handle(Delegate), the overload a handler
+    // taking the generated {Handler}Context binds to, declared once on the IStepConfig<TEntity> base.
+    private const string DelegateHarness = @"
+namespace Vela.Steps
+{
+    public interface IFluentStep { }
+    public interface IStepConfig<TEntity> : IFluentStep { void Handle(System.Delegate handler); }
+    public interface ITrigger<TEntity> : IFluentStep { IStage<TEntity> OnCreate(); IStage<TEntity> OnUpdate(); IDeleteStage<TEntity> OnDelete(); IPermissiveStage<TEntity> OnMessage<TMessage>() where TMessage : class; }
+    public interface IStage<TEntity> : IFluentStep { ISyncMode<ICreatePreOperationConfig<TEntity>> PreOperation(); ISyncMode<IUpdatePostOperationConfig<TEntity>> PostOperation(); }
+    public interface IDeleteStage<TEntity> : IFluentStep { ISyncMode<IDeletePostOperationConfig<TEntity>> PostOperation(); }
+    public interface IPermissiveStage<TEntity> : IFluentStep { ISyncMode<IPermissivePostOperationConfig<TEntity>> PostOperation(); }
+    public interface ISyncMode<out TConfig> : IFluentStep { TConfig Sync(); }
+    public interface ICreatePreOperationConfig<TEntity> : IStepConfig<TEntity> { ICreatePreOperationConfig<TEntity> FilterOn(string a); void Handle(System.Action<object> h); }
+    public interface IUpdatePostOperationConfig<TEntity> : IStepConfig<TEntity> { IUpdatePostOperationConfig<TEntity> FilterOn(string a); IUpdatePostOperationConfig<TEntity> WithPreImage(string a); void Handle(System.Action<object> h); }
+    public interface IDeletePostOperationConfig<TEntity> : IStepConfig<TEntity> { void Handle(System.Action<object> h); }
+    public interface IPermissivePostOperationConfig<TEntity> : IStepConfig<TEntity> { void Handle(System.Action<object> h); }
+}
+
+namespace Vela.Constants
+{
+    public sealed class CustomMessageAttribute : System.Attribute { public CustomMessageAttribute(string messageName) { } }
+}
+
+namespace Demo
+{
+    using Vela.Steps;
+
+    [Vela.Constants.CustomMessage(""Update"")]
+    public class UpdateMarker { }
+
+    public class OnXContext { }
+
+    public class Use
+    {
+        private ITrigger<string> RegisterStep() => null!;
+        private void H(OnXContext ctx) { }
+        public void M()
+        {
+            BODY
+        }
+    }
+}
+";
+
+    [Fact]
+    public async Task Flags_a_handler_bound_through_the_base_Delegate_overload()
+    {
+        // #727: .Handle(OnX) with a generated context binds to IStepConfig<TEntity>.Handle(Delegate), whose declaring
+        // type names no message. The rule reads the step config from the receiver instead.
+        string code = DelegateHarness.Replace("BODY", @"
+            RegisterStep().OnUpdate().PostOperation().Sync().{|#0:Handle|}(H);
+            RegisterStep().OnCreate().PreOperation().Sync().{|#1:Handle|}(H);
+            RegisterStep().OnUpdate().PostOperation().Sync().WithPreImage(""creditlimit"").{|#2:Handle|}(H);
+            RegisterStep().OnMessage<UpdateMarker>().PostOperation().Sync().{|#3:Handle|}(H);
+            RegisterStep().OnUpdate().PostOperation().Sync().FilterOn(""creditlimit"").Handle(H);
+            RegisterStep().OnDelete().PostOperation().Sync().Handle(H);");
+        await Verify.VerifyAnalyzerAsync(code, Missing(0, "Update"), Missing(1, "Create"), Missing(2, "Update"),
+            new DiagnosticResult(MissingFilterAnalyzer.DiagnosticId, DiagnosticSeverity.Error).WithLocation(3)
+                .WithArguments("Update", "use the typed OnUpdate() trigger, which offers .FilterOn(...), instead of a request-typed trigger"));
+    }
 }
