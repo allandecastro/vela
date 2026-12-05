@@ -25,13 +25,30 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Added (Framework)
+## [0.35.0] - 2026-12-05 (Vela.Cli)
+
+### Changed
+
+- `vela models --custom-apis` marks each generated request with `[SdkMessage("<uniquename>")]`, the message it already
+  names in its constructor. The analyzers can read the attribute from the compiled Shared project, so VELA007 and
+  VELA008 now check the steps on these requests (VELA008: two identical `On<MyApiRequest>()` steps). The step still
+  registers on the same message. Regenerate the requests to get it.
+- `vela init` scaffolds against framework 0.46.0 (`Vela.Messages`, `Vela.Plugins` and `Vela.Testing`): it takes the
+  newest listed 0.46.x on nuget.org, and 0.46.0 itself when nuget.org is unreachable.
+
+### Fixed
+
+- `vela update` no longer ends with a notice that offers the version it just installed.
+
+## [0.46.0] - 2026-12-05 (Vela.Messages + Vela.Plugins + Vela.Testing)
+
+### Added
 
 - Every Vela diagnostic links to its section of the analyzers reference
   (`https://allandecastro.github.io/vela/reference/analyzers.html#vela013`): the rule id is clickable in the IDE, and
   the build output and the SARIF log show the link.
 
-### Fixed (Framework)
+### Fixed
 
 - VELA020 (Create/Update step missing `FilterOn(...)`) reports a step whose handler takes the generated
   `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
@@ -79,17 +96,6 @@ All notable changes to Vela are documented here. The format is based on
 
   This may report new errors and warnings in existing code: the runtime already rejected those registrations, or
   registered a step that never fires.
-
-### Changed (CLI)
-
-- `vela models --custom-apis` marks each generated request with `[SdkMessage("<uniquename>")]`, the message it already
-  names in its constructor. The analyzers can read the attribute from the compiled Shared project, so VELA007 and
-  VELA008 now check the steps on these requests (VELA008: two identical `On<MyApiRequest>()` steps). The step still
-  registers on the same message. Regenerate the requests to get it.
-
-### Fixed (CLI)
-
-- `vela update` no longer ends with a notice that offers the version it just installed.
 
 ### Docs
 
