@@ -55,6 +55,27 @@ Each rule section below follows the same order: what the rule flags, why it matt
 The category column drops the `Vela.` prefix: the full categories are `Vela.Usage`, `Vela.Reliability` and
 `Vela.Performance`.
 
+## Messages named by a type
+
+VELA007, VELA008, VELA020, VELA022 and VELA023 read the message of a type-stated trigger (`On<TRequest>()`,
+`OnAsyncOnly<TRequest>()`, `OnMessage<TMessage>()`) the way the runtime resolves it:
+
+1. the `RequestName` the type's public parameterless constructor sets. The analyzers read it for an SDK request
+   (`Microsoft.Xrm.Sdk.Messages`, `Microsoft.Crm.Sdk.Messages`), a `Vela.Messages` typed request
+   (`CreateRequest<Account>`), and a request declared in the same project whose constructor passes a constant to
+   `CustomApiRequest`'s `base("...")` or assigns a constant to `RequestName`, as the requests `vela models` generates
+   do;
+2. else a `[CustomMessage("...")]` on the type itself;
+3. else a `[SdkMessage("...")]` on the type or a base type.
+
+The step registers on the sdkmessage: a `[SdkMessage]` on the type or a base type, else the message mapped as the
+runtime maps it (`SendEmail` registers on `Send`, `SetState` on `SetStateDynamicEntity`). A generated `On{Api}()`
+trigger that only forwards to `On<TRequest>()` or `OnAsyncOnly<TRequest>()` is read as that call.
+
+A message the analyzers cannot read is left alone: a request compiled into another assembly (such as a scaffolded
+Shared project) unless it carries `[SdkMessage]`, and a name that is computed, set conditionally, or set in a
+constructor that also calls a method.
+
 ## VELA001
 
 **Column selector targets a member that is not a Dataverse column.** Error.
@@ -158,9 +179,9 @@ typed trigger. The id is not reused.
 - a post-image on `Delete` (the row is gone);
 - any image on `RouteTo` (the message supports none).
 
-The rule reads the message from the chain: a typed trigger, or the type passed to `On<TRequest>()` /
-`OnMessage<TMarker>()` (an SDK request type, or a type carrying `[SdkMessage]` / `[CustomMessage]`). It uses the
-same image table as the runtime and the CLI. A message it cannot read statically is left alone. The stage rules (no
+The rule reads the message from the chain: a typed trigger, or the sdkmessage of the type passed to `On<TRequest>()`
+/ `OnMessage<TMarker>()` (see [Messages named by a type](#messages-named-by-a-type)). It uses the same image table as
+the runtime and the CLI. A message it cannot read statically is left alone. The stage rules (no
 post-image before PostOperation) are enforced by the builder's types and at runtime instead.
 
 **Why.** The runtime and `vela plan` reject these registrations. The rule moves the failure to the build.
@@ -181,7 +202,9 @@ code fix removes the call.
 
 The execution order (`WithExecutionOrder`) does not tell steps apart. Every typed `On{Message}()` trigger is read,
 and every trigger is compared under the sdkmessage it registers on: `OnSendEmail()`, `On<SendEmailRequest>()` and
-`On<SendFaxRequest>()` all register on `Send`. An `OnAsyncOnly<TRequest>()` step is asynchronous.
+`On<SendFaxRequest>()` all register on `Send`. A type-stated trigger, a Custom API request or the `On{Api}()` trigger
+generated for it included, is read as described in [Messages named by a type](#messages-named-by-a-type). An
+`OnAsyncOnly<TRequest>()` step is asynchronous.
 
 Only complete chains whose message, stage, filters, images, relationship and step key are statically readable are
 compared. A chain whose `FilterOn` or image takes something other than a literal column selector, or whose
@@ -458,7 +481,9 @@ work out of the sandbox. See [Respect the sandbox](../guides/plugins.md#respect-
 
 **Flags.** A `RegisterStep()` chain on `Create`, `Update`, `CreateMultiple` or `UpdateMultiple` that reaches
 `.Handle(...)` without `.FilterOn(...)`. It also flags a request or marker type that names one of these four
-messages (`OnMessage<UpdateMarker>()`) reaching `.Handle(...)`: the type-stated paths offer no `FilterOn`. A chain
+messages (`OnMessage<UpdateMarker>()`, `On<CreateRequest<Account>>()`, see
+[Messages named by a type](#messages-named-by-a-type)) reaching `.Handle(...)`: the type-stated paths offer no
+`FilterOn`. A chain
 split across a local variable is not analyzed, because it may have been filtered before the split.
 
 **Why.** Vela requires at least one filtering attribute on these messages, so the step does not fire on every
@@ -491,7 +516,8 @@ again. A chain split across locals is not reported.
 
 **A step on SetState never fires.** Warning.
 
-**Flags.** `On<T>()` or `OnMessage<T>()` where `T` pins the message with `[SdkMessage("SetState")]`.
+**Flags.** `On<T>()` or `OnMessage<T>()` where `T` pins the message with `[SdkMessage("SetState")]`, on itself or on
+a base type (the attribute is inherited).
 `On<SetStateRequest>()` and a `[CustomMessage("SetState")]` marker register on `SetStateDynamicEntity` and are not
 flagged.
 
@@ -509,8 +535,10 @@ Update. Alternatively, drop `[SdkMessage("SetState")]` and use `On<SetStateReque
 
 **A message with a typed trigger is registered through it.** Error. Code fix.
 
-**Flags.** `On<TRequest>()`, `OnAsyncOnly<TRequest>()` or `OnMessage<TRequest>()` with an SDK request whose message
-has a typed trigger: `On<UpdateRequest>()`, `On<AssignRequest>()`, `On<CreateMultipleRequest>()`, and so on.
+**Flags.** `On<TRequest>()`, `OnAsyncOnly<TRequest>()` or `OnMessage<TRequest>()` with a type whose message has a
+typed trigger: `On<UpdateRequest>()`, `On<AssignRequest>()`, `On<CreateMultipleRequest>()`, a request whose
+constructor sets `RequestName = "Update"`, a `[CustomMessage("Update")]` marker, and so on (see
+[Messages named by a type](#messages-named-by-a-type)).
 
 **Why.** Each message is registered one way. `On<TRequest>()`, `OnAsyncOnly<TRequest>()` and `OnMessage<TMarker>()`
 are for messages without a typed trigger (Custom APIs, messages Vela does not model). The runtime rejects the same

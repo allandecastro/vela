@@ -13,8 +13,8 @@ namespace Vela.Analyzers
     /// step (the row no longer exists afterwards), or any image on a message that supports none (RouteTo). The typed
     /// triggers (<c>OnCreate()</c>, ...) already prevent most of this through the builder's type-state, so this
     /// targets the type-stated <c>On&lt;TRequest&gt;()</c> / <c>OnMessage&lt;TMessage&gt;()</c> paths, where the image
-    /// methods are exposed unconditionally and the message is known from the type (see
-    /// <see cref="FluentStep.TypeStatedMessage"/>). The
+    /// methods are exposed unconditionally and the message is known from the type: the sdkmessage the runtime
+    /// registers the step on (see <see cref="FluentStep.TypeStatedSdkMessage"/>), which its image check reads. The
     /// rules come from <see cref="Vela.Steps.StepImageRules"/>, shared with the runtime (StepBuilder.EnsureImageAllowed)
     /// and the CLI scanner; the stage rules are left to those, since the stage is not always visible here.
     /// </summary>
@@ -105,7 +105,7 @@ namespace Vela.Analyzers
                     return typedMessage;
                 }
 
-                if (FluentStep.TypeStatedMessage(call, model, cancellationToken) is { } typeStated)
+                if (FluentStep.TypeStatedSdkMessage(call, model, cancellationToken) is { } typeStated)
                 {
                     return typeStated;
                 }

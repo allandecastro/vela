@@ -31,6 +31,24 @@ All notable changes to Vela are documented here. The format is based on
   `{Handler}Context` (`.Handle(OnUpdate)`), the usual form. It only saw handlers written as a lambda or taking the
   plain message context. This may report new VELA020 errors in existing code: those steps already failed when the
   plugin built them at runtime.
+- The analyzers read the message of `On<TRequest>()`, `OnAsyncOnly<TRequest>()` and `OnMessage<TMessage>()` the way
+  the runtime does: the `RequestName` a request's constructor sets, then `[CustomMessage]`, then `[SdkMessage]`, now
+  also when `[SdkMessage]` sits on a base type. A request declared in the plugin project whose constructor sets a
+  constant name is now recognised, including the Custom API requests (`: base("name")`) and SDK message requests
+  that `vela models` generates, and the `On{Api}()` triggers it generates for them. As a result:
+  - VELA007 (image not valid for the message) also checks `Vela.Messages` typed requests
+    (`On<CreateRequest<Account>>().WithPreImage(...)`) and these requests, against the sdkmessage the step
+    registers on.
+  - VELA008 (duplicate step trigger) also compares steps on Custom API and generated message requests, through
+    `On<TRequest>()` or their generated `On{Api}()` trigger.
+  - VELA020 (missing `FilterOn`) also reports a request-typed step on these requests and on `Vela.Messages` typed
+    requests that name Create or Update.
+  - VELA022 (step on SetState) also reports a type that inherits `[SdkMessage("SetState")]`.
+  - VELA023 (typed trigger required) also reports a request whose constructor names a message with a typed trigger
+    and a `[CustomMessage]` marker that does (`OnMessage<UpdateMarker>()`).
+
+  This may report new errors and warnings in existing code: the runtime already rejected those registrations, or
+  registered a step that never fires.
 
 ### Fixed (CLI)
 

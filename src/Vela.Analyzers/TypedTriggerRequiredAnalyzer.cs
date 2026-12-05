@@ -9,8 +9,11 @@ namespace Vela.Analyzers
     /// <summary>
     /// One way per message: <c>On&lt;TRequest&gt;()</c> / <c>OnAsyncOnly&lt;TRequest&gt;()</c> serve the messages that have
     /// no typed trigger. A request whose message has one (<c>On&lt;UpdateRequest&gt;()</c> when <c>OnUpdate()</c> exists)
-    /// is an error; the runtime rejects the same registration. "Has a typed trigger" is read off the trigger interface
-    /// itself (an <c>On{Message}()</c> member), so the generator's message model stays the only list.
+    /// is an error; the runtime rejects the same registration. The message is the one the runtime resolves for the type
+    /// (<see cref="FluentStep.MessageOf"/>: an SDK or Vela typed request, a constant <c>RequestName</c> or
+    /// <c>base("...")</c> in a source request's constructor, a <c>[CustomMessage]</c> or an inherited
+    /// <c>[SdkMessage]</c>). "Has a typed trigger" is read off the trigger interface itself (an <c>On{Message}()</c>
+    /// member), so the generator's message model stays the only list.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class TypedTriggerRequiredAnalyzer : DiagnosticAnalyzer
@@ -60,7 +63,8 @@ namespace Vela.Analyzers
             if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol method ||
                 !FluentStep.ImplementsFluent(method.ContainingType, fluent) ||
                 method.TypeArguments.Length != 1 ||
-                FluentStep.SdkRequestMessage(method.TypeArguments[0]) is not { } message ||
+                method.TypeArguments[0] is not INamedTypeSymbol request ||
+                FluentStep.MessageOf(request, context.SemanticModel, context.CancellationToken) is not { } message ||
                 FluentStep.FindTypedTrigger(method.ContainingType, message) is not { } trigger)
             {
                 return;
@@ -68,7 +72,7 @@ namespace Vela.Analyzers
 
             ImmutableDictionary<string, string?> properties = ImmutableDictionary<string, string?>.Empty.Add(TriggerProperty, trigger);
             context.ReportDiagnostic(Diagnostic.Create(Rule, name.GetLocation(), properties,
-                message, trigger, name.Identifier.ValueText, method.TypeArguments[0].Name));
+                message, trigger, name.Identifier.ValueText, request.Name));
         }
     }
 }

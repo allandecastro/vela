@@ -12,8 +12,8 @@ namespace Vela.Analyzers
     /// <c>SetStateRequest</c> and an Update of <c>statecode</c> both fire SetStateDynamicEntity instead (verified live),
     /// so the step's logic silently never executes. The builder already registers <c>On&lt;SetStateRequest&gt;()</c>
     /// and a <c>[CustomMessage("SetState")]</c> marker on SetStateDynamicEntity (see SdkMessageNames); the one way left
-    /// to land on SetState is a request or marker type that pins it with <c>[SdkMessage("SetState")]</c>, which is
-    /// what this reports.
+    /// to land on SetState is a request or marker type that pins it with <c>[SdkMessage("SetState")]</c>, on itself or
+    /// on a base type (the attribute is inherited), which is what this reports.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class SetStateStepAnalyzer : DiagnosticAnalyzer
@@ -68,20 +68,9 @@ namespace Vela.Analyzers
             context.ReportDiagnostic(Diagnostic.Create(Rule, member.Name.GetLocation(), type.Name));
         }
 
+        // A [SdkMessage("SetState")] on the type or a base type: the attribute is inherited, and the runtime reads it so.
         private static bool PinsSetState(INamedTypeSymbol type)
-        {
-            foreach (AttributeData attribute in type.GetAttributes())
-            {
-                if (attribute.AttributeClass?.ToDisplayString() == "Vela.Messages.SdkMessageAttribute"
-                    && attribute.ConstructorArguments.Length == 1
-                    && attribute.ConstructorArguments[0].Value is string message
-                    && string.Equals(message.Trim(), "SetState", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+            => FluentStep.PinnedSdkMessage(type) is { } message
+               && string.Equals(message.Trim(), "SetState", StringComparison.OrdinalIgnoreCase);
     }
 }
