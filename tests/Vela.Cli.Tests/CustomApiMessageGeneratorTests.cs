@@ -39,7 +39,8 @@ public class CustomApiMessageGeneratorTests
 
         string code = Generate(message);
 
-        Assert.Contains("public partial class zava_RecalculateRequest : Vela.Messages.CustomApiRequest", code);
+        // The message is also named in metadata, for the analyzers reading a request compiled into another project.
+        Assert.Contains("    [Vela.Messages.SdkMessage(\"zava_Recalculate\")]\n    public partial class zava_RecalculateRequest : Vela.Messages.CustomApiRequest", code.Replace("\r\n", "\n"));
         // The API unique name flows to the base as RequestName; the bags are keyed by the plain property name.
         Assert.Contains("public zava_RecalculateRequest() : base(\"zava_Recalculate\")", code);
         Assert.Contains("public EntityReference Target", code);   // bound → implicit Target

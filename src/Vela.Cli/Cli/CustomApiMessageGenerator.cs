@@ -128,6 +128,10 @@ public static class CustomApiMessageGenerator
         // Request. Derives from CustomApiRequest, which keys the Parameters bag by the plain property name (the
         // Custom API's request parameters carry bare-identifier uniquenames equal to their plain names).
         sb.AppendLine($"    /// <summary>Typed request for the <c>{message.UniqueName}</c> Custom API.</summary>");
+        // [SdkMessage] names the message in metadata: the analyzers cannot read the constructor of a request compiled
+        // into the Shared project. A Custom API's sdkmessage is its unique name, the RequestName, so the runtime, which
+        // registers the step on [SdkMessage] when present, registers it where it did.
+        sb.AppendLine($"    [Vela.Messages.SdkMessage(\"{message.UniqueName}\")]");
         sb.AppendLine($"    public partial class {request} : Vela.Messages.CustomApiRequest");
         sb.AppendLine("    {");
         sb.AppendLine($"        public {request}() : base(\"{message.UniqueName}\")");

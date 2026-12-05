@@ -76,7 +76,8 @@ trigger that only forwards to `On<TRequest>()` or `OnAsyncOnly<TRequest>()` is r
 
 A message the analyzers cannot read is left alone: a request compiled into another assembly (such as a scaffolded
 Shared project) unless it carries `[SdkMessage]`, and a name that is computed, set conditionally, or set in a
-constructor that also calls a method.
+constructor that also calls a method. The Custom API requests `vela models --custom-apis` generates carry
+`[SdkMessage("<uniquename>")]`, so the analyzers read them from the Shared project too; regenerate older ones.
 
 ## VELA001
 

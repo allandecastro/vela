@@ -80,6 +80,13 @@ All notable changes to Vela are documented here. The format is based on
   This may report new errors and warnings in existing code: the runtime already rejected those registrations, or
   registered a step that never fires.
 
+### Changed (CLI)
+
+- `vela models --custom-apis` marks each generated request with `[SdkMessage("<uniquename>")]`, the message it already
+  names in its constructor. The analyzers can read the attribute from the compiled Shared project, so VELA007 and
+  VELA008 now check the steps on these requests (VELA008: two identical `On<MyApiRequest>()` steps). The step still
+  registers on the same message. Regenerate the requests to get it.
+
 ### Fixed (CLI)
 
 - `vela update` no longer ends with a notice that offers the version it just installed.
