@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Linq;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Client;
+using Vela.Context;
+using Vela.Plugin;
+using Xunit;
+
+namespace Vela.Testing.Tests
+{
+    // vela#749: Dataverse computes <money>_base = value / exchangerate in the main operation. Verified live on
+    // 2026-12-06 (account.creditlimit, a currency at rate 0.5): absent from Target at PreValidation and PreOperation,
+    // added to the PostOperation Target (Create: base and rate; Update of the amount: base; Update of the currency:
+    // amount, base and rate), old values in the pre-images, new ones in the post-image, recomputed on a currency-only
+    // Update, and a value a plugin writes to them is overwritten.
+
+    [EntityLogicalName(EntityLogicalNameValue)]
+    public sealed class FakeCreditAccount : Entity
+    {
+        public const string EntityLogicalNameValue = "account";
+
+        public FakeCreditAccount()
+            : base(EntityLogicalNameValue)
+        {
+        }
+
+        [AttributeLogicalName("creditlimit")]
+        public Money CreditLimit
+        {
+            get => GetAttributeValue<Money>("creditlimit");
+            set => SetAttributeValue("creditlimit", value);
+        }
+
+        [AttributeLogicalName("creditlimit_base")]
+        public Money CreditLimit_Base
+        {
+            get => GetAttributeValue<Money>("creditlimit_base");
+            set => SetAttributeValue("creditlimit_base", value);
+        }
+
+        [AttributeLogicalName("exchangerate")]
+        public decimal? ExchangeRate
+        {
+            get => GetAttributeValue<decimal?>("exchangerate");
+            set => SetAttributeValue("exchangerate", value);
+        }
+
+        [AttributeLogicalName("transactioncurrencyid")]
+        public EntityReference TransactionCurrencyId
+        {
+            get => GetAttributeValue<EntityReference>("transactioncurrencyid");
+            set => SetAttributeValue("transactioncurrencyid", value);
+        }
+
+        [AttributeLogicalName("description")]
+        public string Description
+        {
+            get => GetAttributeValue<string>("description");
+            set => SetAttributeValue("description", value);
+        }
+    }
+
+    // Records what each stage sees, like the live probe did.
+    public sealed class BaseCurrencyRecorder : EntityPluginBase<FakeCreditAccount>
+    {
+        public static readonly ConcurrentQueue<string> Seen = new ConcurrentQueue<string>();
+
+        public BaseCurrencyRecorder(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps()
+        {
+            RegisterStep().OnCreate().PreValidation().Sync().FilterOn(a => a.CreditLimit).Handle(C10);
+            RegisterStep().OnCreate().PreOperation().Sync().FilterOn(a => a.CreditLimit).Handle(C20);
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.CreditLimit)
+                .WithPostImage(a => a.CreditLimit, a => a.CreditLimit_Base, a => a.ExchangeRate)
+                .Handle(C40);
+            RegisterStep().OnUpdate().PreOperation().Sync().FilterOn(a => a.CreditLimit, a => a.TransactionCurrencyId)
+                .WithPreImage(a => a.CreditLimit, a => a.CreditLimit_Base, a => a.ExchangeRate)
+                .Handle(U20);
+            RegisterStep().OnUpdate().PostOperation().Sync().FilterOn(a => a.CreditLimit, a => a.TransactionCurrencyId)
+                .WithPreImage(a => a.CreditLimit, a => a.CreditLimit_Base, a => a.ExchangeRate)
+                .WithPostImage(a => a.CreditLimit, a => a.CreditLimit_Base, a => a.ExchangeRate)
+                .Handle(U40);
+        }
+
+        private void C10(ILocalPluginContext ctx) => Record(ctx, "C10");
+
+        private void C20(ILocalPluginContext ctx) => Record(ctx, "C20");
+
+        private void C40(ILocalPluginContext ctx) => Record(ctx, "C40");
+
+        private void U40(ILocalPluginContext ctx) => Record(ctx, "U40");
+
+        private void U20(ILocalPluginContext ctx)
+        {
+            Record(ctx, "U20");
+            Entity target = (Entity)ctx.PluginExecutionContext.InputParameters["Target"];
+            if (target.GetAttributeValue<string>("description") == "setbase")
+            {
+                target["creditlimit_base"] = new Money(1m);
+                target["exchangerate"] = 7m;
+            }
+        }
+
+        private static void Record(ILocalPluginContext ctx, string label)
+        {
+            IPluginExecutionContext pc = ctx.PluginExecutionContext;
+            string line = label + " target=" + Dump((Entity)pc.InputParameters["Target"]);
+            line += string.Concat(pc.PreEntityImages.Select(i => " pre=" + Dump(i.Value)));
+            line += string.Concat(pc.PostEntityImages.Select(i => " post=" + Dump(i.Value)));
+            Seen.Enqueue(line);
+        }
+
+        internal static string Dump(Entity e) => string.Join(",", new[] { "creditlimit", "creditlimit_base", "exchangerate" }
+            .Where(e.Contains)
+            .Select(c => c + ":" + Format(e[c])));
+
+        private static string Format(object value) => value switch
+        {
+            Money money => money.Value.ToString("0.##", CultureInfo.InvariantCulture),
+            decimal rate => rate.ToString("0.##", CultureInfo.InvariantCulture),
+            null => "null",
+            _ => value.ToString(),
+        };
+    }
+
+    [Collection(nameof(BaseCurrencyRecorder))]
+    public sealed class BaseCurrencyFidelityTests
+    {
+        private static readonly Guid Euro = new Guid("74900000-0000-0000-0000-00000000e001");
+        private static readonly Guid Dollar = new Guid("74900000-0000-0000-0000-00000000d001");
+
+        private static Entity Currency(Guid id, decimal rate) =>
+            new Entity("transactioncurrency", id) { ["exchangerate"] = rate };
+
+        private static InMemoryOrganizationService Store() =>
+            new InMemoryOrganizationService().Seed(Currency(Euro, 0.5m), Currency(Dollar, 1m));
+
+        private static Entity Saved(InMemoryOrganizationService store, Guid id) => store.GetAll("account").Single(a => a.Id == id);
+
+        private static decimal BaseOf(Entity account) => account.GetAttributeValue<Money>("creditlimit_base").Value;
+
+        [Fact]
+        public void Create_computes_the_base_from_the_currency_rate()
+        {
+            InMemoryOrganizationService store = Store();
+
+            Guid id = store.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(2000m, BaseOf(saved));
+            Assert.Equal(0.5m, saved.GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void Update_of_the_amount_recomputes_its_base()
+        {
+            InMemoryOrganizationService store = Store();
+            Guid id = store.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+
+            store.Update(new Entity("account", id) { ["creditlimit"] = new Money(1500m) });
+
+            Assert.Equal(3000m, BaseOf(Saved(store, id)));
+        }
+
+        [Fact]
+        public void Update_of_the_currency_alone_recomputes_every_base_with_the_new_rate()
+        {
+            InMemoryOrganizationService store = Store();
+            Guid id = store.Create(new Entity("account")
+            {
+                ["creditlimit"] = new Money(1500m),
+                ["revenue"] = new Money(100m),
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            store.Update(new Entity("account", id) { ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Dollar) });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(1500m, BaseOf(saved));
+            Assert.Equal(100m, saved.GetAttributeValue<Money>("revenue_base").Value);
+            Assert.Equal(1m, saved.GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void A_written_base_or_rate_is_replaced_by_the_computed_one()
+        {
+            InMemoryOrganizationService store = Store();
+            Guid id = store.Create(new Entity("account")
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["creditlimit_base"] = new Money(1m),
+                ["exchangerate"] = 7m,
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+            Assert.Equal(2000m, BaseOf(Saved(store, id)));
+
+            // An Update that writes only the base keeps the stored one: the amount did not change.
+            store.Update(new Entity("account", id) { ["creditlimit_base"] = new Money(1m), ["exchangerate"] = 7m });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(2000m, BaseOf(saved));
+            Assert.Equal(0.5m, saved.GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void Clearing_the_amount_clears_its_base()
+        {
+            InMemoryOrganizationService store = Store();
+            Guid id = store.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+
+            store.Update(new Entity("account", id) { ["creditlimit"] = null });
+
+            Entity saved = Saved(store, id);
+            Assert.True(saved.Contains("creditlimit_base"));
+            Assert.Null(saved["creditlimit_base"]);
+        }
+
+        [Fact]
+        public void Without_a_seeded_currency_the_record_keeps_the_values_it_was_given()
+        {
+            InMemoryOrganizationService store = new InMemoryOrganizationService();
+            Guid id = store.Create(new Entity("account")
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["creditlimit_base"] = new Money(10m),
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(10m, BaseOf(saved));
+            Assert.False(saved.Contains("exchangerate"));
+        }
+
+        [Fact]
+        public void A_currency_without_a_positive_rate_computes_nothing()
+        {
+            InMemoryOrganizationService store = new InMemoryOrganizationService().Seed(Currency(Euro, 0m));
+
+            Guid id = store.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+
+            Entity saved = Saved(store, id);
+            Assert.False(saved.Contains("creditlimit_base"));
+            Assert.False(saved.Contains("exchangerate"));
+        }
+
+        // Not modelled (limitations.md): a later change of the currency's rate. An Update that keeps the currency
+        // keeps the record's rate.
+        [Fact]
+        public void An_update_that_keeps_the_currency_keeps_the_records_rate()
+        {
+            InMemoryOrganizationService store = Store();
+            Guid id = store.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+            store.Update(new Entity("transactioncurrency", Euro) { ["exchangerate"] = 0.25m });
+
+            store.Update(new Entity("account", id) { ["creditlimit"] = new Money(1500m) });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(3000m, BaseOf(saved));
+            Assert.Equal(0.5m, saved.GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void Without_a_seeded_currency_the_pipeline_target_is_left_as_sent()
+        {
+            while (BaseCurrencyRecorder.Seen.TryDequeue(out _))
+            {
+            }
+
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<BaseCurrencyRecorder>();
+            Guid id = pipeline.Service.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+            pipeline.Service.Update(new Entity("account", id) { ["creditlimit"] = new Money(1500m) });
+
+            Assert.Equal("U40 target=creditlimit:1500 pre=creditlimit:1000 post=creditlimit:1500", BaseCurrencyRecorder.Seen.Last());
+        }
+
+        [Fact]
+        public void The_pipeline_shows_the_base_only_after_the_main_operation()
+        {
+            while (BaseCurrencyRecorder.Seen.TryDequeue(out _))
+            {
+            }
+
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .Seed(Currency(Euro, 0.5m), Currency(Dollar, 1m))
+                .Register<BaseCurrencyRecorder>();
+
+            Guid id = pipeline.Service.Create(new Entity("account") { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+            pipeline.Service.Update(new Entity("account", id) { ["creditlimit"] = new Money(1500m) });
+            pipeline.Service.Update(new Entity("account", id) { ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Dollar) });
+
+            Assert.Equal(
+                new[]
+                {
+                    "C10 target=creditlimit:1000",
+                    "C20 target=creditlimit:1000",
+                    "C40 target=creditlimit:1000,creditlimit_base:2000,exchangerate:0.5 post=creditlimit:1000,creditlimit_base:2000,exchangerate:0.5",
+                    "U20 target=creditlimit:1500 pre=creditlimit:1000,creditlimit_base:2000,exchangerate:0.5",
+                    "U40 target=creditlimit:1500,creditlimit_base:3000 pre=creditlimit:1000,creditlimit_base:2000,exchangerate:0.5 post=creditlimit:1500,creditlimit_base:3000,exchangerate:0.5",
+                    "U20 target= pre=creditlimit:1500,creditlimit_base:3000,exchangerate:0.5",
+                    "U40 target=creditlimit:1500,creditlimit_base:1500,exchangerate:1 pre=creditlimit:1500,creditlimit_base:3000,exchangerate:0.5 post=creditlimit:1500,creditlimit_base:1500,exchangerate:1",
+                },
+                BaseCurrencyRecorder.Seen.ToArray());
+        }
+
+        [Fact]
+        public void A_base_a_plugin_writes_before_the_main_operation_is_overwritten()
+        {
+            while (BaseCurrencyRecorder.Seen.TryDequeue(out _))
+            {
+            }
+
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .Seed(Currency(Dollar, 1m))
+                .Register<BaseCurrencyRecorder>();
+            Guid id = pipeline.Service.Create(new Entity("account") { ["creditlimit"] = new Money(1500m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Dollar) });
+
+            pipeline.Service.Update(new Entity("account", id) { ["creditlimit"] = new Money(1200m), ["description"] = "setbase" });
+
+            Entity saved = pipeline.GetAll("account").Single();
+            Assert.Equal(1200m, BaseOf(saved));
+            Assert.Equal(1m, saved.GetAttributeValue<decimal>("exchangerate"));
+            Assert.Equal(
+                "U40 target=creditlimit:1200,creditlimit_base:1200 pre=creditlimit:1500,creditlimit_base:1500,exchangerate:1 post=creditlimit:1200,creditlimit_base:1200,exchangerate:1",
+                BaseCurrencyRecorder.Seen.Last());
+        }
+    }
+}

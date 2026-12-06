@@ -244,6 +244,7 @@ namespace Vela.Testing
                             _store.CreateRelatedEntities(entities[i], entities[i].LogicalName, ids[i], child => ExecuteCreate(child));
                             _store.TryGet(entities[i].LogicalName, ids[i], out Entity? post);
                             items[i].PostState = post;
+                            AddPlatformComputedColumns(entities[i], null, post);
                         }
 
                         return ids;
@@ -273,6 +274,18 @@ namespace Vela.Testing
                 UpdateBatch(entities, platformUpdate: false, asyncQueue);
                 return null;
             }, sharedVariables, bulkRequest ? PluginMessages.UpdateMultiple : null, innerOf);
+        }
+
+        // The columns the main operation computes and adds to the PostOperation Target: the base-currency columns and
+        // the exchange rate (verified live, vela#749). The pre stages never see them.
+        private void AddPlatformComputedColumns(Entity target, Entity? previous, Entity? post)
+        {
+            if (post == null || !_store.ComputesBaseCurrency(post))
+            {
+                return;
+            }
+
+            BaseCurrencyApplier.ShapePostOperationTarget(target, previous, post);
         }
 
         private Entity WithPrimaryId(Entity target)
@@ -316,6 +329,7 @@ namespace Vela.Testing
                     {
                         _store.TryGet(item.Target.LogicalName, item.Target.Id, out Entity? post);
                         item.PostState = post;
+                        AddPlatformComputedColumns(item.Target, item.PreState, post);
                     }
 
                     return null;

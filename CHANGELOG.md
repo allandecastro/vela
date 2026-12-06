@@ -25,6 +25,15 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added (Framework)
+
+- **The test harness computes base-currency columns** (`<money column>_base` and `exchangerate`) from a seeded
+  `transactioncurrency` row, as Dataverse does in the main operation (verified live): absent from the Target at
+  PreValidation and PreOperation, added to the PostOperation Target, old values in the pre-images and new ones in the
+  post-image, recomputed when the amount or the currency changes, and a written value is replaced. Without a seeded
+  currency, records keep the values they are given. See
+  [System columns](docs/guides/testing.md#system-columns) (#749).
+
 ### Docs
 
 - The **AI layer** section follows vela-agentic v0.10.0: see its

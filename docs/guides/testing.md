@@ -446,6 +446,14 @@ they do online:
 - **State:** `statecode` (0) and `statuscode` (1) by default on Create, so plugins see an active record. A
   `statecode` supplied without a `statuscode` is ignored; supplied together, both are kept.
 - **Row version:** `versionnumber` is set on Create and increased on every Update.
+- **Base currency:** a money column's `<column>_base` and the record's `exchangerate`, when the record's
+  `transactioncurrencyid` points at a seeded `transactioncurrency` row with an `exchangerate`
+  (`Seed(new Entity("transactioncurrency", euroId) { ["exchangerate"] = 0.9m })`). The base is the value divided by
+  the rate, recomputed when the amount or the currency changes; a value written to it is replaced. As on Dataverse
+  (verified live), the main operation computes them: they are not in the Target at PreValidation and PreOperation,
+  the PostOperation Target gets them, the pre-images hold the old values and the post-image the new ones. So a
+  plugin that compares a base value before and after reads it from a pre-image and a post-image on a PostOperation
+  step. Without a seeded currency, the record keeps the values it was given.
 - **Backdating:** a caller-supplied `overriddencreatedon` sets `createdon` on Create, as in a data migration, and
   `overriddencreatedon` then holds the actual creation time.
 - **Timestamps** use `DateTime.UtcNow`. Pin them with `WithClock(() => fixedInstant)` to assert
