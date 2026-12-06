@@ -25,7 +25,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Added (Framework)
+## [0.48.0] - 2026-12-06 (Vela.Messages + Vela.Plugins + Vela.Testing)
+
+### Added
 
 - **The test harness computes base-currency columns** (`<money column>_base` and `exchangerate`) from a seeded
   `transactioncurrency` row, as Dataverse does in the main operation (verified live): absent from the Target at
