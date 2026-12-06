@@ -72,7 +72,8 @@ public class ProjectScaffolderConsoleTests
             string agents = File.ReadAllText(Path.Combine(temp, "ZavaSales", "AGENTS.md"));
             Assert.Contains(Models + " --interactive", readme);
             Assert.Contains(Models + " --interactive", captured.ToString());
-            Assert.Contains(Models + "\n", agents.Replace("\r\n", "\n"));
+            // The AGENTS.md examples also create a Task, so its command generates that model too.
+            Assert.Contains(Models.Replace("--entities account", "--entities account,task") + "\n", agents.Replace("\r\n", "\n"));
             Assert.DoesNotContain("--interactive", agents);
             foreach (string text in new[] { readme, agents, captured.ToString() })
             {

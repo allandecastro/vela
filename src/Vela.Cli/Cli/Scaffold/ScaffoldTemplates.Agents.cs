@@ -40,9 +40,9 @@ Instructions for AI coding agents in this Dataverse solution, scaffolded by `vel
 
 ```bash
 dotnet build {{options.SolutionName}}.sln -c Release   # build, analyzers, and the plugin package in artifacts/
-{{testCommand}}vela models --entities account --project src/{{prefix}}.Shared/{{prefix}}.Shared.csproj
-vela add plugin --entity Account --message Update --stage PreOperation --filtering-attributes Name --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
-vela add step AccountPlugin --entity Account --message Update --stage PostOperation --mode Async --filtering-attributes CreditLimit --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
+{{testCommand}}vela models --entities account,task --project src/{{prefix}}.Shared/{{prefix}}.Shared.csproj
+vela add plugin --entity Account --message Update --stage PreOperation --filtering-attributes CreditLimit --handler OnCreditLimitChanging --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
+vela add step AccountPlugin --entity Account --message Update --stage PostOperation --mode Async --filtering-attributes CreditLimit --handler OnCreditLimitChanged --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
 vela add customapi EstimateValue --global --function --prefix <publisherPrefix> --project src/{{prefix}}.Plugins/{{prefix}}.Plugins.csproj
 vela plan  --packages-dir artifacts --solution <solution> --json   # read-only; JSON with "schemaVersion": 1
 vela apply --packages-dir artifacts --solution <solution>          # writes: a human runs it, not the agent

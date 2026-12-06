@@ -25,7 +25,7 @@ internal static partial class ScaffoldTemplates
             ? $"- `src/{prefix}.WebResources` - a TypeScript web-resources project (preview); see its own README.\n"
             : string.Empty;
         string testStep = options.IncludeTests
-            ? $"4. Test it: `vela add test MyPlugin --entity Account --project tests/{prefix}.Plugins.Tests`, then `dotnet test tests/{prefix}.Plugins.Tests -c Release`.\n"
+            ? $"4. Test it: `vela add test AccountPlugin --project tests/{prefix}.Plugins.Tests`, then `dotnet test tests/{prefix}.Plugins.Tests -c Release`.\n"
             : string.Empty;
         string deployStep = options.IncludeTests ? "5" : "4";
         string solution = ReadmeSolution(options);
@@ -54,7 +54,7 @@ another folder to see worked examples of every pattern.
 Run these from the solution root:
 
 1. Generate early-bound models from your environment: `vela models --entities account --project src/{{prefix}}.Shared/{{prefix}}.Shared.csproj --interactive` (add tables to `--entities` as your plugins need them).
-2. Add a plugin or Custom API (`--entity` is the early-bound model type): `vela add plugin MyPlugin --entity Account --filtering-attributes Name --project src/{{prefix}}.Plugins` (a Create/Update step needs its filtering columns) or `vela add customapi MyApi --global --prefix {{publisherPrefixArg}} --project src/{{prefix}}.Plugins`.
+2. Add a plugin or Custom API (`--entity` is the early-bound model type): `vela add plugin --entity Account --filtering-attributes Name --project src/{{prefix}}.Plugins` (writes `AccountPlugin`, the one plugin class of the table; a Create/Update step needs its filtering columns; `vela add step AccountPlugin ...` adds the next steps) or `vela add customapi MyApi --global --prefix {{publisherPrefixArg}} --project src/{{prefix}}.Plugins`.
 3. Build: `dotnet build {{options.SolutionName}}.sln -c Release`.
 {{testStep}}{{deployStep}}. Preview and deploy into your Dataverse solution: `vela plan --packages-dir artifacts --solution {{solution}}`, then `vela apply --packages-dir artifacts --solution {{solution}}`.
 

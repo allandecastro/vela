@@ -25,6 +25,24 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (CLI)
+
+- The AGENTS.md that `vela init` writes gave a command sequence that failed at its second line: `vela add plugin` and
+  `vela add step` on the same message both took the default handler `HandleUpdate`, and `add step` refused the
+  duplicate. The commands now pass the example's handlers (`--handler OnCreditLimitChanging`,
+  `--handler OnCreditLimitChanged`) and filter on `CreditLimit`, so they build the example class; its `vela models`
+  command generates `account,task`, the models the examples use.
+- The `vela init` README and next steps added `MyPlugin`, which name completion turns into `AccountMyPlugin`, then
+  tested `MyPlugin`, which did not exist. They now add the table's `AccountPlugin` and test it.
+- `vela add test` and `vela add step` accept the name given to `vela add plugin`: with `--entity Account`,
+  `PostCreate` finds `AccountPostCreatePlugin` (the test is named after the class found). Their error messages name
+  the completed class and the `vela add plugin ... --entity` command that writes it, instead of a command that did
+  not create it.
+- `vela add plugin` strips a `Plugin` suffix in any case (`PostCreateplugin` gave `AccountPostCreatepluginPlugin`).
+- `vela add plugin <Name> --entity <Entity>` no longer writes a second class for the table when the class exists
+  under the name as typed (written before names were completed, e.g. `AccountValidator.cs`): it points to
+  `vela add step` on that class, as for an existing completed class.
+
 ### Docs
 
 - The **AI layer** section follows vela-agentic v0.9.1: see its

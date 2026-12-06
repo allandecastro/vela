@@ -36,6 +36,8 @@ public class AddPluginDefaultsTests
     [InlineData("DefaultDescription", "AccountDefaultDescriptionPlugin")]
     [InlineData("Accountant", "AccountantPlugin")]
     [InlineData("accountPostCreate", "AccountPostCreatePlugin")]
+    [InlineData("PostCreateplugin", "AccountPostCreatePlugin")]
+    [InlineData("accountpostcreatePLUGIN", "AccountpostcreatePlugin")]
     public void PluginName_CompletesToEntityNamePlugin_WithoutDoubling(string name, string expected) =>
         Assert.Equal(expected, AddCommand.PluginName("Account", name));
 
@@ -68,6 +70,55 @@ public class AddPluginDefaultsTests
             Assert.Equal(ExitInvalidArguments, exit);
             Assert.Contains("vela add step AccountPlugin", error);
             Assert.Equal(before, File.ReadAllText(file));
+        });
+    }
+
+    // A class written under a bare name before names were completed (AccountValidator.cs) is the same plugin: the
+    // same command points to `vela add step` on it instead of writing a second class for the table.
+    [Fact]
+    public void Add_Plugin_AnExistingClassUnderTheNameAsTyped_PointsToAddStep_AndWritesNoSecondClass()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "AccountValidatorPlugin", "--entity", "Account", "--message", "Delete", "--project", project]));
+            string plugins = Path.Combine(dir, "Account", "Plugins");
+            File.Move(Path.Combine(plugins, "AccountValidatorPlugin.cs"), Path.Combine(plugins, "AccountValidator.cs"));
+
+            (int exit, string error) = CaptureError(() => AddCommand.Run(["plugin", "AccountValidator", "--entity", "Account", "--message", "Assign", "--project", project]));
+
+            Assert.Equal(ExitInvalidArguments, exit);
+            Assert.Contains($"File already exists: {Path.Combine(plugins, "AccountValidator.cs")}", error);
+            Assert.Contains($"vela add step AccountValidator --entity Account --message Assign --project {project}", error);
+            Assert.False(File.Exists(Path.Combine(plugins, "AccountValidatorPlugin.cs")));
+        });
+    }
+
+    // `vela add step` takes the same name as `vela add plugin`: PostCreate finds AccountPostCreatePlugin.
+    [Fact]
+    public void Add_Step_TheNameGivenToAddPlugin_FindsTheCompletedClass()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["plugin", "PostCreate", "--entity", "Account", "--message", "Delete", "--project", project]));
+
+            Assert.Equal(ExitSuccess, AddCommand.Run(["step", "PostCreate", "--entity", "Account", "--message", "Assign", "--project", project]));
+
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "Plugins", "AccountPostCreatePlugin.cs"));
+            Assert.Contains("RegisterStep().OnAssign()", content);
+            Assert.False(File.Exists(Path.Combine(dir, "Account", "Plugins", "PostCreate.cs")));
+        });
+    }
+
+    [Fact]
+    public void Add_Step_NoClass_NamesTheAddPluginCommandWithTheEntity()
+    {
+        RunInProject((project, dir) =>
+        {
+            (int exit, string error) = CaptureError(() => AddCommand.Run(["step", "PostCreate", "--entity", "Account", "--message", "Assign", "--project", project]));
+
+            Assert.Equal(ExitInvalidArguments, exit);
+            Assert.Contains("AccountPostCreatePlugin.cs", error);
+            Assert.Contains("vela add plugin AccountPostCreatePlugin --entity Account", error);
         });
     }
 
