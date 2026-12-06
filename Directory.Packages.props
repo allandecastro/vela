@@ -22,7 +22,7 @@
     <PackageVersion Include="Azure.Identity" Version="1.17.2" />
     <!-- Cross-platform MSAL token cache for the interactive browser login (persists the token on macOS/Linux, not
          just Windows DPAPI). At least the MSAL version the Dataverse client and Azure.Identity require. -->
-    <PackageVersion Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.92.0" />
+    <PackageVersion Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.93.0" />
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <!-- Pin the patched System.Security.Cryptography.Xml and .Pkcs over the vulnerable versions the Dataverse client
          pulls transitively (NU1902/NU1903). Earlier 8.x patches later picked up advisories, so track the latest 8.x
