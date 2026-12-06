@@ -70,6 +70,7 @@ Key facts: plugin classes are `sealed partial` with a primary constructor `(stri
 
 - [The build loop](https://allandecastro.github.io/vela/ai-layer/build-loop.md): The steps from a user story to the deploy gate, with the Vela Canvas, the rules registry and the Build Report
 - [Project files](https://allandecastro.github.io/vela/ai-layer/project-files.md): The files Vela Agentic reads and writes in your project: PROJECT.md, docs/features, docs/rules, docs/adr and .vela-runs
+- [The spec check](https://allandecastro.github.io/vela/ai-layer/spec-check.md): spec-check: the deterministic check that an agent did not bend the spec - what it checks, each failure and its fix, running it in CI
 - [The deploy guard (hooks)](https://allandecastro.github.io/vela/ai-layer/hooks.md): The optional host hook that blocks vela apply without approval, edits to generated files, protected pushes and secrets
 
 ## AI layer: Agents
