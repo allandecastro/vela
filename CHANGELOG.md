@@ -25,6 +25,11 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Docs
+
+- The **AI layer** section follows vela-agentic v0.9.1: see its
+  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.9.1).
+
 ## [0.36.0] - 2026-12-05 (Vela.Cli)
 
 ### Changed (breaking)
