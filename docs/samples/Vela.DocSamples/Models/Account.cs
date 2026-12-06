@@ -36,6 +36,27 @@ namespace Vela.DocSamples.Models
             set => SetAttributeValue("creditlimit", value);
         }
 
+        [AttributeLogicalName("creditlimit_base")]
+        public Money CreditLimit_Base
+        {
+            get => GetAttributeValue<Money>("creditlimit_base");
+            set => SetAttributeValue("creditlimit_base", value);
+        }
+
+        [AttributeLogicalName("exchangerate")]
+        public decimal? ExchangeRate
+        {
+            get => GetAttributeValue<decimal?>("exchangerate");
+            set => SetAttributeValue("exchangerate", value);
+        }
+
+        [AttributeLogicalName("transactioncurrencyid")]
+        public EntityReference TransactionCurrencyId
+        {
+            get => GetAttributeValue<EntityReference>("transactioncurrencyid");
+            set => SetAttributeValue("transactioncurrencyid", value);
+        }
+
         [AttributeLogicalName("description")]
         public string Description
         {

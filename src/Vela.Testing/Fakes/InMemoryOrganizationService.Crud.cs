@@ -76,6 +76,7 @@ namespace Vela.Testing
 
             _autoNumbers.Apply(stored);
             _systemFields.ApplyOnCreate(entity, stored, StampingActor(), _clock(), NextVersion());
+            BaseCurrencyApplier.Apply(stored, entity, null, CurrencyRow);
             RealignOwningBusinessUnit(stored);
             _alternateKeys.Enforce(stored, Table(stored.LogicalName).Values);
             Table(stored.LogicalName)[stored.Id] = stored;
@@ -432,6 +433,9 @@ namespace Vela.Testing
                 candidate[SystemFieldApplier.StatusCode] = new OptionSetValue(DefaultStatus(entity.LogicalName, state.Value));
             }
 
+            // The main operation recomputes the base-currency columns (verified live, vela#749).
+            BaseCurrencyApplier.Apply(candidate, resolved, stored, CurrencyRow);
+
             _alternateKeys.Enforce(candidate, Table(entity.LogicalName).Values);
 
             Dictionary<string, EntityReference?> previousParents = ReparentLookups(stored);
@@ -476,6 +480,13 @@ namespace Vela.Testing
         }
 
         private long NextVersion() => ++_version;
+
+        // The seeded transactioncurrency row a record's currency points at, read as the platform (no access check).
+        private Entity? CurrencyRow(Guid id) =>
+            Table(BaseCurrencyApplier.CurrencyTable).TryGetValue(id, out Entity? row) ? row : null;
+
+        // Whether the store computed the record's base-currency columns (its currency is seeded with a rate).
+        internal bool ComputesBaseCurrency(Entity record) => BaseCurrencyApplier.Applies(record, CurrencyRow);
 
         private void EnsureWritable(string logicalName)
         {

@@ -220,6 +220,10 @@ and `As*` methods.
   the Custom API input checks. Any other exception surfaces as an `OrganizationServiceFault` with no `ErrorCode`.
 - **No server-side logic.** Formula, rollup and calculated columns, business rules and duplicate detection are not
   simulated.
+- **Base currency is partial.** The harness computes `<column>_base` and `exchangerate` from a seeded
+  `transactioncurrency` (see [System columns](../guides/testing.md#system-columns)). It does not give a record created
+  without a currency a default one, does not apply a later change of a currency's rate, and does not round the base
+  to the column's precision.
 - **Dates are in UTC.** The store holds UTC values. The relative date operators (`today`, `yesterday`,
   `last-x-days`, ...) take the current UTC date from `WithClock`, and date grouping (`dategrouping`) groups by the
   UTC date. Dataverse works in the user's time zone, so a test with a timestamp near midnight can group or match
