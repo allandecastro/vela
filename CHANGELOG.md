@@ -25,7 +25,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Fixed (CLI)
+## [0.36.1] - 2026-12-06 (Vela.Cli)
+
+### Fixed
 
 - The AGENTS.md that `vela init` writes gave a command sequence that failed at its second line: `vela add plugin` and
   `vela add step` on the same message both took the default handler `HandleUpdate`, and `add step` refused the
