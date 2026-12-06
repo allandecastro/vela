@@ -36,6 +36,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- **Plugins, Images: columns the platform computes.** Base-currency columns and `exchangerate` are computed in the
+  main operation (verified live); compare a base value before and after with a pre-image and a post-image on a
+  PostOperation step, with a compiled example and its test. See [Images](docs/guides/plugins.md#images) (#749).
 - The **AI layer** section follows vela-agentic v0.10.0: see its
   [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.10.0).
 

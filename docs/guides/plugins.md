@@ -287,6 +287,14 @@ RegisterStep().OnMerge().PreOperation().Sync()
     .Handle(OnMerging);
 ```
 
+**Columns the platform computes.** Dataverse computes a money column's base-currency value (`<column>_base`) and the
+record's `exchangerate` in the main operation (verified live): the Target does not hold them at PreValidation or
+PreOperation, a value a plugin writes to them is replaced, and changing only the currency recomputes them. To
+compare a base value before and after a change, read it from a pre-image and a post-image on a PostOperation step:
+no re-read of the record and no shared variables between steps. Filter on the currency as well as the amount:
+
+[!code-csharp[](../samples/Vela.DocSamples/BaseCurrencySample.cs#base-currency)]
+
 ### Typed step context (read images as `ctx.PreImage` / `ctx.PostImage`)
 
 Every **named** handler on a typed trigger (and on `On<TRequest>()`, `OnAsyncOnly<TRequest>()` and the `On<Name>()`
