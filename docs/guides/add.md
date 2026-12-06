@@ -53,12 +53,16 @@ vela add --interactive
   `Account/Plugins/AccountPlugin.cs`, and `vela add step` adds the next steps to it. A `<Name>` is completed to
   `<Entity><Name>Plugin` for a second class on the table: `vela add plugin PostCreate --entity Account` writes
   `AccountPostCreatePlugin`. The entity prefix and the `Plugin` suffix are never doubled, so `AccountPostCreate` and
-  `AccountPostCreatePlugin` give the same class, and `Account` or `AccountPlugin` give `AccountPlugin`. Every other
-  kind takes its name as given, and requires it.
-- **An existing plugin file is never edited.** When `<Table>/Plugins/<Name>.cs` exists and `--force` is not passed,
-  `add plugin` writes nothing, exits `2` and prints the `vela add step <Name> --entity <Entity> --message ...`
-  command (with the `--handler`, `--stage`, `--mode`, `--filtering-attributes` and `--project` you passed) that adds
-  the requested step to that class. `--force` overwrites the file with a new one-step plugin instead.
+  `AccountPostCreatePlugin` give the same class, and `Account` or `AccountPlugin` give `AccountPlugin` (both ignore
+  case). `add step` and `add test` accept the same name with `--entity`: `vela add test PostCreate --entity Account`
+  finds `AccountPostCreatePlugin`. Every other kind takes its name as given, and requires it.
+- **An existing plugin file is never edited.** When `<Table>/Plugins/<Entity><Name>Plugin.cs`, the completed class,
+  exists and `--force` is not passed, `add plugin` writes nothing, exits `2` and prints the
+  `vela add step <Entity><Name>Plugin --entity <Entity> --message ...` command (with the `--handler`, `--stage`, `--mode`, `--filtering-attributes` and `--project` you passed) that adds
+  the requested step to that class. `--force` overwrites the file with a new one-step plugin instead. A class
+  written under the name as typed, before names were completed (`Account/Plugins/AccountValidator.cs` for
+  `vela add plugin AccountValidator --entity Account`), counts as the same plugin: the hint names it, and no second
+  class is written for the table.
 - **Message.** `--message <Message>` defaults to `Create`. The messages Vela models get a typed `On...()` call: the
   CRUD and bulk set (`Create`, `Update`, `CreateMultiple`, `UpdateMultiple`, `Delete`, `Retrieve`,
   `RetrieveMultiple`), relationships and sharing (`Associate`, `Disassociate`, `Merge`, `GrantAccess`,
@@ -100,7 +104,8 @@ vela add --interactive
 
 ## Step (`add step`)
 
-`vela add step <PluginName>` edits an existing **handler-based (multi-step)** plugin in place. It appends a
+`vela add step <PluginName>` edits an existing **handler-based (multi-step)** plugin in place. `<PluginName>` is the
+class name, or the name given to `vela add plugin`, which finds the completed `<Entity><Name>Plugin`. It appends a
 `RegisterStep().On<Message>()...Handle(Handle<Message>)` registration, where `On<Message>()` is the typed method
 (`OnUpdate()`) or `On<XxxRequest>()` for another message, as for `add plugin`, and a matching handler method that
 takes its generated `<Handler>Context`.

@@ -182,6 +182,7 @@ internal static class AddCommand
         }
 
         // A plugin without --entity is refused further on; its name is completed only once the entity is known.
+        string typedName = name ?? string.Empty;
         name = defaultName ? DefaultPluginName(entity!) : kind == "plugin" && entity is not null ? PluginName(entity, name!) : name!;
 
         string rootNamespace = ReadRootNamespace(projectFile);
@@ -190,7 +191,7 @@ internal static class AddCommand
 
         return kind switch
         {
-            "plugin" => AddPlugin(args, name, entity, force, projectDir, rootNamespace, modelsNamespace),
+            "plugin" => AddPlugin(args, name, typedName, entity, force, projectDir, rootNamespace, modelsNamespace),
             "service" => AddService(name, entity, force, projectDir, rootNamespace, modelsNamespace, HasFlag(args, "--json")),
             "test" => AddTest(args, name, entity, force, projectFile, projectDir, rootNamespace),
             "step" => AddStep(args, name, entity, projectDir),
@@ -461,6 +462,11 @@ internal static class AddCommand
     // The handler a step binds to when --handler is not passed, the same for `vela add plugin` and `vela add step`.
     internal static string DefaultHandlerName(string message) => $"Handle{message}";
 
+    // A plugin class by name, preferring one that is an entity plugin.
+    private static AddTestSources.SourceClass? FindPluginClass(List<AddTestSources.SourceClass> classes, string name) =>
+        classes.FirstOrDefault(c => c.Name == name && AddTestSources.PluginEntity(c) is not null)
+        ?? classes.FirstOrDefault(c => c.Name == name);
+
     // The class `vela add plugin` writes when no name is passed.
     internal static string DefaultPluginName(string entity) => $"{entity}Plugin";
 
@@ -471,7 +477,7 @@ internal static class AddCommand
     internal static string PluginName(string entity, string name)
     {
         string core = name.StartsWith(entity, StringComparison.OrdinalIgnoreCase) ? name.Substring(entity.Length) : name;
-        if (core.EndsWith("Plugin", StringComparison.Ordinal))
+        if (core.EndsWith("Plugin", StringComparison.OrdinalIgnoreCase))
         {
             core = core.Substring(0, core.Length - "Plugin".Length);
         }
@@ -563,10 +569,18 @@ internal static class AddCommand
             return Fail(MissingFilterMessage(message), ExitInvalidArguments, includeUsage: false);
         }
 
+        // The name as typed (an existing class), else the class `vela add plugin <name> --entity <entity>` writes.
         string filePath = Path.Combine(projectDir, entity!, "Plugins", $"{name}.cs");
+        string completed = PluginName(entity!, name);
+        if (!File.Exists(filePath) && completed != name)
+        {
+            filePath = Path.Combine(projectDir, entity!, "Plugins", $"{completed}.cs");
+            name = completed;
+        }
+
         if (!File.Exists(filePath))
         {
-            return Fail($"Plugin file not found: {filePath}. 'vela add step' edits an existing plugin — create it first with 'vela add plugin'.", ExitInvalidArguments, includeUsage: false);
+            return Fail($"Plugin file not found: {filePath}. 'vela add step' edits an existing plugin — create it first with 'vela add plugin {name} --entity {entity}'.", ExitInvalidArguments, includeUsage: false);
         }
 
         string source = File.ReadAllText(filePath);
@@ -625,13 +639,26 @@ internal static class AddCommand
 
         if (kind == "plugin")
         {
-            AddTestSources.SourceClass? plugin = classes.FirstOrDefault(c => c.Name == name && AddTestSources.PluginEntity(c) is not null)
-                ?? classes.FirstOrDefault(c => c.Name == name);
-            if (plugin is null)
+            AddTestSources.SourceClass? plugin = FindPluginClass(classes, name);
+
+            // `vela add plugin PostCreate --entity Account` writes AccountPostCreatePlugin: with --entity, the same
+            // name finds that class.
+            string? completed = string.IsNullOrWhiteSpace(entity) ? null : PluginName(entity!, name);
+            if (plugin is null && completed is not null && completed != name)
             {
-                return Fail($"No plugin class '{name}' was found in the projects this test project references. Create it first with 'vela add plugin {name}', or pass the plugin's class name.", ExitInvalidArguments, includeUsage: false);
+                plugin = FindPluginClass(classes, completed);
             }
 
+            if (plugin is null)
+            {
+                string create = completed is null
+                    ? $"'vela add plugin {name} --entity <Entity>' (it writes the class <Entity>{name}Plugin; pass that class name here, or --entity)"
+                    : $"'vela add plugin {name} --entity {entity}' (it writes the class {completed})";
+                return Fail($"No plugin class '{name}'{(completed is not null && completed != name ? $" or '{completed}'" : string.Empty)} was found in the projects this test project references. Create it first with {create}.", ExitInvalidArguments, includeUsage: false);
+            }
+
+            // The test is named after the class found, not the name as typed.
+            name = plugin.Name;
             entity = string.IsNullOrWhiteSpace(entity) ? AddTestSources.PluginEntity(plugin) : entity;
             if (string.IsNullOrWhiteSpace(entity))
             {
@@ -891,7 +918,7 @@ internal static class AddCommand
     }
 
 
-    private static int AddPlugin(string[] args, string name, string? entity, bool force, string projectDir, string rootNamespace, string modelsNamespace)
+    private static int AddPlugin(string[] args, string name, string typedName, string? entity, bool force, string projectDir, string rootNamespace, string modelsNamespace)
     {
         if (string.IsNullOrWhiteSpace(entity))
         {
@@ -959,6 +986,16 @@ internal static class AddCommand
         }
 
         string ns = $"{rootNamespace}.{entity}.Plugins";
+
+        // A class written under the name as typed, before `add plugin` completed names (AccountValidator.cs), is the
+        // same plugin: point to `add step` on it rather than write a second class for the table under the completed name.
+        string typedPath = Path.Combine(projectDir, entity!, "Plugins", $"{typedName}.cs");
+        if (!force && typedName.Length > 0 && typedName != name && File.Exists(typedPath))
+        {
+            string addStepTyped = AddStepCommandFor(args, typedName, entity!, message, filterAttributes);
+            return Fail($"File already exists: {typedPath}. To add this step to the existing {typedName}, run:\n  {addStepTyped}\nOr pass the full class name to create another plugin.", ExitInvalidArguments, includeUsage: false);
+        }
+
         string relativePath = Path.Combine(entity!, "Plugins", $"{name}.cs");
         string fullPath = Path.Combine(projectDir, relativePath);
         if (File.Exists(fullPath) && !force)

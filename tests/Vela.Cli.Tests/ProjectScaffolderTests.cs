@@ -102,7 +102,7 @@ public class ProjectScaffolderTests
 
             string readme = File.ReadAllText(Path.Combine(root, "README.md"));
             Assert.Contains("vela init --samples", readme);
-            Assert.Contains("vela add test MyPlugin --entity Account --project tests/Zava.Plugins.Tests", readme);
+            Assert.Contains("vela add test AccountPlugin --project tests/Zava.Plugins.Tests", readme);
         });
     }
 

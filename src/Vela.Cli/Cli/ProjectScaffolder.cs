@@ -92,7 +92,7 @@ internal static class ProjectScaffolder
         if (!options.IncludeSamples)
         {
             Console.WriteLine($"  vela models --entities account --project src/{prefix}.Shared/{prefix}.Shared.csproj --interactive");
-            Console.WriteLine($"  vela add plugin MyPlugin --entity Account --filtering-attributes Name --project src/{prefix}.Plugins");
+            Console.WriteLine($"  vela add plugin --entity Account --filtering-attributes Name --project src/{prefix}.Plugins");
         }
 
         Console.WriteLine($"  dotnet build {options.SolutionName}.sln -c Release");
