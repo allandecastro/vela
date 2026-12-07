@@ -30,6 +30,14 @@ All notable changes to Vela are documented here. The format is based on
 - The **AI layer** section follows vela-agentic v0.12.1: see its
   [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.12.1).
 
+## [0.36.2] - 2026-12-07 (Vela.Cli)
+
+### Changed
+
+- `vela init` scaffolds against framework 0.48.0 (`Vela.Messages`, `Vela.Plugins` and `Vela.Testing`): it takes the
+  newest listed 0.48.x on nuget.org, and 0.48.0 itself when nuget.org is unreachable. 0.48.0 brings the harness's
+  base-currency columns (#749).
+
 ## [0.48.0] - 2026-12-06 (Vela.Messages + Vela.Plugins + Vela.Testing)
 
 ### Added
