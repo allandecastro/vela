@@ -14,6 +14,6 @@
   { "area": "plugins-context", "tests": "tests/Vela.Tests", "timeout": 150, "sources": "^src/Vela\\.Plugins/Context/.*\\.cs$" },
   { "area": "plugins-services", "tests": "tests/Vela.Tests", "timeout": 90, "sources": "^src/Vela\\.Plugins/(DI|Caching|Localization)/.*\\.cs$" },
   { "area": "plugins-runtime", "tests": "tests/Vela.Tests", "timeout": 120, "sources": "^src/Vela\\.Plugins/(Plugin|Retry)/.*\\.cs$" },
-  { "area": "harness-store", "tests": "tests/Vela.Testing.Tests", "timeout": 60, "sources": "^src/Vela\\.Testing/Fakes/InMemoryOrganizationService(\\.(Crud|Queries|Relationships|AssignStateMerge|Transactions|Files))?\\.cs$" },
+  { "area": "harness-store", "tests": "tests/Vela.Testing.Tests", "timeout": 60, "sources": "^src/Vela\\.Testing/Fakes/(InMemoryOrganizationService(\\.(Crud|Queries|Relationships|AssignStateMerge|Transactions|Files))?|BaseCurrencyApplier)\\.cs$" },
   { "area": "harness-pipeline", "tests": "tests/Vela.Testing.Tests", "timeout": 60, "sources": "^src/Vela\\.Testing/Pipeline/PluginPipeline(\\.Stages|\\.Execution)?\\.cs$" }
 ]

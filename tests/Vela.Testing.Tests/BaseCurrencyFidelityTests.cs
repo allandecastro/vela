@@ -219,6 +219,71 @@ namespace Vela.Testing.Tests
         }
 
         [Fact]
+        public void A_written_base_without_its_amount_is_not_kept()
+        {
+            InMemoryOrganizationService store = Store();
+
+            Guid id = store.Create(new Entity("account") { ["creditlimit_base"] = new Money(9m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+
+            Assert.False(Saved(store, id).Contains("creditlimit_base"));
+        }
+
+        [Fact]
+        public void An_update_of_the_amount_leaves_the_other_bases_alone()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(new Entity("account", id)
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["creditlimit_base"] = new Money(2000m),
+                ["revenue"] = new Money(10m),
+                ["revenue_base"] = new Money(999m),
+                ["exchangerate"] = 0.5m,
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            store.Update(new Entity("account", id) { ["creditlimit"] = new Money(1500m) });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(3000m, BaseOf(saved));
+            Assert.Equal(999m, saved.GetAttributeValue<Money>("revenue_base").Value);
+        }
+
+        [Fact]
+        public void A_stored_rate_of_zero_is_replaced_by_the_currency_rate()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(new Entity("account", id)
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["exchangerate"] = 0m,
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            store.Update(new Entity("account", id) { ["creditlimit"] = new Money(100m) });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(200m, BaseOf(saved));
+            Assert.Equal(0.5m, saved.GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void Clearing_an_amount_that_was_never_set_clears_its_stored_base()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(new Entity("account", id)
+            {
+                ["creditlimit_base"] = new Money(5m),
+                ["exchangerate"] = 0.5m,
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            store.Update(new Entity("account", id) { ["creditlimit"] = null });
+
+            Assert.Null(Saved(store, id).GetAttributeValue<Money>("creditlimit_base"));
+        }
+
+        [Fact]
         public void Without_a_seeded_currency_the_record_keeps_the_values_it_was_given()
         {
             InMemoryOrganizationService store = new InMemoryOrganizationService();

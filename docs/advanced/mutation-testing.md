@@ -108,7 +108,7 @@ unless noted.
 | `plugins-context` | `Vela.Plugins/Context` | 92.0% | 89 |
 | `plugins-services` | `Vela.Plugins/DI`, `Caching`, `Localization` | 86.1% | 84 |
 | `plugins-runtime` | `Vela.Plugins/Plugin` (`PluginBase`, `EntityPluginBase`, handler invocation) and `Retry` | 89.5% (2026-12-02) | 88 |
-| `harness-store` | `InMemoryOrganizationService.cs` and its message-family partials (the store core; not `.Security.cs` or `.ReadShape.cs`) | 88.0% | 87 |
+| `harness-store` | `InMemoryOrganizationService.cs` and its message-family partials (the store core; not `.Security.cs` or `.ReadShape.cs`), and `BaseCurrencyApplier.cs` | 88.0% | 87 |
 | `harness-pipeline` | `PluginPipeline.cs`, `.Stages.cs`, `.Execution.cs` | 92.7%, under its `break` (tests that kill five of its survivors have landed since) | 93 |
 
 Notes on the scores:

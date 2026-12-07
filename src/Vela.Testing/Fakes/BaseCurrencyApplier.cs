@@ -26,13 +26,13 @@ namespace Vela.Testing
         private const string BaseSuffix = "_base";
 
         // Recomputes the base columns of `record` (the row about to be stored) after a write of `written`. `previous`
-        // is the stored row before an Update (null on Create). Returns false, leaving the row as given, when the
-        // record has no resolvable rate.
-        internal static bool Apply(Entity record, Entity written, Entity? previous, Func<Guid, Entity?> currency)
+        // is the stored row before an Update (null on Create). Leaves the row as given when the record has no
+        // resolvable rate.
+        internal static void Apply(Entity record, Entity written, Entity? previous, Func<Guid, Entity?> currency)
         {
             if (!Applies(record, currency))
             {
-                return false;
+                return;
             }
 
             // The platform owns these columns: a value written to them is replaced (verified live). Restored before the
@@ -58,8 +58,6 @@ namespace Vela.Testing
                     ? new Money(value.Value / rate)
                     : null;
             }
-
-            return true;
         }
 
         // The PostOperation Target as the platform hands it over (verified live): a base or rate a pre stage wrote is
@@ -83,13 +81,10 @@ namespace Vela.Testing
         private static IEnumerable<string> AddedToTarget(Entity target, Entity? previous, Entity post)
         {
             bool currencyChanged = previous == null || target.Contains(CurrencyColumn);
+            // The money columns themselves: on an Update of the currency the platform adds them; otherwise they are
+            // the ones the Target already sends, and re-adding them changes nothing.
             List<string> money = RecomputedMoneyColumns(post, target, previous, currencyChanged).ToList();
-            IEnumerable<string> added = money.Select(column => column + BaseSuffix);
-            if (previous != null && currencyChanged)
-            {
-                added = money.Concat(added);
-            }
-
+            IEnumerable<string> added = money.Concat(money.Select(column => column + BaseSuffix));
             return currencyChanged ? added.Concat(new[] { ExchangeRateColumn }) : added;
         }
 
@@ -130,7 +125,6 @@ namespace Vela.Testing
             return candidates
                 .Where(key => !IsComputed(key))
                 .Where(key => record.GetAttributeValue<object>(key) is Money
-                    || written.GetAttributeValue<object>(key) is Money
                     || (previous != null && (previous.GetAttributeValue<object>(key) is Money || previous.Contains(key + BaseSuffix))))
                 .ToList();
         }
