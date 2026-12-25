@@ -516,7 +516,7 @@ internal static class AddCommand
     {
         if (string.IsNullOrWhiteSpace(entity))
         {
-            return Fail("'vela add step' needs the entity. Pass --entity <ModelType> — it locates <Table>/Plugins/ and types the handler.", ExitInvalidArguments, includeUsage: false);
+            return Fail("'vela add step' needs the entity. Pass --entity <ModelType>: it locates <Table>/Plugins/ and types the handler.", ExitInvalidArguments, includeUsage: false);
         }
 
         string rawMessage = (TryReadOption(args, "--message") ?? "Create").Trim();
@@ -580,7 +580,7 @@ internal static class AddCommand
 
         if (!File.Exists(filePath))
         {
-            return Fail($"Plugin file not found: {filePath}. 'vela add step' edits an existing plugin — create it first with 'vela add plugin {name} --entity {entity}'.", ExitInvalidArguments, includeUsage: false);
+            return Fail($"Plugin file not found: {filePath}. 'vela add step' edits an existing plugin; create it first with 'vela add plugin {name} --entity {entity}'.", ExitInvalidArguments, includeUsage: false);
         }
 
         string source = File.ReadAllText(filePath);

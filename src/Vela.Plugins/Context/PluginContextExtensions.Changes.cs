@@ -49,7 +49,7 @@ namespace Vela.Context
             if (!context.TryGetTarget(out Entity? target) || target == null)
             {
                 throw new InvalidPluginExecutionException(
-                    "HasChanged requires an Entity Target (Create/Update). The current message has no Entity Target — " +
+                    "HasChanged requires an Entity Target (Create/Update). The current message has no Entity Target: " +
                     "Delete/Assign/SetState carry an EntityReference, so there are no changed attribute values to compare.");
             }
 

@@ -410,7 +410,7 @@ namespace Vela.Testing.Security
             if (_managerHierarchy && _positionHierarchy)
             {
                 throw new InvalidOperationException(
-                    "Configure either ManagerHierarchy or PositionHierarchy, not both — Dataverse activates only one hierarchy model at a time.");
+                    "Configure either ManagerHierarchy or PositionHierarchy, not both: Dataverse activates only one hierarchy model at a time.");
             }
 
             // Resolve role references eagerly so an unknown role name fails fast. These checks run here only: the model

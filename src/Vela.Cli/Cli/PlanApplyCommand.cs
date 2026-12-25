@@ -86,7 +86,7 @@ internal static class PlanApplyCommand
         {
             // The scan runs before any connection is opened.
             RegistrationState local = host.ScanLocal(options, jsonOptions, tempDirectories);
-            using OrganizationConnection connection = ConsoleStatus.Run("Connecting to Dataverse…", () => host.Connect(options));
+            using OrganizationConnection connection = ConsoleStatus.Run("Connecting to Dataverse...", () => host.Connect(options));
             IOrganizationService service = connection.Service;
 
             // plan / apply refuse a --solution that is missing or managed in the target environment (the wrong
@@ -132,7 +132,7 @@ internal static class PlanApplyCommand
     private static RegistrationState ReadCurrent(IOrganizationService service, RegistrationState local, SharedOptions options, JsonSerializerOptions jsonOptions, out string[] unmanaged)
     {
         RegistrationState current = ConsoleStatus.Run(
-            "Reading current registrations…",
+            "Reading current registrations...",
             report => DataverseRegistration.ReadDataverseState(service, local.SourceAssemblies, options, jsonOptions, DataverseRegistration.ExtractLocalRankSteps(local), report));
         return OwnershipScope.ExcludeUnmanaged(current, local.UnmanagedPluginTypes, out unmanaged);
     }

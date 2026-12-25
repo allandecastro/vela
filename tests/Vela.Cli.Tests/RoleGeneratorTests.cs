@@ -18,6 +18,15 @@ public class RoleGeneratorTests
     private static string Generate(params RoleModel[] roles) =>
         RoleGenerator.Generate(roles, new RoleGenOptions("Acme.Tests.Roles")).Code;
 
+    // vela#769: the generated Roles class is ASCII, so it fits projects that keep their sources ASCII.
+    [Fact]
+    public void The_roles_class_uses_ascii_punctuation()
+    {
+        string code = Generate(Salesperson(new RoleGrantModel("account", "Read", "BusinessUnit")));
+
+        Assert.DoesNotContain(code, c => c > 0x7F);
+    }
+
     [Fact]
     public void Emits_a_dependency_light_roles_class_in_the_namespace()
     {
@@ -183,8 +192,8 @@ public class RoleGeneratorTests
             "    /// Security roles generated from the environment (name, real root id, and real privilege grants as",
             "    /// [entity, access level, privilege] name triples). Dependency-light (no test-only types), so it lives",
             "    /// with the shared models and both runtime plugin code and tests can use it. Configure the harness via",
-            "    /// <c>WithSecurity(s =&gt; s.Role(Roles.XName, Roles.XId, Roles.X).User(userId, buId, Roles.XName))</c>",
-            "    /// — <c>Roles.XId</c> is the root role id: systemuserroles/teamroles hold the copy of the principal's business",
+            "    /// <c>WithSecurity(s =&gt; s.Role(Roles.XName, Roles.XId, Roles.X).User(userId, buId, Roles.XName))</c>.",
+            "    /// <c>Roles.XId</c> is the root role id: systemuserroles/teamroles hold the copy of the principal's business",
             "    /// unit, so plugin logic matches role membership on role.parentrootroleid == Roles.XId. <c>XId</c> is the same",
             "    /// across environments only when the role ships in a solution (a role created by hand in each org gets a",
             "    /// different id). For a system role, compare on role.roletemplateid with <c>XTemplateId</c>, which is stable",

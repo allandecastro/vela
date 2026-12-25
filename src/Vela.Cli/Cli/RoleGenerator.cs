@@ -60,8 +60,8 @@ public static class RoleGenerator
         sb.AppendLine("    /// Security roles generated from the environment (name, real root id, and real privilege grants as");
         sb.AppendLine("    /// [entity, access level, privilege] name triples). Dependency-light (no test-only types), so it lives");
         sb.AppendLine("    /// with the shared models and both runtime plugin code and tests can use it. Configure the harness via");
-        sb.AppendLine("    /// <c>WithSecurity(s =&gt; s.Role(Roles.XName, Roles.XId, Roles.X).User(userId, buId, Roles.XName))</c>");
-        sb.AppendLine("    /// — <c>Roles.XId</c> is the root role id: systemuserroles/teamroles hold the copy of the principal's business");
+        sb.AppendLine("    /// <c>WithSecurity(s =&gt; s.Role(Roles.XName, Roles.XId, Roles.X).User(userId, buId, Roles.XName))</c>.");
+        sb.AppendLine("    /// <c>Roles.XId</c> is the root role id: systemuserroles/teamroles hold the copy of the principal's business");
         sb.AppendLine("    /// unit, so plugin logic matches role membership on role.parentrootroleid == Roles.XId. <c>XId</c> is the same");
         sb.AppendLine("    /// across environments only when the role ships in a solution (a role created by hand in each org gets a");
         sb.AppendLine("    /// different id). For a system role, compare on role.roletemplateid with <c>XTemplateId</c>, which is stable");

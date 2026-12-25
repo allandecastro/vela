@@ -324,7 +324,7 @@ internal static class LogsCommand
     {
         // Trace text is written by plugin code: escape its control characters so it cannot drive the terminal.
         value = OutputWriter.EscapeControl(value.Replace("\r\n", " ").Replace('\n', ' ').Trim());
-        return full || value.Length <= 300 ? value : value[..300] + "… (--full for the rest)";
+        return full || value.Length <= 300 ? value : value[..300] + "... (--full for the rest)";
     }
 
     private static bool TryReadTop(string[] args, out int top, out int exitCode)

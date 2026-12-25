@@ -105,7 +105,7 @@ namespace Vela.Testing.Tests
                 new InMemoryOrganizationService().WithSecurity(s => s.ManagerHierarchy(1).PositionHierarchy(1)));
 
             Assert.Equal(
-                "Configure either ManagerHierarchy or PositionHierarchy, not both — Dataverse activates only one hierarchy model at a time.",
+                "Configure either ManagerHierarchy or PositionHierarchy, not both: Dataverse activates only one hierarchy model at a time.",
                 exception.Message);
         }
 
