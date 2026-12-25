@@ -36,7 +36,7 @@ internal static class StepInjector
         Match method = Regex.Match(source, @"\bvoid\s+RegisterPluginSteps\s*\(\s*\)");
         if (!method.Success)
         {
-            error = "No RegisterPluginSteps() method found — 'vela add step' targets a plugin that overrides RegisterPluginSteps().";
+            error = "No RegisterPluginSteps() method found: 'vela add step' targets a plugin that overrides RegisterPluginSteps().";
             return false;
         }
 
@@ -50,7 +50,7 @@ internal static class StepInjector
         int closeBrace = FindMatchingBrace(source, openBrace);
         if (closeBrace < 0)
         {
-            error = "Unbalanced braces around RegisterPluginSteps() — refusing to edit.";
+            error = "Unbalanced braces around RegisterPluginSteps(); refusing to edit.";
             return false;
         }
 
@@ -70,7 +70,7 @@ internal static class StepInjector
         int lineStart = source.LastIndexOf('\n', closeBrace);
         if (lineStart < 0)
         {
-            error = "Unexpected file layout — refusing to edit.";
+            error = "Unexpected file layout; refusing to edit.";
             return false;
         }
 

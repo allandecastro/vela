@@ -808,7 +808,7 @@ public static class ModelGenerator
     {
         string display = LabelText(entity.DisplayName) ?? entity.SchemaName ?? entity.LogicalName;
         string? description = LabelText(entity.Description);
-        return string.IsNullOrWhiteSpace(description) ? display : $"{display} — {description}";
+        return string.IsNullOrWhiteSpace(description) ? display : $"{display} - {description}";
     }
 
     private static string AttributeDoc(AttributeMetadata attribute)
@@ -833,7 +833,7 @@ public static class ModelGenerator
         (double? min, double? max) = NumericRange(attribute);
         if (min.HasValue && max.HasValue)
         {
-            constraints.Add($"{min.Value.ToString(CultureInfo.InvariantCulture)}–{max.Value.ToString(CultureInfo.InvariantCulture)}");
+            constraints.Add($"{min.Value.ToString(CultureInfo.InvariantCulture)} to {max.Value.ToString(CultureInfo.InvariantCulture)}");
         }
 
         if (attribute is LookupAttributeMetadata lookup && lookup.Targets is { Length: > 0 })
@@ -847,8 +847,8 @@ public static class ModelGenerator
         }
 
         return constraints.Count == 0
-            ? string.Join(" — ", parts)
-            : string.Join(" — ", parts) + $" ({string.Join("; ", constraints)})";
+            ? string.Join(" - ", parts)
+            : string.Join(" - ", parts) + $" ({string.Join("; ", constraints)})";
     }
 
     // The global option sets registered so far (keyed by enum name, case-insensitively, so two names that differ only

@@ -1,4 +1,5 @@
 using System.Linq;
+using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Metadata;
 using Vela.Cli;
 using Vela.Cli.Tests.TestSupport;
@@ -171,8 +172,24 @@ public class ModelGeneratorTests
     {
         string code = GenerateAccount();
 
-        Assert.Contains("Account Name — The company name (max 160)", code);
+        Assert.Contains("Account Name - The company name (max 160)", code);
         Assert.Contains("Targets: contact", code);
+    }
+
+    // vela#769: generated files use ASCII punctuation, so they fit projects that keep their sources ASCII. The text
+    // Vela adds (separators, numeric ranges) is ASCII; labels from the org are kept as they are.
+    [Fact]
+    public void Generated_model_uses_ascii_punctuation()
+    {
+        EntityMetadata account = Account();
+        account.Description = new Label("Business that represents a customer", 1033);
+
+        string code = ModelGenerator.Generate(new[] { account }, new ModelGenOptions("Acme.Shared.Models.Generated"))
+            .Single(m => m.FileName == "Account.cs").Code;
+
+        Assert.Contains("Account - Business that represents a customer", code);
+        Assert.Contains("(0 to 1000000000)", code);
+        Assert.DoesNotContain(code, c => c > 0x7F);
     }
 
     [Fact]

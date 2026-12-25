@@ -30,7 +30,7 @@ internal static partial class DataverseRegistration
 {
     void Report(string phase) => report?.Invoke(phase);
 
-    Report("Reading plugin steps and custom APIs…");
+    Report("Reading plugin steps and custom APIs...");
     AssembliesReadResult read = ReadAssembliesState(service, sourceAssemblies, jsonOptions);
     List<RegistrationItem> items = read.Items;
     List<string> diagnostics = read.Diagnostics;
@@ -41,7 +41,7 @@ internal static partial class DataverseRegistration
     // never reads (and therefore never deletes) them. Scoped to the target solution (componenttype 61).
     if (!string.IsNullOrWhiteSpace(options.WebResourcesRoot) && !string.IsNullOrWhiteSpace(options.SolutionUniqueName))
     {
-        Report("Reading web resources…");
+        Report("Reading web resources...");
         items.AddRange(ReadWebResourcesInSolution(service, options.SolutionUniqueName!, jsonOptions));
     }
     // Stryker restore all
@@ -51,7 +51,7 @@ internal static partial class DataverseRegistration
     // desired steps.
     if (localDesiredSteps is { Count: > 0 })
     {
-        Report("Checking execution-order collisions…");
+        Report("Checking execution-order collisions...");
         diagnostics.AddRange(BuildRankCollisionDiagnostics(service, localDesiredSteps, ourPluginTypeIds));
     }
 

@@ -32,7 +32,7 @@ internal static class InteractiveMenu
 
         string choice = AnsiConsole.Prompt(
             new SelectionPrompt<string>()
-                .Title("[bold #6366f1]vela[/] — what would you like to do?")
+                .Title("[bold #6366f1]vela[/]: what would you like to do?")
                 .AddChoices(Init, Add, Models, Plan, Apply, Inspect, Logout, Exit));
 
         return choice switch
