@@ -117,9 +117,11 @@ pack: project context, naming conventions, a glossary.
 **An existing project without `PROJECT.md`** (created before `vela init` wrote it, or set up by hand) can have one
 written by hand in the format above:
 
-- under `packages`, one line per plugin package: its id is the `<PackageId>` of the plugin project, and the name of
-  its `.nupkg` in `artifacts/`;
-- `publisherPrefix` is the prefix of the target solution's publisher: `vela solution show <uniquename> --json`.
+- under `packages`, one line per plugin package, keyed by the `<PackageId>` of the plugin project. Its `.nupkg` in
+  `artifacts/` adds the version: `zava_Zava.Plugins.1.0.0.nupkg` is recorded as `zava_Zava.Plugins`;
+- `publisherPrefix` is the prefix of the target solution's publisher:
+  `vela solution show <uniquename> --interactive --json` (or with the [authentication options](../configuration/authentication.md) you use for
+  `vela plan`).
 
 Don't run `vela init` over an existing project to get it.
 

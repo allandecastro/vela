@@ -126,6 +126,38 @@ namespace Vela.Testing.Tests
         };
     }
 
+    // A deep-inserted task whose Create handler changes the parent account's credit limit, inside the account's main
+    // operation (before the account's PostOperation runs): subject "raise" sets it to 999, "clear" clears it.
+    public sealed class ParentCreditLimitChanger : EntityPluginBase<FakeTask>
+    {
+        public ParentCreditLimitChanger(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps() =>
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(t => t.Subject).Handle(Change);
+
+        private void Change(ILocalPluginContext ctx)
+        {
+            Entity task = (Entity)ctx.PluginExecutionContext.InputParameters["Target"];
+            EntityReference parent = task.GetAttributeValue<EntityReference>("regardingobjectid");
+            ctx.Service.Update(new Entity("account", parent.Id)
+            {
+                ["creditlimit"] = task.GetAttributeValue<string>("subject") == "clear" ? null : new Money(999m),
+            });
+        }
+    }
+
+    // Records the account's PostOperation Create Target.
+    public sealed class AccountCreateTargetRecorder : EntityPluginBase<FakeCreditAccount>
+    {
+        public static readonly ConcurrentQueue<string> Seen = new ConcurrentQueue<string>();
+
+        public AccountCreateTargetRecorder(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps() =>
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.CreditLimit).Handle(ctx =>
+                Seen.Enqueue(BaseCurrencyRecorder.Dump((Entity)ctx.PluginExecutionContext.InputParameters["Target"])));
+    }
+
     [Collection(nameof(BaseCurrencyRecorder))]
     public sealed class BaseCurrencyFidelityTests
     {
@@ -390,6 +422,48 @@ namespace Vela.Testing.Tests
             Assert.Equal(
                 "U40 target=creditlimit:1200,creditlimit_base:1200 pre=creditlimit:1500,creditlimit_base:1500,exchangerate:1 post=creditlimit:1200,creditlimit_base:1200,exchangerate:1",
                 BaseCurrencyRecorder.Seen.Last());
+        }
+
+        // Copilot review of #757: the PostOperation Target keeps the request's amount when a nested operation (here a
+        // deep-inserted child's handler) changes the stored amount before the parent's PostOperation; only the computed
+        // columns come from the post state.
+        [Fact]
+        public void A_nested_change_of_the_amount_does_not_replace_the_amount_the_request_sent()
+        {
+            Assert.Equal("creditlimit:1000,creditlimit_base:1998,exchangerate:0.5", DeepInsertWithTask("raise"));
+        }
+
+        // Copilot review of #757: a money column the request sent keeps its computed base in the PostOperation Target
+        // even when a nested operation cleared the amount before the parent's PostOperation.
+        [Fact]
+        public void A_nested_clear_of_the_amount_keeps_its_base_in_the_target()
+        {
+            Assert.Equal("creditlimit:1000,creditlimit_base:null,exchangerate:0.5", DeepInsertWithTask("clear"));
+        }
+
+        private static string DeepInsertWithTask(string subject)
+        {
+            while (AccountCreateTargetRecorder.Seen.TryDequeue(out _))
+            {
+            }
+
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .Seed(Currency(Euro, 0.5m))
+                .WithReferentialRelationship("account", "task", "regardingobjectid")
+                .Register<ParentCreditLimitChanger>()
+                .Register<AccountCreateTargetRecorder>();
+            Entity account = new Entity("account")
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            };
+            EntityCollection tasks = new EntityCollection();
+            tasks.Entities.Add(new FakeTask { Subject = subject });
+            account.RelatedEntities[new Relationship("account_tasks")] = tasks;
+
+            pipeline.Service.Create(account);
+
+            return Assert.Single(AccountCreateTargetRecorder.Seen);
         }
     }
 }

@@ -81,10 +81,16 @@ namespace Vela.Testing
         private static IEnumerable<string> AddedToTarget(Entity target, Entity? previous, Entity post)
         {
             bool currencyChanged = previous == null || target.Contains(CurrencyColumn);
-            // The money columns themselves: on an Update of the currency the platform adds them; otherwise they are
-            // the ones the Target already sends, and re-adding them changes nothing.
+            // The money columns themselves only on an Update of the currency, where the platform adds them. Otherwise the
+            // Target keeps the amounts the request sent: a nested operation (a deep-inserted child's handler, a state
+            // change) may have changed the stored amount before this PostOperation, and post would carry that value.
             List<string> money = RecomputedMoneyColumns(post, target, previous, currencyChanged).ToList();
-            IEnumerable<string> added = money.Concat(money.Select(column => column + BaseSuffix));
+            IEnumerable<string> added = money.Select(column => column + BaseSuffix);
+            if (previous != null && currencyChanged)
+            {
+                added = money.Concat(added);
+            }
+
             return currencyChanged ? added.Concat(new[] { ExchangeRateColumn }) : added;
         }
 
@@ -125,6 +131,7 @@ namespace Vela.Testing
             return candidates
                 .Where(key => !IsComputed(key))
                 .Where(key => record.GetAttributeValue<object>(key) is Money
+                    || written.GetAttributeValue<object>(key) is Money // the record may be a later post state: a nested operation can clear what was written
                     || (previous != null && (previous.GetAttributeValue<object>(key) is Money || previous.Contains(key + BaseSuffix))))
                 .ToList();
         }
