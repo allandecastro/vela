@@ -90,11 +90,12 @@ namespace Vela.Steps
 
         // A type that fails to load (a missing dependency) cannot be inspected; the others still are, and the failure
         // is reported instead of escaping as a ReflectionTypeLoadException.
-        private static IEnumerable<Type> GetLoadableTypes(Assembly assembly, ICollection<FrameworkManifestDiagnostic> diagnostics)
+        // getTypes replaces assembly.GetTypes() in tests, which cannot build an assembly with a type that fails to load.
+        internal static IEnumerable<Type> GetLoadableTypes(Assembly assembly, ICollection<FrameworkManifestDiagnostic> diagnostics, Func<Type[]>? getTypes = null)
         {
             try
             {
-                return assembly.GetTypes();
+                return (getTypes ?? assembly.GetTypes)();
             }
             catch (ReflectionTypeLoadException ex)
             {
@@ -116,7 +117,9 @@ namespace Vela.Steps
         /// Gets a step definition from a specific plugin type.
         /// </summary>
         /// <param name="pluginType">The plugin type.</param>
-        /// <returns>The step definition, or null if not applicable.</returns>
+        /// <returns>The step definitions, or null when the type is not an entity plugin.</returns>
+        /// <exception cref="InvalidOperationException">The plugin has no <c>(string, string)</c> constructor, or its
+        /// constructor or step build throws (a plugin that registers no step included).</exception>
         public static StepDefinition[]? GetStepDefinitionFromType(Type pluginType)
         {
             if (pluginType == null)
@@ -135,31 +138,15 @@ namespace Vela.Steps
                 var constructor = PluginTypeDetector.GetStandardConstructor(pluginType);
                 if (constructor == null)
                 {
-                    return null;
+                    throw new InvalidOperationException(
+                        $"Plugin '{pluginType.FullName}' has no public (string unsecure, string secure) constructor, so its steps cannot be read.");
                 }
 
                 var instance = constructor.Invoke(new object?[] { null, null });
 
-                var getStepDefinitionsMethod = pluginType.GetMethod("GetStepDefinitions", BindingFlags.Public | BindingFlags.Instance);
-                if (getStepDefinitionsMethod != null &&
-                    getStepDefinitionsMethod.Invoke(instance, null) is StepDefinition[] definitions &&
-                    definitions.Length > 0)
-                {
-                    return definitions;
-                }
-
-                var getStepDefinitionMethod = pluginType.GetMethod("GetStepDefinition", BindingFlags.Public | BindingFlags.Instance);
-                if (getStepDefinitionMethod == null)
-                {
-                    return null;
-                }
-
-                if (getStepDefinitionMethod.Invoke(instance, null) is StepDefinition definition)
-                {
-                    return [definition];
-                }
-
-                return null;
+                // Every EntityPluginBase<T> has GetStepDefinitions(), and it throws for a plugin that registers no step,
+                // so a definition list read here is never empty.
+                return (StepDefinition[])pluginType.GetMethod("GetStepDefinitions", BindingFlags.Public | BindingFlags.Instance)!.Invoke(instance, null)!;
             }
             catch (System.Reflection.TargetInvocationException ex)
             {

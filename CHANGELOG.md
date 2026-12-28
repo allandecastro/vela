@@ -32,6 +32,15 @@ All notable changes to Vela are documented here. The format is based on
   throws `NotSupportedException` when its `Target` carries related rows, instead of ignoring them: the harness does not
   run a deep update. A test that sends such an update now fails; update the related records with their own requests.
   An empty related collection is still accepted. See [Limitations](docs/reference/limitations.md) (#790).
+- `GetMessage` and `TryGetMessage` cache the user's UI language setting and the organization's language across
+  executions for 5 minutes (`MessageService.LanguageCacheDuration`), so a run no longer queries `usersettings` each
+  time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
+  between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
+  execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
+- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
+  instead of leaving it out silently: `GetStepDefinitionFromType` throws instead of returning null, and
+  `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
+  rejected such a plugin (#700).
 
 ### Added (Framework)
 
@@ -77,6 +86,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Changed (CLI)
 
+- The Custom API tests that `vela add test --kind customapi` and `vela init --samples` generate read a typed Custom
+  API's typed response (`.ToResponse<TResponse>()`) instead of `response.Results["..."]`. See
+  [`vela add`](docs/guides/add.md) (#700).
 - The plugin projects `vela init` and `vela add` write no longer carry about 20 lines of MSBuild (`Deterministic`,
   `AssemblyVersion 1.0.*`, `NoWarn CS7035`, the `RefreshPluginPackage` target): `Vela.Plugins` now provides them. A
   plugin project added to a solution that references an older `Vela.Plugins` builds with assembly version `1.0.0.0`
@@ -84,6 +96,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (CLI)
 
+- When the CLI cannot restrict its config folder or token cache to the owner (macOS, Linux), it prints a warning on
+  stderr instead of continuing silently (#700).
 - The plan's reason for republishing a plugin package says its content differs, not "version or content": the version
   is not compared (#787).
 - A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
