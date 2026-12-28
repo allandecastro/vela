@@ -54,6 +54,13 @@ All notable changes to Vela are documented here. The format is based on
 - Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
   hierarchy models) use ASCII punctuation instead of an em dash (#769).
 
+### Added (CLI)
+
+- `vela plan` and `vela apply` report each plugin package they read with its version, path and SHA-256: `packages[]` in
+  the JSON document, a `packages:` section on the terminal. A rebuild is not byte-identical, so the hash tells the
+  previewed package from a rebuild. A run copies each package when it starts, so its preview, its hash and the package
+  `apply` publishes come from the same bytes, even when the file is rebuilt during the run. See [What the plan contains](docs/guides/plan-apply.md#what-the-plan-contains) (#768).
+
 ### Fixed (CLI)
 
 - A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled

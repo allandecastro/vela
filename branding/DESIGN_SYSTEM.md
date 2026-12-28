@@ -89,6 +89,12 @@ Print notes: 3 mm bleed, and outline the type or supply Inter 700.
 PNG renders for web/app icons live in [`png/`](./png/): `icon.png` (the NuGet / avatar app
 tile) and `vela-chevron.png` (the chevron raster used in package READMEs).
 
+The repository social preview (the card GitHub shows when a link is shared) is
+[`png/vela-social-preview.png`](./png/vela-social-preview.png), 1280 x 640, rendered from
+[`social/vela-social-preview.svg`](./social/vela-social-preview.svg) with Inter installed, from `branding/`:
+`rsvg-convert social/vela-social-preview.svg -o png/vela-social-preview.png`. Upload it in
+Settings > General > Social preview (GitHub has no API for it). vela-agentic carries a matching card.
+
 ### Clear space & sizing
 - Keep clear space around the symbol equal to **half the chevron height**.
 - Minimum symbol size: **16px** (favicon validated at this size).

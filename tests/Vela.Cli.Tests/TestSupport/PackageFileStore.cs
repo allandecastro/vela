@@ -27,6 +27,9 @@ internal sealed class PackageFileStore
 
     public void Store(Guid packageId, byte[] bytes) => _files[packageId] = bytes;
 
+    /// <summary>The package file stored for a pluginpackage row (what the last upload sent).</summary>
+    public byte[] Stored(Guid packageId) => _files[packageId];
+
     /// <summary>Stores the package a pluginpackage write uploads (its base64 `content`), if it carries one.</summary>
     public void StoreUpload(Guid packageId, Entity write)
     {
