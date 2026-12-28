@@ -58,6 +58,21 @@ public sealed class ApplyExecutedJsonTests
         Assert.Equal(0, api.GetProperty("deleted").GetInt32());
     }
 
+    // #787: the republish decision compares the package content only (PluginPackageMatches), not its version.
+    [Fact]
+    public void A_package_republish_is_explained_by_its_content_not_its_version()
+    {
+        PlanPreview plan = OutputWriter.BuildPlanPreview("plan", "env", Diff([], [], []), [], [],
+            packageActions: [new PackagePublishAction("zava_Zava.Plugins", IsCreate: false), new PackagePublishAction("zava_Other.Plugins", IsCreate: true)]);
+
+        using JsonDocument doc = JsonDocument.Parse(JsonSerializer.Serialize(plan, Options));
+
+        string[] reasons = doc.RootElement.GetProperty("operations").EnumerateArray().Select(o => o.GetProperty("reason").GetString()!).ToArray();
+        Assert.Equal(
+            ["Plugin package is not in Dataverse; apply will create it.", "Plugin package content differs from Dataverse; apply will republish it."],
+            reasons);
+    }
+
     [Fact]
     public void Plan_json_has_no_executed_block()
     {

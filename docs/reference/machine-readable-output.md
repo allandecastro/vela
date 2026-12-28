@@ -41,7 +41,7 @@ shape, or is removed. A new field is added without a version change, so read the
   "summary": { "added": 1, "removed": 0, "changed": 0 },
   "operations": [
     { "action": "add-to-solution", "kind": "custom-api", "type": "zava_DoThing", "reason": "Exists in Dataverse but is not in the target solution; apply will add it." },
-    { "action": "update", "kind": "package", "type": "zava_Zava.Plugins", "reason": "Plugin package version or content differs from Dataverse; apply will republish it." },
+    { "action": "update", "kind": "package", "type": "zava_Zava.Plugins", "reason": "Plugin package content differs from Dataverse; apply will republish it." },
     { "action": "create", "kind": "step", "type": "Zava.Plugins.AccountPlugin", "reason": "Exists locally but not in Dataverse." }
   ],
   "diff": {

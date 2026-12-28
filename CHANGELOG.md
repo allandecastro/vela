@@ -36,6 +36,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (CLI)
 
+- The plan's reason for republishing a plugin package says its content differs, not "version or content": the version
+  is not compared (#787).
 - A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
   `(every table: no table filter)`, since its name can mention another table. When the collision
   involves steps the package does not own, the warning names the package's own (`Yours: ...`). A collision only
@@ -49,6 +51,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- **Scaffold, Versions:** the two versions of a plugin project. The package version stays fixed, the assembly version
+  is informational, and `vela apply` republishes on content. See [Versions](docs/guides/scaffold.md#versions) (#787).
 - **Reference, Changelog:** a page in the navigation that points to the changelog and the GitHub Releases, and explains
   the two release lines and how a section reads. See [Changelog](docs/reference/changelog.md).
 - **Scaffold, PROJECT.md:** who owns what (Vela the front matter, the team and its tools the body), and how to write
