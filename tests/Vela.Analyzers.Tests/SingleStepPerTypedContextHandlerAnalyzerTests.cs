@@ -97,11 +97,13 @@ namespace Demo
             new DiagnosticResult(Vela.Analyzers.SingleStepPerTypedContextHandlerAnalyzer.DiagnosticId, DiagnosticSeverity.Error)
                 .WithLocation(marker)
                 .WithMessage("Handler 'Plain' is bound on more than one image-capturing step; its generated typed context needs one " +
-                    "step per handler: give each step its own handler, or a lambda (ctx => Plain(ctx)), and share the logic through a method or a service");
+                    "step per handler: give each step its own handler, and share the logic through a method or a service that takes the step's message " +
+                    "context or ILocalPluginContext");
         await Verify.VerifyAnalyzerAsync(code, At(0), At(1));
     }
 
-    // #742: the fix the message suggests: a lambda per step calling the shared method.
+    // #742: a lambda per step is not flagged (it generates no context), but the message does not suggest it: a lambda
+    // calling a handler that takes its generated {Handler}Context no longer compiles (the context is not generated).
     [Fact]
     public async Task Does_not_flag_a_lambda_per_step_calling_a_shared_method()
     {

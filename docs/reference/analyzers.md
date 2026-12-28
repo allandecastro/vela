@@ -390,7 +390,7 @@ modelled message, a post-operation context at a pre-stage, or a `.Handle<TReques
 another message is rejected there.
 
 **Fix.** Give the handler the step's context, its generated `{Handler}Context`, or the plain `ILocalPluginContext`
-(which any step can pass, for a handler shared by steps of different messages). The code fix corrects the type,
+(which any step can pass; a handler shared by image-capturing steps still raises [VELA016](#vela016)). The code fix corrects the type,
 written as short as the file's `using` directives allow.
 
 ## VELA016
@@ -404,9 +404,9 @@ container class may each have a handler with the same name.
 two contexts with the same name.
 
 **Fix.** Give each image-capturing step its own handler, and share the logic through a method or a service the
-handlers call. A lambda per step works too: `.Handle(ctx => Shared(ctx))` generates no context. Taking the plain
-`ILocalPluginContext` in a named handler does not help: the context is generated after the handler's name, whatever
-its parameter.
+handlers call, taking the step's message context or `ILocalPluginContext`; pass the typed images on as values. Taking
+`ILocalPluginContext` in the shared handler itself does not help: the context is generated after the handler's name,
+whatever its parameter.
 
 ## VELA017
 
