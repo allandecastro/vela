@@ -85,10 +85,12 @@ namespace Vela.Testing
         }
 
         // Creates the 1:N children carried in a deep-insert target's RelatedEntities. The child's parent lookup is
-        // set from the relationship's ReferencingAttribute, so the relationship must be declared (WithRelationship /
+        // the relationship's ReferencingAttribute, so the relationship must be declared (WithRelationship /
         // WithParentalRelationship / WithReferentialRelationship) - the generated nav property carries only the
-        // schema name, not the child foreign-key column. N:N deep associate is not handled here.
-        internal void CreateRelatedEntities(Entity parent, string parentEntity, Guid parentId, Func<Entity, Guid> create)
+        // schema name, not the child foreign-key column. N:N deep associate is not handled here. Without link, the
+        // lookup is written with the child. With link (the plugin pipeline), the child is created without it and link
+        // then receives the Update that sets it, as Dataverse does (verified live, vela#785).
+        internal void CreateRelatedEntities(Entity parent, string parentEntity, Guid parentId, Func<Entity, Guid> create, Action<Entity>? link = null)
         {
             foreach (KeyValuePair<Relationship, EntityCollection> pair in parent.RelatedEntities)
             {
@@ -106,7 +108,11 @@ namespace Vela.Testing
                     // entities (a real service round-trips copies, leaving the request graph untouched).
                     Entity toCreate = EntityValues.Clone(child);
                     EntityValues.CarryEarlyBoundType(child, toCreate);
-                    toCreate[relationship.ReferencingAttribute] = new EntityReference(parentEntity, parentId);
+                    EntityReference parentReference = new EntityReference(parentEntity, parentId);
+                    if (link == null)
+                    {
+                        toCreate[relationship.ReferencingAttribute] = parentReference;
+                    }
 
                     // EntityValues.Clone copies only attributes, so carry over the child's own RelatedEntities
                     // to the record being created; Create -> CreateRelatedEntities then recurses into them,
@@ -119,7 +125,8 @@ namespace Vela.Testing
 
                     // The child carries its own RelatedEntities (grandchildren); the callback recurses into them the
                     // same way, so a multi-level deep insert stays intact whether driven directly or via the pipeline.
-                    create(toCreate);
+                    Guid childId = create(toCreate);
+                    link?.Invoke(new Entity(toCreate.LogicalName, childId) { [relationship.ReferencingAttribute] = parentReference });
                 }
             }
         }
