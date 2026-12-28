@@ -156,9 +156,31 @@ jobs:
           path: artifacts/
           if-no-files-found: error
 
+  attest:
+    # Build provenance: a signed attestation that ties each .nupkg (by digest) to this repository, commit and workflow
+    # run, checked with `gh attestation verify <file>.nupkg --repo allandecastro/vela`. Holds the OIDC token (Sigstore
+    # signing) and the attestation write token; checks out nothing and runs no repository code, like `publish`. The
+    # packages are attested before they are pushed, so a published package always has its attestation.
+    needs: build
+    runs-on: ${{ fromJSON(vars.WINDOWS_RUNNER || '"ubuntu-latest"') }} # as `publish`
+    timeout-minutes: 10
+    permissions:
+      id-token: write # Sigstore signing certificate
+      attestations: write # store the attestation on the repository
+    steps:
+      - uses: actions/download-artifact@v8 # errors on a digest mismatch by default
+        with:
+          name: vela-${{ needs.build.outputs.line }}-${{ needs.build.outputs.version }}
+          path: artifacts
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: artifacts/*.nupkg
+
   publish:
     # Holds the OIDC token for NuGet Trusted Publishing; checks out nothing and runs no repository code.
-    needs: build
+    needs: [build, attest]
     # ubuntu-latest, or the WINDOWS_RUNNER runner when that variable is set: a repository that sets it may have no
     # GitHub-hosted minutes, and a hosted job then never starts. The tokens stay per job either way.
     runs-on: ${{ fromJSON(vars.WINDOWS_RUNNER || '"ubuntu-latest"') }}

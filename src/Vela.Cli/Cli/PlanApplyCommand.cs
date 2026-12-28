@@ -84,6 +84,8 @@ internal static class PlanApplyCommand
         List<string> tempDirectories = [];
         try
         {
+            options = SnapshotPackages(options, tempDirectories);
+
             // The scan runs before any connection is opened.
             RegistrationState local = host.ScanLocal(options, jsonOptions, tempDirectories);
             using OrganizationConnection connection = ConsoleStatus.Run("Connecting to Dataverse...", () => host.Connect(options));
@@ -112,21 +114,27 @@ internal static class PlanApplyCommand
         }
         catch (Exception ex) when (DataverseConnectionException.IsConnectionFailure(ex))
         {
-            return FailWithException(ex, ExitConnectionFailure, options.Verbose);
+            return FailWithException(ex, ExitConnectionFailure, options.Verbose, text => WithSourcePaths(text, options));
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return FailWithException(ex, ExitFileNotFound, options.Verbose);
+            return FailWithException(ex, ExitFileNotFound, options.Verbose, text => WithSourcePaths(text, options));
         }
         catch (Exception ex)
         {
-            return FailWithException(ex, ExitError, options.Verbose);
+            return FailWithException(ex, ExitError, options.Verbose, text => WithSourcePaths(text, options));
         }
         finally
         {
             PackageScanner.CleanupTempDirectories(tempDirectories);
         }
     }
+
+    // An error names the package the user gave, not the snapshot the run read it from.
+    internal static string WithSourcePaths(string text, SharedOptions options) =>
+        options.PackageSources is not { } sources
+            ? text
+            : sources.Aggregate(text, (current, source) => current.Replace(source.Key, source.Value, StringComparison.Ordinal));
 
     // Reads the live state of the local assemblies and scopes it to what Vela owns (OwnershipScope).
     private static RegistrationState ReadCurrent(IOrganizationService service, RegistrationState local, SharedOptions options, JsonSerializerOptions jsonOptions, out string[] unmanaged)
@@ -203,7 +211,54 @@ internal static class PlanApplyCommand
 
         IReadOnlyList<SolutionMembershipAction> membership = OnlyUnwritten(MissingFromSolution(service, local, options, info), diff, packageActions.Count > 0);
         return BuildPlanPreview(mode, options.Environment, diff, local.Diagnostics, current.Diagnostics, packageActions, unmanaged, [.. info], membership,
-            ReadManagedIdentityLinks(service, local, options, validate: true));
+            ReadManagedIdentityLinks(service, local, options, validate: true)) with { Packages = PackageDigests(local, options) };
+    }
+
+    // vela#768: the SHA-256 of each plugin package the run read, so the package a plan previewed can be told apart from a
+    // rebuild (a .NET rebuild is not byte-identical).
+    // The hash is the snapshot's (see SnapshotPackages), so it is the hash of the bytes the run scanned and publishes;
+    // the path is the one the user gave.
+    internal static PackageDigest[] PackageDigests(RegistrationState local, SharedOptions options) =>
+        local.PackagePayloads
+            .Select(payload => new PackageDigest(
+                payload.PackageName,
+                payload.Version,
+                options.PackageSources is { } sources && sources.TryGetValue(payload.PackagePath, out string? source) ? source : payload.PackagePath,
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(payload.PackagePath))).ToLowerInvariant()))
+            .ToArray();
+
+    // vela#768: the run reads its packages from copies taken before anything else, so the scan, the hash and the publish
+    // all see the same bytes: a package rebuilt while the run connects or waits for the confirmation changes nothing.
+    // The copies go to a user-only directory. Each copy's folder is the ordinal rank of the path it came from, so the
+    // copies sort as the given paths do (SelectLatestPackageVersions breaks a version tie on the path). Every path is
+    // copied: one that cannot be read fails the run here (file not found), before any scan, so no input is ever read
+    // from its original location.
+    internal static SharedOptions SnapshotPackages(SharedOptions options, List<string> tempDirectories)
+    {
+        string[] existing = options.PackagePaths.Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+        if (existing.Length == 0)
+        {
+            return options;
+        }
+
+        string root = PackageScanner.CreatePrivateTempDirectory("vela-packages-");
+        tempDirectories.Add(root);
+        Dictionary<string, string> snapshots = new(StringComparer.Ordinal);
+        for (int rank = 0; rank < existing.Length; rank++)
+        {
+            string folder = Path.Combine(root, rank.ToString("D6", System.Globalization.CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(folder);
+            string snapshot = Path.Combine(folder, Path.GetFileName(existing[rank]));
+            File.Copy(existing[rank], snapshot);
+            snapshots[existing[rank]] = snapshot;
+        }
+
+        string[] paths = options.PackagePaths.Select(path => snapshots.TryGetValue(path, out string? snapshot) ? snapshot : path).ToArray();
+        return options with
+        {
+            PackagePaths = paths,
+            PackageSources = snapshots.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal),
+        };
     }
 
     // 4. Managed identity link (--managed-identity only): each published package's pluginpackage.managedidentityid.
@@ -417,6 +472,7 @@ internal static class PlanApplyCommand
             ],
             // What was DONE, from the pre-apply diff: Summary above is the post-apply remaining diff (0 on success).
             Executed = ExecutedCounts.FromDiff(diff, packageNeedsPublish) with { AddedToSolution = addedToSolution, LinkedToManagedIdentity = linksToWrite },
+            Packages = preview.Packages,
         };
 
         if (FailsStrict(options, result.Diagnostics, afterApply: true, out strictExit))
@@ -442,6 +498,7 @@ internal static class PlanApplyCommand
             else
             {
                 // Rank collisions are not resolved by applying, so still surface diagnostics and the info notices.
+                WritePackages(result.Packages, writer, color);
                 WriteManagedIdentity(result.ManagedIdentity, writer, color);
                 WriteDiagnostics(result.Diagnostics, writer, color);
                 WriteUnmanaged(result.Unmanaged, writer, color);

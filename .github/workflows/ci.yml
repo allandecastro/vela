@@ -156,3 +156,30 @@ jobs:
             if ($branch -lt $gates[$module]) { Write-Error "$module branch coverage $branch% is below $($gates[$module])%"; $failed = $true }
           }
           if ($failed) { exit 1 }
+
+  # The CLI runs on macOS and Linux too, and some of its code only runs there: the token cache file and its chmod
+  # hardening, the config directory permissions, the signing temp files, the child scan command resolution. The
+  # Windows job above takes the other branch of each, so this job runs the CLI suite on Linux. No coverage gate: the
+  # diff engine gate stays on the Windows run. Hosted only: with WINDOWS_RUNNER set, the repository may have no
+  # GitHub-hosted minutes and the job would never start, so it is skipped.
+  cli-tests-linux:
+    if: ${{ !vars.WINDOWS_RUNNER }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore tests/Vela.Cli.Tests/Vela.Cli.Tests.csproj
+      - name: Build
+        # Same warnings-as-errors as the Windows job: a warning only Linux raises fails here too.
+        run: dotnet build tests/Vela.Cli.Tests/Vela.Cli.Tests.csproj -c Release --no-restore -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors="NU1901%3BNU1902%3BNU1903%3BNU1904"
+      - name: Test - CLI on Linux
+        run: dotnet test tests/Vela.Cli.Tests/Vela.Cli.Tests.csproj -c Release --no-build
