@@ -96,7 +96,10 @@ namespace Probe
     }
 }";
             // Load what the probe needs, then reference every assembly of the test's domain (mscorlib and the facades).
-            _ = new[] { typeof(StepImageGuards), typeof(Microsoft.Xrm.Sdk.Entity), typeof(System.Linq.Expressions.Expression), typeof(System.Runtime.Serialization.DataContractAttribute) };
+            // netstandard is loaded by name: Vela.Plugins references netstandard2.0 packages (DI.Abstractions), whose
+            // types the compiler resolves through that facade.
+            _ = new[] { typeof(StepImageGuards), typeof(Microsoft.Xrm.Sdk.Entity), typeof(System.Linq.Expressions.Expression), typeof(System.Runtime.Serialization.DataContractAttribute), typeof(Microsoft.Extensions.DependencyInjection.IServiceCollection) };
+            _ = Assembly.Load("netstandard, Version=2.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51");
             MetadataReference[] references = AppDomain.CurrentDomain.GetAssemblies()
                 .Where(a => !a.IsDynamic && !string.IsNullOrEmpty(a.Location))
                 .GroupBy(a => a.GetName().Name).Select(g => g.First())
