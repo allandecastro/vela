@@ -11,9 +11,9 @@ namespace Vela.Cli;
 /// <see cref="RoleGenerator"/> in memory and both sides are reduced by <see cref="Extract"/> to the same shape (per
 /// role: name, root id, grants), so only real differences surface, not formatting.
 /// <para>
-/// The <c>Roles</c> class is one file generated whole from the scope, so it is compared whole: a role the scope
-/// resolves live but the class lacks, a role the class has but the environment does not, a different root id, and
-/// any (table, privilege) whose access level differs or that only one side grants.
+/// The <c>Roles</c> class is generated from the scope as one file per role (vela#751), and compared over all of them: a
+/// role the scope resolves live but the class lacks, a role the class has but the environment does not, a different
+/// root id, and any (table, privilege) whose access level differs or that only one side grants.
 /// </para>
 /// </summary>
 internal static class RoleDriftChecker
@@ -52,66 +52,87 @@ internal static class RoleDriftChecker
             || RemovedInDataverse.Count > 0 || LevelChanged.Count > 0 || AddedInDataverse.Count > 0;
     }
 
-    /// <summary>The role drift across the verified scope; <see cref="MissingLocalClass"/> when no <c>Roles</c> class is on disk.</summary>
-    public sealed record RoleDriftReport(bool MissingLocalClass, IReadOnlyList<RoleDrift> Roles)
+    /// <summary>
+    /// The role drift across the verified scope; <see cref="MissingLocalClass"/> when no <c>Roles</c> class is on disk,
+    /// <see cref="LegacyLayout"/> when the one on disk is the single-file layout of earlier versions.
+    /// </summary>
+    public sealed record RoleDriftReport(bool MissingLocalClass, IReadOnlyList<RoleDrift> Roles, bool LegacyLayout = false)
     {
         /// <summary>True when the class is missing or at least one role is out of sync.</summary>
         public bool HasDrift => MissingLocalClass || Roles.Any(r => r.HasDrift);
     }
 
     /// <summary>
-    /// The roles of a generated <c>Roles</c> class, or <c>null</c> when <paramref name="source"/> declares none (any
-    /// other model file). Reads the <c>XName</c> constant, the <c>XId</c> Guid, the <c>XTemplateId</c> Guid of a system
-    /// role and the <c>X</c> grant triples of each role. A member belongs to the role whose <c>XName</c> precedes it,
-    /// matched on its exact identifier, so <c>XTemplateId</c> is never read as the id of a role named "X Template".
+    /// The roles of a generated <c>Roles</c> file, or <c>null</c> when <paramref name="source"/> is not one (any other
+    /// model file). The class file declares no role, so it gives an empty list. Each nested <c>public static class X</c>
+    /// is a role: its <c>Name</c> constant, its <c>Id</c> and <c>TemplateId</c> Guids and its <c>Grants</c> triples.
     /// </summary>
     public static IReadOnlyList<ExtractedRole>? Extract(string source)
     {
-        if (string.IsNullOrEmpty(source) || source.IndexOf("public static class Roles", StringComparison.Ordinal) < 0)
+        if (string.IsNullOrEmpty(source) || source.IndexOf("public static partial class Roles", StringComparison.Ordinal) < 0)
         {
             return null;
         }
 
-        List<(string Identifier, string Name)> order = [];
-        Dictionary<string, Guid> ids = new(StringComparer.Ordinal);
-        Dictionary<string, Guid> templateIds = new(StringComparer.Ordinal);
-        Dictionary<string, List<Grant>> grants = new(StringComparer.Ordinal);
-        string? role = null;
+        List<ExtractedRole> roles = [];
+        string? name = null;
+        Guid id = Guid.Empty;
+        Guid? templateId = null;
+        List<Grant>? grants = null;
         List<Grant>? current = null;
+        bool inRole = false;
+
+        void Close()
+        {
+            if (inRole && name is not null)
+            {
+                roles.Add(new ExtractedRole(name, id, grants ?? [], templateId));
+            }
+
+            inRole = false;
+            name = null;
+            id = Guid.Empty;
+            templateId = null;
+            grants = null;
+            current = null;
+        }
 
         foreach (string raw in source.Replace("\r\n", "\n").Split('\n'))
         {
             string line = raw.Trim();
-            if (TryReadMember(line, "public const string ", out string identifier, out string rest)
-                && identifier.EndsWith("Name", StringComparison.Ordinal)
-                && ReadLiterals(rest) is [string name])
+            if (TryReadMember(line, "public static class ", out _, out _))
             {
-                role = identifier.Substring(0, identifier.Length - "Name".Length);
-                order.Add((role, name));
-                current = null;
+                Close();
+                inRole = true;
             }
-            else if (role is not null
-                && TryReadMember(line, "public static readonly Guid ", out identifier, out rest)
-                && ReadLiterals(rest) is [string value]
-                && Guid.TryParse(value, out Guid guid))
+            else if (!inRole)
             {
-                if (identifier == role + "Id")
-                {
-                    ids[role] = guid;
-                }
-                else if (identifier == role + "TemplateId")
-                {
-                    templateIds[role] = guid;
-                }
-
-                current = null;
+                continue;
             }
-            else if (role is not null
-                && TryReadMember(line, "public static readonly (string Entity, string Level, string Privilege)[] ", out identifier, out _)
-                && identifier == role)
+            else if (TryReadMember(line, "public const string ", out string identifier, out string rest)
+                && identifier == "Name"
+                && ReadLiterals(rest) is [string value])
             {
-                current = [];
-                grants[role] = current;
+                name = value;
+            }
+            else if (TryReadMember(line, "public static readonly global::System.Guid ", out identifier, out rest)
+                && ReadLiterals(rest) is [string guidText]
+                && Guid.TryParse(guidText, out Guid guid))
+            {
+                if (identifier == "Id")
+                {
+                    id = guid;
+                }
+                else if (identifier == "TemplateId")
+                {
+                    templateId = guid;
+                }
+            }
+            else if (TryReadMember(line, "public static (string Entity, string Level, string Privilege)[] ", out identifier, out _)
+                && identifier == "Grants")
+            {
+                grants = [];
+                current = grants;
             }
             else if (current is not null && IsTupleStart(line)
                 && ReadLiterals(line) is [string entity, string level, string privilege])
@@ -124,24 +145,28 @@ internal static class RoleDriftChecker
             }
         }
 
-        return order
-            .Select(r => new ExtractedRole(
-                r.Name,
-                ids.TryGetValue(r.Identifier, out Guid id) ? id : Guid.Empty,
-                grants.TryGetValue(r.Identifier, out List<Grant>? list) ? list : [],
-                templateIds.TryGetValue(r.Identifier, out Guid template) ? template : null))
-            .ToList();
+        Close();
+        return roles;
     }
 
+    // The single Roles.cs of earlier versions (one non-partial class, XName / XId / X members): not read, reported so
+    // the user regenerates.
+    private static bool IsLegacyRolesClass(string source) =>
+        !string.IsNullOrEmpty(source)
+        && System.Text.RegularExpressions.Regex.IsMatch(source, @"public static class Roles\b")
+        && source.IndexOf("public static partial class Roles", StringComparison.Ordinal) < 0;
+
     /// <summary>
-    /// Compares the <c>Roles</c> class generated from the live roles (<paramref name="liveSource"/>, null when none
+    /// Compares the <c>Roles</c> files generated from the live roles (<paramref name="liveSources"/>, empty when none
     /// resolved) against the local model sources, and lists each name in <paramref name="notFoundInDataverse"/> (a
     /// requested role the environment does not have) as missing there.
     /// </summary>
-    public static RoleDriftReport Compare(string? liveSource, IEnumerable<string> localSources, IEnumerable<string> notFoundInDataverse)
+    public static RoleDriftReport Compare(IEnumerable<string> liveSources, IEnumerable<string> localSources, IEnumerable<string> notFoundInDataverse)
     {
-        IReadOnlyList<ExtractedRole> live = (liveSource is null ? null : Extract(liveSource)) ?? [];
-        IReadOnlyList<ExtractedRole>? local = localSources.Select(Extract).FirstOrDefault(r => r is not null);
+        IReadOnlyList<ExtractedRole> live = liveSources.Select(Extract).Where(r => r is not null).SelectMany(r => r!).ToList();
+        List<string> locals = localSources.ToList();
+        List<IReadOnlyList<ExtractedRole>> localFiles = locals.Select(Extract).Where(r => r is not null).Select(r => r!).ToList();
+        IReadOnlyList<ExtractedRole>? local = localFiles.Count > 0 ? localFiles.SelectMany(r => r).ToList() : null;
         ILookup<string, ExtractedRole> localByName = (local ?? []).ToLookup(r => r.Name, StringComparer.OrdinalIgnoreCase);
         HashSet<string> liveNames = new(live.Select(r => r.Name), StringComparer.OrdinalIgnoreCase);
 
@@ -190,7 +215,8 @@ internal static class RoleDriftChecker
 
         return new RoleDriftReport(
             MissingLocalClass: local is null,
-            drifts.OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.LiveId ?? d.LocalId).ToList());
+            drifts.OrderBy(d => d.Name, StringComparer.Ordinal).ThenBy(d => d.LiveId ?? d.LocalId).ToList(),
+            LegacyLayout: local is null && locals.Any(IsLegacyRolesClass));
     }
 
     private static RoleDrift MissingLocally(ExtractedRole live) =>

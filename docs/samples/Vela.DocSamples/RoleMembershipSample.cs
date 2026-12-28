@@ -10,11 +10,14 @@ namespace Vela.DocSamples
     using Vela.Testing;
     using Xunit;
 
-    // A stand-in for the Roles class `vela models --roles Salesperson` generates.
-    public static class Roles
+    // A stand-in for the Roles class `vela models --roles Salesperson` generates (Roles/Salesperson.cs).
+    public static partial class Roles
     {
-        public const string SalespersonName = "Salesperson";
-        public static readonly Guid SalespersonId = new Guid("11111111-1111-1111-1111-111111111111");
+        public static class Salesperson
+        {
+            public const string Name = "Salesperson";
+            public static readonly Guid Id = new Guid("11111111-1111-1111-1111-111111111111");
+        }
     }
 
     public sealed partial class SalespersonCheck(string unsecureConfig, string secureConfig)
@@ -28,7 +31,7 @@ namespace Vela.DocSamples
                     #region role-membership
                     bool isSalesperson = ctx.SystemService.RetrieveMultiple(
                         Query.For<Role>()
-                            .Where(r => r.ParentRootRoleId, ConditionOperator.Equal, Roles.SalespersonId)
+                            .Where(r => r.ParentRootRoleId, ConditionOperator.Equal, Roles.Salesperson.Id)
                             .Link<SystemUserRoles>(r => r.RoleId, ur => ur.RoleId,
                                 configure: l => l.Where(ur => ur.SystemUserId, ConditionOperator.Equal, ctx.InitiatingUserId))
                             .Top(1)).Entities.Count > 0;
@@ -51,7 +54,7 @@ namespace Vela.DocSamples
             PluginPipeline pipeline = PluginPipeline.Empty().Register<SalespersonCheck>().WithCurrentUser(userId);
             pipeline.Seed(
                 new Account { Id = accountId, Name = "Zava" },
-                new Role { Id = buCopyId, ParentRootRoleId = new EntityReference(Role.EntityLogicalNameValue, Roles.SalespersonId) });
+                new Role { Id = buCopyId, ParentRootRoleId = new EntityReference(Role.EntityLogicalNameValue, Roles.Salesperson.Id) });
             if (assigned)
             {
                 pipeline.Seed(new SystemUserRoles { Id = Guid.NewGuid(), RoleId = buCopyId, SystemUserId = userId });

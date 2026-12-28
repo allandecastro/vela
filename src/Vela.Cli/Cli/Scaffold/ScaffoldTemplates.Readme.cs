@@ -352,8 +352,9 @@ DataAnnotations, and typed relationship navigation properties. For the few thing
 (`OrganizationServiceContext` LINQ, localized multi-language labels, custom casing), use `pac modelbuilder` instead.
 
 Add `--roles "<names>"` (or `--solution-roles` with `--solution`) to also generate a dependency-light `Roles`
-class into the same `Shared.Models.Generated` folder: `Roles.XName` / `Roles.XId` are usable from plugin code at
-runtime, and the harness seeds a role's real privileges in tests via `Role(Roles.XName, Roles.XId, Roles.X)`.
+class into the same `Shared.Models.Generated` folder (a `Roles` subfolder, one file per role): `Roles.X.Name` /
+`Roles.X.Id` are usable from plugin code at runtime, and the harness seeds a role's real privileges in tests via
+`Role(Roles.X.Name, Roles.X.Id, Roles.X.Grants)`.
 """;
     }
 

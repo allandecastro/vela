@@ -199,8 +199,8 @@ With security configured, the platform's membership tables (`role`, `systemuserr
 - Privilege checks read the declared roles, not these rows.
 
 To test against the real roles of your environment, generate a `Roles` class with
-[`vela models --roles`](models.md) and declare each role with `Role(Roles.XName, Roles.XId, Roles.X)` (for a system
-role, `Role(Roles.XName, Roles.XId, Roles.XTemplateId, Roles.X)`). The `--roles` section of [Models](models.md) shows
+[`vela models --roles`](models.md) and declare each role with `Role(Roles.X.Name, Roles.X.Id, Roles.X.Grants)` (for a
+system role, `Role(Roles.X.Name, Roles.X.Id, Roles.X.TemplateId, Roles.X.Grants)`). The `--roles` section of [Models](models.md) shows
 the membership query. For the platform's `role` columns, see the
 [Security Role table reference](https://learn.microsoft.com/power-apps/developer/data-platform/reference/entities/role).
 
