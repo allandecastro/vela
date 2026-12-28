@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#6366F1"/></linearGradient>
+<linearGradient id="tg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6366F1"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+</defs>
+<rect width="1280" height="640" fill="#0B1120"/>
+<g id="lockup">
+<path d="M32 50 L54 8 L40 8 L32 26 L24 8 L10 8 Z" fill="url(#g)" transform="translate(375 119) scale(3)"/>
+<text font-family="Inter" x="555" y="260" font-size="150" font-weight="700" fill="#fff" letter-spacing="8">vela</text>
+</g>
+<rect x="592" y="333" width="96" height="4" rx="2" fill="url(#tg)"/>
+<text font-family="Inter" x="640" y="425" font-size="54" font-weight="600" fill="#F8FAFC" text-anchor="middle">Build Dataverse with confidence.</text>
+<text font-family="Inter" x="640" y="493" font-size="32" font-weight="500" fill="#94A3B8" text-anchor="middle">Framework, CLI and test harness for plugins and Custom APIs</text>
+</svg>
