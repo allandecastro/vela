@@ -13,8 +13,8 @@ namespace Vela.Analyzers
     /// <summary>
     /// Flags a handler bound with <c>.Handle(...)</c> on more than one image-capturing step in the same plugin. The
     /// generated typed step context is named after the handler (<c>{Handler}Context</c>), so two such steps sharing a
-    /// handler would need two different contexts under the same name. Give each image-capturing step its own handler
-    /// (or drop to <c>ctx.PostImageAs&lt;T&gt;()</c> with the plain context if you must share one).
+    /// handler would need two different contexts under the same name, whatever the handler's parameter type. Give each
+    /// image-capturing step its own handler and share the logic through a method or a service.
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class SingleStepPerTypedContextHandlerAnalyzer : DiagnosticAnalyzer
@@ -25,7 +25,7 @@ namespace Vela.Analyzers
             id: DiagnosticId,
             helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Typed-context handler must bind a single step",
-            messageFormat: "Handler '{0}' is bound on more than one image-capturing step; its generated typed context needs one step per handler",
+            messageFormat: "Handler '{0}' is bound on more than one image-capturing step; its generated typed context needs one step per handler: give each step its own handler, and share the logic through a method or a service that takes the step's message context or ILocalPluginContext",
             category: "Vela.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
