@@ -20,7 +20,7 @@ src/
   Vela.Analyzers/  # Roslyn analyzers and the source generator (shipped inside Vela.Plugins)
   Vela.CodeFixes/  # Roslyn code fixes (shipped inside Vela.Plugins)
 tools/
-  codegen/Vela.StepApiGen/  # Generates Steps/StepApi.cs, StepBuilder.Impl.cs and TypedTriggers.cs from MessageModel.cs
+  codegen/Vela.StepApiGen/  # Generates Steps/StepApi.cs, StepBuilder.Impl.cs, TypedTriggers.cs and Plugin/StepImageGuards.cs from MessageModel.cs
 docs/
   samples/Vela.DocSamples/  # Compiled, tested snippets included by the docs site
 tests/

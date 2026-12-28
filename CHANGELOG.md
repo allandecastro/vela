@@ -33,6 +33,10 @@ All notable changes to Vela are documented here. The format is based on
   is always repacked from the new assembly. A project that sets its own `AssemblyVersion` keeps it, and
   `<VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>` turns both off. Projects scaffolded earlier keep their
   inline copy of these settings, which still works; it can be removed (#796).
+- An image the message or stage does not support fails the build with the reason (CS0619), not a bare CS1061: for
+  example `Create has no pre-image: the record does not exist yet. Read the Target, or capture a post-image at
+  PostOperation.` The errors are generated from the same model as the step builder. See
+  [Troubleshooting](docs/guides/troubleshooting.md#withpreimage-or-withpostimage-does-not-compile) (#741).
 
 ### Changed (Framework)
 
