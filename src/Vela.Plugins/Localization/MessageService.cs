@@ -36,6 +36,14 @@ namespace Vela.Localization
         /// <inheritdoc />
         public int DefaultLanguageCode { get; set; } = 1033;
 
+        /// <summary>
+        /// How long <see cref="GetMessage"/> and <see cref="TryGetMessage"/> reuse the user's and the organization's
+        /// language across executions, through the shared cache (5 minutes by default), so a run does not query
+        /// <c>usersettings</c> each time. A changed setting applies once the entry expires. Null reads them once per
+        /// execution.
+        /// </summary>
+        public TimeSpan? LanguageCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
+
         /// <inheritdoc />
         public IMessageService AddSource(IMessageSource source)
         {
@@ -45,7 +53,7 @@ namespace Vela.Localization
 
         /// <inheritdoc />
         public string GetMessage(string key, params object[] args) =>
-            GetMessageIn(ResolveUserLanguageCode(), key, args);
+            GetMessageIn(ResolveUserLanguageCode(LanguageCacheDuration), key, args);
 
         /// <inheritdoc />
         public string GetMessageIn(int languageCode, string key, params object[] args)
@@ -62,7 +70,7 @@ namespace Vela.Localization
 
             throw new InvalidPluginExecutionException(
                 $"No message found for key '{key}' in language {languageCode} (or the organization language " +
-                $"{ResolveOrganizationLanguageCode()}, or default {DefaultLanguageCode}).");
+                $"{ResolveOrganizationLanguageCode(LanguageCacheDuration)}, or default {DefaultLanguageCode}).");
         }
 
         /// <inheritdoc />
@@ -74,7 +82,7 @@ namespace Vela.Localization
                 return false;
             }
 
-            int languageCode = ResolveUserLanguageCode();
+            int languageCode = ResolveUserLanguageCode(LanguageCacheDuration);
             if (TryResolveTemplate(key, languageCode, out string? template))
             {
                 message = Format(key, template!, languageCode, args);
@@ -158,7 +166,7 @@ namespace Vela.Localization
                 return true;
             }
 
-            int organizationLanguage = ResolveOrganizationLanguageCode();
+            int organizationLanguage = ResolveOrganizationLanguageCode(LanguageCacheDuration);
             if (organizationLanguage > 0 && organizationLanguage != languageCode && TryResolveIn(key, organizationLanguage, out template))
             {
                 return true;

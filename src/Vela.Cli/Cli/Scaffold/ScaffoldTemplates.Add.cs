@@ -259,13 +259,13 @@ $$"""
 
     // A typed (bound) Custom API has a generated request type, so its test sends it (message and inputs, no
     // strings); a lightweight (global) one has none and sends the message name.
-    public static string AddCustomApiTestFile(string ns, string apiNamespace, string testClass, string apiType, string uniqueName, string? requestType = null) =>
+    public static string AddCustomApiTestFile(string ns, string apiNamespace, string testClass, string apiType, string uniqueName, string? requestType = null, string? responseType = null) =>
 $$"""
 namespace {{ns}}
 {
     using System;
     using Microsoft.Xrm.Sdk;
-    using Vela.CustomApi;
+{{(responseType is null ? "" : "    using Vela.Context;\n")}}    using Vela.CustomApi;
     using Vela.Testing;
     using Xunit;
     using {{apiNamespace}};
@@ -310,10 +310,18 @@ namespace {{ns}}
                 request["Target"] = new EntityReference(boundTable, Guid.NewGuid());
             }
 
+{{(responseType is null ? """
             OrganizationResponse response = pipeline.Service.Execute(request);
 
             // Assert: every declared response parameter was written. Then assert their values, e.g.
             //   Assert.Equal(1000m, response.Results["EstimatedValue"]);
+""" : $$"""
+            {{responseType}} response = pipeline.Service.Execute(request).ToResponse<{{responseType}}>();
+
+            // Assert: every declared response parameter was written. Then assert their values through the typed
+            // response, e.g.
+            //   Assert.Equal(1000m, response.EstimatedValue);
+""")}}
             foreach (CustomApiParameterDefinition output in definition.OutputParameters)
             {
                 Assert.True(response.Results.Contains(output.Name), $"Output '{output.Name}' was not set.");

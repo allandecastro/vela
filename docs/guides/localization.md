@@ -118,10 +118,12 @@ entries only; typed or binary resources such as images are skipped).
 
 `GetMessage` uses the **initiating** user's UI language, read from `usersettings.uilanguageid`: the person who
 triggered the operation, so the message is in their language even when the plugin runs as another user. A user with
-no setting gets the organization's base language.
+no setting gets the organization's base language. `GetMessage` and `TryGetMessage` reuse the language they read for 5
+minutes across executions (see [Caching](#caching)), so a user who changes their UI language sees it within that
+time.
 
 When no source has a template in that language, resolution falls back to the organization's base language
-(`organization.languagecode`, read only when needed and memoized for the execution), then to `DefaultLanguageCode`
+(`organization.languagecode`, read only when needed and cached like the user's language), then to `DefaultLanguageCode`
 (1033 by default; set it on the `IMessageService` to change the last-resort language). Use
 `ctx.GetMessageIn(lcid, key, args)` to resolve an explicit language.
 
@@ -143,9 +145,10 @@ if (ctx.TryGetMessage("ERR_REQUIRED", out string? optional, "name"))
 
 The dictionary source needs no caching. The Dataverse table and RESX sources read their data once and, by default,
 memoize it for the execution; pass `cacheFor` to reuse it **across executions** for that duration through the
-built-in [`IPluginCacheService`](caching.md). The resolved user language is also memoized for the execution, and
-can be cached across executions with `ResolveUserLanguageCode(cacheFor)` (and the organization language with
-`ResolveOrganizationLanguageCode(cacheFor)`). Cross-execution caching is best-effort: it lasts only as long as the
+built-in [`IPluginCacheService`](caching.md). `GetMessage` and `TryGetMessage` cache the user's and the
+organization's language across executions for `MessageService.LanguageCacheDuration`, 5 minutes by default, keyed by
+organization and user; set it to `null` to read them once per execution. `ResolveUserLanguageCode(cacheFor)` and
+`ResolveOrganizationLanguageCode(cacheFor)` take their own duration (none: once per execution). Cross-execution caching is best-effort: it lasts only as long as the
 sandbox worker process, so treat it as a performance optimization, not a guarantee (see
 [Scope and lifetime](caching.md#scope-and-lifetime)).
 
@@ -155,6 +158,9 @@ A plugin test with `PluginPipeline` runs the assembly's registrar too, so the pr
 `usersettings` row to pick the user's language:
 
 [!code-csharp[](../samples/Vela.DocSamples/LocalizationSample.cs#test)]
+
+The pipeline keeps its plug-in cache across its executions, so a test that changes the user's `usersettings` between
+two executions moves the pipeline's clock past the language cache (`WithClock`, see [Caching](caching.md)).
 
 To test a Dataverse table source, seed its label rows the same way (and an `organization` row with a
 `languagecode` to exercise the organization fallback): the plugins the pipeline runs read them through their system

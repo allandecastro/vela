@@ -711,7 +711,7 @@ internal static class AddCommand
         }
 
         AddTestSources.SourceClass api = matches[0];
-        AddTestSources.IsCustomApi(api, out string? requestType);
+        AddTestSources.IsCustomApi(api, out string? requestType, out string? responseType);
         string? uniqueName = AddTestSources.CustomApiUniqueName(api);
         if (uniqueName is null)
         {
@@ -741,7 +741,7 @@ internal static class AddCommand
             return ReportNothingToAdd(apiFullPath, $"{apiTestClass} already tests {api.Name}", json);
         }
 
-        string apiContent = AddCustomApiTestFile(apiTestNs, api.Namespace, apiTestClass, api.Name, uniqueName, requestType);
+        string apiContent = AddCustomApiTestFile(apiTestNs, api.Namespace, apiTestClass, api.Name, uniqueName, requestType, responseType);
         return WriteFile(projectDir, apiRelativePath, apiContent, force, $"Custom API test {apiTestClass} (for {api.Name})", json);
     }
 

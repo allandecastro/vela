@@ -185,9 +185,10 @@ See [Testing with Vela.Testing](testing.md).
   already, it says so and exits `0`. A file whose class it cannot find, or whose braces do not balance, is left alone
   and the command exits `2`. `--force` still overwrites the file with a new class.
 - **Custom API test** (`--kind customapi`, `<Class>Tests`). It finds the class named `<Name>` or `<Name>CustomApi`,
-  or the one registering `<prefix>_<Name>`, and takes its unique name and request type from the source. It checks
-  the registered unique name and that every declared output parameter is set, with a `WithInputParameter(...)`
-  example for the inputs. `--prefix` is needed only when the unique name cannot be read from the source: the test
+  or the one registering `<prefix>_<Name>`, and takes its unique name and request and response types from the
+  source. It checks the registered unique name and that every declared output parameter is set, with an example for
+  the inputs. For a typed Custom API (`CustomApiBase<TRequest, TResponse>`) it builds the typed request and reads
+  the typed response (`.ToResponse<TResponse>()`). `--prefix` is needed only when the unique name cannot be read from the source: the test
   then asserts `<prefix>_<Name>`, and without `--prefix` the command exits `2`. When the test class exists already
   it has these tests, so there is nothing to add: the command says so and exits `0` (`2` when the file has no such
   class).

@@ -85,6 +85,60 @@ public sealed class MessageServiceTests
 
     // ---- Language resolution ----------------------------------------------------------------------
 
+    // #700: GetMessage caches the user's language across executions for LanguageCacheDuration (5 minutes by
+    // default), so a run does not query usersettings each time; a changed setting applies once it expires.
+    [Fact]
+    public void The_users_language_is_cached_across_executions_for_five_minutes()
+    {
+        DateTime now = new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc);
+        PluginCacheService cache = PluginCacheService.OnClock(() => now);
+        Entity settings = UserSettings(1036);
+        InMemoryOrganizationService crm = new InMemoryOrganizationService().Seed(settings);
+
+        Assert.Equal("Bonjour", Execution(crm, cache).GetMessage("GREETING"));
+        crm.Update(new Entity("usersettings", settings.Id) { ["uilanguageid"] = 1033 });
+
+        now = now.AddMinutes(4);
+        Assert.Equal("Bonjour", Execution(crm, cache).GetMessage("GREETING"));
+        Assert.True(Execution(crm, cache).TryGetMessage("GREETING", out string? cached));
+        Assert.Equal("Bonjour", cached);
+
+        now = now.AddMinutes(2);
+        Assert.Equal("Hello", Execution(crm, cache).GetMessage("GREETING"));
+    }
+
+    [Fact]
+    public void Without_a_language_cache_duration_each_execution_reads_the_users_language()
+    {
+        PluginCacheService cache = new PluginCacheService();
+        Entity settings = UserSettings(1036);
+        InMemoryOrganizationService crm = new InMemoryOrganizationService().Seed(settings);
+
+        MessageService first = Execution(crm, cache);
+        Assert.Equal(TimeSpan.FromMinutes(5), first.LanguageCacheDuration);
+        first.LanguageCacheDuration = null;
+        Assert.Equal("Bonjour", first.GetMessage("GREETING"));
+        crm.Update(new Entity("usersettings", settings.Id) { ["uilanguageid"] = 1033 });
+
+        MessageService second = Execution(crm, cache);
+        second.LanguageCacheDuration = null;
+        Assert.Equal("Hello", second.GetMessage("GREETING"));
+    }
+
+    private static MessageService Execution(InMemoryOrganizationService crm, PluginCacheService cache)
+    {
+        ILocalPluginContext ctx = new PluginContextBuilder()
+            .WithSystemService(crm)
+            .WithInitiatingUserId(User)
+            .WithOrganizationId(Org)
+            .Build();
+        MessageService service = new MessageService(ctx, cache);
+        service.AddSource(new DictionaryMessageSource()
+            .Add(1033, "GREETING", "Hello")
+            .Add(1036, "GREETING", "Bonjour"));
+        return service;
+    }
+
     [Fact]
     public void Resolves_the_message_in_the_users_language()
     {
