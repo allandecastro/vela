@@ -26,7 +26,7 @@ vela plan --packages-dir ./artifacts --solution ZavaSales --interactive
 | `vela apply` | Make those changes. Asks for confirmation on a terminal; needs `--auto-approve` in a script. | [Plan and apply](plan-apply.md) |
 | `vela inspect` | Show the registrations in your packages next to the live ones. Read-only. | [Plan and apply](plan-apply.md) |
 | `vela solution show <uniquename>` | Print the publisher prefix of a solution. Read-only. | [Below](#print-a-solutions-publisher-prefix-vela-solution-show) |
-| `vela table show <table>` | List what already runs on a table: the steps of every assembly, their images, and the columns a write cannot set. Read-only. | [Below](#list-what-runs-on-a-table-vela-table-show) |
+| `vela table show <table>` | List what already runs on a table: the steps of every assembly, their images, and the columns an update cannot set. Read-only. | [Below](#list-what-runs-on-a-table-vela-table-show) |
 | `vela logs` (alias `trace`) | Read the Plug-in Trace Log, or failed system jobs with `--jobs`. Read-only. | [Below](#reading-execution-logs-vela-logs) |
 | `vela sign` | Sign a plugin package (needed for managed-identity plugins). | [Signing](signing.md) |
 | `vela logout` | Remove the cached interactive-login token and the remembered Dataverse URL. | [Authentication](../configuration/authentication.md#interactive-browser-login) |
@@ -129,14 +129,14 @@ from any assembly, not only yours:
 
 - **Steps**:
   - the steps registered on the table by any plugin assembly or service endpoint (a webhook, Azure Service Bus);
-  - the steps registered without a table on one of the table's messages, marked `all tables`, since they run for
-    every table of that message.
-  
-  Each step shows its message, stage, mode, rank, filtering columns, handler, assembly, state and images.
-  Steps the platform marks hidden (`ishidden`, the platform's own steps, which the Plugin Registration Tool hides
-  too) are counted, not listed.
-- **Columns**: those not valid for update, and the computed ones (calculated, rollup, formula, prompt), which a step
-  should not plan to write.
+  - the steps registered without a table on one of the table's messages or on `Associate` / `Disassociate`,
+    marked `all tables`, since they run for every table of that message.
+
+  Each step shows its message, stage, mode, rank, filtering columns, handler (the endpoint's name for a service
+  endpoint), assembly, state and images. Steps marked hidden (`ishidden`, the platform's own) are counted, not
+  listed: those on the table and those on all tables apart.
+- **Columns**: those an update cannot set (not valid for update), and the computed ones (calculated, rollup,
+  formula, prompt), which a step should not plan to write.
 
 ```bash
 vela table show account -i

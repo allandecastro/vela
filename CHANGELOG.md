@@ -102,9 +102,11 @@ All notable changes to Vela are documented here. The format is based on
   (#773):
   - the steps of every assembly and service endpoint registered on it, with their message, stage, mode, rank,
     filtering columns, handler, state and images;
-  - the steps registered without a table on its messages, marked as running on all tables;
-  - the columns a write cannot set (not valid for update, calculated, rollup, formula, prompt).
-  
+  - the steps registered without a table on its messages and on Associate / Disassociate, marked as running on all
+    tables;
+  - the columns an update cannot set (not valid for update), and the computed ones (calculated, rollup, formula,
+    prompt).
+
   Hidden platform steps are counted, not listed. `--json` writes the new `table` document.
 - `vela add customapi` generates a Custom API ready to call (#778): `--description` sets its description (else a
   TODO), `--display-name` its display name (default: the words of the name, `GetMyThings` gives "Get my things"),

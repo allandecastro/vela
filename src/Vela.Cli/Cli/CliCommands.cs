@@ -328,7 +328,7 @@ internal static class CliCommands
                 "vela init --name ZavaSales --prefix Zava --publisher-prefix \"$(vela solution show ZavaSales -i)\"",
                 "vela add customapi ApproveOrder --prefix \"$(vela solution show ZavaSales -i)\"",
             ]),
-        new("table", "List what already runs on a table: steps of every assembly, their images, read-only columns (read-only).",
+        new("table", "List what already runs on a table: steps of every assembly, their images, columns an update cannot set (read-only).",
             ["vela table show <table> [--json] [--out <file>] [connection options]"],
             [
                 ("Output", [Environment, Out, Json, Verbose]),
@@ -337,8 +337,8 @@ internal static class CliCommands
             ],
             Notes:
             [
-                "Lists the steps registered on the table by any assembly or service endpoint, with their stage, mode, rank, filtering columns and images, and the steps registered without a table on the table's messages (they run for every table). Hidden platform steps are counted, not listed.",
-                "Columns: those not valid for update, and the computed ones (calculated, rollup, formula, prompt), which a step should not plan to write.",
+                "Lists the steps registered on the table by any assembly or service endpoint, with their stage, mode, rank, filtering columns and images, and the steps registered without a table on the table's messages and on Associate / Disassociate (they run for every table). Steps marked hidden (the platform's own) are counted, not listed.",
+                "Columns: those an update cannot set (not valid for update), and the computed ones (calculated, rollup, formula, prompt), which a step should not plan to write.",
                 "Cloud flows, classic workflows and business rules are not listed yet.",
             ],
             ExitCodes: [Exit(CliExitCodes.ExitSuccess), InvalidArguments, Exit(CliExitCodes.ExitError, "the table could not be read (for example, no such table)"), ConnectionFailure],

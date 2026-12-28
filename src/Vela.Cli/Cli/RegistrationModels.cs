@@ -223,7 +223,7 @@ public sealed record CustomApiApplyDefinition(string PluginTypeName, string Uniq
 public sealed record CustomApiParameterApplyDefinition(string Name, bool IsOptional, string? ParameterTypeName, bool IsCollection, string? LogicalEntityName, string UniqueName = "", string Description = "");
 
 /// <summary>The document of <c>vela table show</c> (vela#773): what already runs on a table in an environment.</summary>
-public sealed record TableDocument(string Table, string? Environment, TableStep[] Steps, int HiddenSteps, TableColumns Columns)
+public sealed record TableDocument(string Table, string? Environment, TableStep[] Steps, int HiddenSteps, int HiddenAllTablesSteps, TableColumns Columns)
 {
     [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
     public int SchemaVersion { get; init; } = MachineOutput.SchemaVersion;
@@ -236,7 +236,7 @@ public sealed record TableStep(string Name, string Message, int Stage, string St
 /// <summary>An image of a step: its alias, <c>pre</c>, <c>post</c> or <c>both</c>, and its columns (empty: all).</summary>
 public sealed record TableStepImage(string Alias, string Type, string[] Attributes);
 
-/// <summary>The columns a write cannot set: not valid for update, and computed (calculated, rollup, formula, prompt).</summary>
+/// <summary>The columns an update cannot set (not valid for update), and the computed ones (calculated, rollup, formula, prompt).</summary>
 public sealed record TableColumns(string[] NotValidForUpdate, TableComputedColumn[] Computed);
 
 public sealed record TableComputedColumn(string Name, string Kind);

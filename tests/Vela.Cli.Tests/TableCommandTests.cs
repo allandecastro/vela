@@ -36,11 +36,16 @@ public class TableInventoryReaderTests
         {
             "sdkmessagefilter" => FakeOrgService.Collection(Aliased(new Entity("sdkmessagefilter", Guid.NewGuid()), "msg.name", "Update"), Aliased(new Entity("sdkmessagefilter", Guid.NewGuid()), "msg.name", "Create")),
             "sdkmessageprocessingstep" when q.Criteria.Conditions.Any(c => c.AttributeName == "sdkmessagefilterid" && c.Operator == ConditionOperator.Null) =>
-                FakeOrgService.Collection(Step(AllTablesStep, "Create", 10, 0, 2, "Any table validation", hidden: false, managed: true, type: ("Contoso.Validate", "Contoso.Plugins"))),
+                FakeOrgService.Collection(
+                    Step(AllTablesStep, "Create", 10, 0, 2, "Any table validation", hidden: false, managed: true, type: ("Contoso.Validate", "Contoso.Plugins")),
+                    Step(Guid.NewGuid(), "Associate", 40, 1, 1, "Sync any association", hidden: false, managed: true, type: ("Contoso.Sync", "Contoso.Plugins")),
+                    Step(Guid.NewGuid(), "Create", 30, 0, 0, "Platform any table", hidden: true, managed: true, type: null),
+                    Step(Guid.NewGuid(), "Update", 30, 0, 0, "Platform any table update", hidden: true, managed: true, type: null)),
             "sdkmessageprocessingstep" => FakeOrgService.Collection(
                 Step(VisibleStep, "Update", 20, 0, 10, "Stamp region", hidden: false, managed: false, type: ("Zava.RegionStamp", "Zava.Plugins"), filtering: "address1_country,address1_city", enabled: true),
                 Step(HiddenStep, "Update", 30, 0, 0, "Platform core", hidden: true, managed: true, type: null),
-                Step(WebhookStep, "Create", 40, 1, 1, "Notify ERP", hidden: false, managed: false, type: null, handler: new EntityReference("serviceendpoint", Guid.NewGuid()) { Name = "ERP hook" }, enabled: false)),
+                // Like the platform: a service endpoint step also carries the relay plugin type (seen live).
+                Step(WebhookStep, "Create", 40, 1, 1, "Notify ERP", hidden: false, managed: false, type: ("Microsoft.Crm.ServiceBus.ServiceBusPlugin", "Microsoft.Crm.ServiceBus"), handler: new EntityReference("serviceendpoint", Guid.NewGuid()) { Name = "ERP hook" }, enabled: false)),
             "sdkmessageprocessingstepimage" => FakeOrgService.Collection(
                 new Entity("sdkmessageprocessingstepimage", Guid.NewGuid())
                 {
@@ -63,22 +68,25 @@ public class TableInventoryReaderTests
 
         Assert.Equal("account", document.Table);
         Assert.Equal(1, document.HiddenSteps);
-        Assert.Equal(new[] { "Create/10/Any table validation", "Create/40/Notify ERP", "Update/20/Stamp region" }, document.Steps.Select(s => $"{s.Message}/{s.Stage}/{s.Name}"));
+        Assert.Equal(2, document.HiddenAllTablesSteps); // review of #803: counted apart from the table's own
+        Assert.Equal(new[] { "Associate/40/Sync any association", "Create/10/Any table validation", "Create/40/Notify ERP", "Update/20/Stamp region" }, document.Steps.Select(s => $"{s.Message}/{s.Stage}/{s.Name}"));
+        Assert.True(document.Steps[0].AllTables);
 
-        TableStep validation = document.Steps[0];
+        TableStep validation = document.Steps[1];
         Assert.True(validation.AllTables);
         Assert.Equal("PreValidation", validation.StageName);
         Assert.True(validation.Managed);
         Assert.Equal("Contoso.Plugins", validation.Assembly);
 
-        TableStep webhook = document.Steps[1];
+        // Review of #803: the endpoint is named, not the platform's relay plugin.
+        TableStep webhook = document.Steps[2];
         Assert.False(webhook.Enabled);
         Assert.Equal("async", webhook.Mode);
         Assert.Equal("serviceendpoint", webhook.HandlerType);
         Assert.Equal("ERP hook", webhook.Handler);
         Assert.Null(webhook.Assembly);
 
-        TableStep stamp = document.Steps[2];
+        TableStep stamp = document.Steps[3];
         Assert.False(stamp.AllTables);
         Assert.Equal("sync", stamp.Mode);
         Assert.Equal(10, stamp.Rank);
@@ -92,9 +100,28 @@ public class TableInventoryReaderTests
         QueryExpression imageQuery = service.Queries.Single(q => q.EntityName == "sdkmessageprocessingstepimage");
         Assert.DoesNotContain(HiddenStep, imageQuery.Criteria.Conditions.Single().Values.Cast<Guid>());
         QueryExpression unfiltered = service.Queries.Single(q => q.EntityName == "sdkmessageprocessingstep" && q.Criteria.Conditions.Any(c => c.Operator == ConditionOperator.Null));
-        Assert.Equal(new object[] { "Create", "Update" }, unfiltered.LinkEntities.Single(l => l.EntityAlias == "msg").LinkCriteria.Conditions.Single().Values);
+        // Review of #803: Associate / Disassociate have no table filter, so their unfiltered steps are read too.
+        Assert.Equal(new object[] { "Associate", "Create", "Disassociate", "Update" }, unfiltered.LinkEntities.Single(l => l.EntityAlias == "msg").LinkCriteria.Conditions.Single().Values);
         QueryExpression filtered = service.Queries.First(q => q.EntityName == "sdkmessageprocessingstep");
         Assert.Equal("account", filtered.LinkEntities.Single(l => l.EntityAlias == "filter").LinkCriteria.Conditions.Single().Values.Single());
+    }
+
+    // Review of #803: one In condition with thousands of step ids exceeds the server's limit; read in chunks.
+    [Fact]
+    public void Images_are_read_in_chunks_of_step_ids()
+    {
+        FakeOrgService service = Org();
+        Entity[] many = Enumerable.Range(0, TableInventoryReader.ImageQueryChunk + 3)
+            .Select(i => Step(Guid.NewGuid(), "Update", 40, 0, i, "S" + i, hidden: false, managed: false, type: ("T", "A")))
+            .ToArray();
+        Func<QueryExpression, EntityCollection> inner = service.OnRetrieveMultiple;
+        service.OnRetrieveMultiple = q => q.EntityName == "sdkmessageprocessingstep" && !q.Criteria.Conditions.Any() ? FakeOrgService.Collection(many) : inner(q);
+
+        TableInventoryReader.Read(service, "account", null);
+
+        int[] sizes = service.Queries.Where(q => q.EntityName == "sdkmessageprocessingstepimage").Select(q => q.Criteria.Conditions.Single().Values.Count).ToArray();
+        // 503 table steps and the 2 visible steps of the unfiltered read: 505 ids, in chunks of 500 and 5.
+        Assert.Equal(new[] { TableInventoryReader.ImageQueryChunk, 5 }, sizes);
     }
 
     [Fact]
@@ -192,17 +219,39 @@ public class TableCommandTests
         using JsonDocument json = JsonDocument.Parse(stdout);
         Assert.Equal(1, json.RootElement.GetProperty("schemaVersion").GetInt32());
         Assert.Equal("account", json.RootElement.GetProperty("table").GetString());
-        Assert.Equal(3, json.RootElement.GetProperty("steps").GetArrayLength());
+        Assert.Equal(4, json.RootElement.GetProperty("steps").GetArrayLength());
         Assert.Equal(1, json.RootElement.GetProperty("hiddenSteps").GetInt32());
+        Assert.Equal(2, json.RootElement.GetProperty("hiddenAllTablesSteps").GetInt32());
 
         (exit, stdout, _) = Run(["show", "account", "--url", "https://x.crm.dynamics.com"]);
         Assert.Equal(ExitSuccess, exit);
-        Assert.Contains("Steps (3, plus 1 hidden platform steps):", stdout);
+        Assert.Contains("Steps (4; hidden platform steps not listed: 1 on the table, 2 on all tables):", stdout);
         Assert.Contains("Create PreValidation sync rank 2 (all tables, managed)", stdout);
         Assert.Contains("Create PostOperation async rank 1 (disabled)", stdout);
         Assert.Contains("handler: serviceendpoint ERP hook", stdout);
+        Assert.DoesNotContain("ServiceBusPlugin", stdout);
         Assert.Contains("Update PreOperation sync rank 10 on address1_city, address1_country", stdout);
         Assert.Contains("image PreImage (pre): address1_country, name", stdout);
+    }
+
+    // Review of #803: --out writes the document instead of stdout, as inspect does.
+    [Fact]
+    public void Out_writes_the_document_and_nothing_on_stdout()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "vela-table-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            (int exit, string stdout, _) = Run(["show", "account", "--url", "https://x.crm.dynamics.com", "--out", file]);
+
+            Assert.Equal(ExitSuccess, exit);
+            Assert.Equal(string.Empty, stdout);
+            using JsonDocument json = JsonDocument.Parse(File.ReadAllText(file));
+            Assert.Equal("account", json.RootElement.GetProperty("table").GetString());
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     [Theory]
@@ -218,7 +267,7 @@ public class TableCommandTests
     }
 
     [Fact]
-    public void An_unknown_table_exits_1_with_its_name()
+    public void An_unknown_table_exits_4_with_its_name()
     {
         (int exit, _, string stderr) = Run(["show", "nosuchtable", "--url", "https://x.crm.dynamics.com"]);
 

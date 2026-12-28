@@ -149,8 +149,10 @@ them against `operations[]` by `kind` and `type` when you need more.
 
 `vela table show <table> --json` (or `--out <file>`) writes what runs on the table. `stage` is the number (10, 20,
 40...) and `stageName` its name; `mode` is `sync` or `async`; `allTables` marks a step registered without a table;
-`handlerType` is the event handler's table (`plugintype`, `serviceendpoint`...); an image's `attributes` is empty
-when it holds every column.
+`handlerType` is the event handler's table (`plugintype`, `serviceendpoint`...), and `handler` the plugin type or,
+for a service endpoint, the endpoint's name (`assembly` is then absent); an image's `attributes` is empty when it
+holds every column. `hiddenSteps` counts the hidden steps on the table, `hiddenAllTablesSteps` those registered
+without a table.
 
 ```json
 {
@@ -167,7 +169,8 @@ when it holds every column.
       "images": [ { "alias": "PreImage", "type": "pre", "attributes": ["address1_country"] } ]
     }
   ],
-  "hiddenSteps": 143,
+  "hiddenSteps": 50,
+  "hiddenAllTablesSteps": 93,
   "columns": {
     "notValidForUpdate": ["createdon", "openrevenue"],
     "computed": [ { "name": "openrevenue", "kind": "rollup" } ]

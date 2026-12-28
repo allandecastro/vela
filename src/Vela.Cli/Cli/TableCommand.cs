@@ -102,6 +102,7 @@ internal static class TableCommand
         if (json || outPath is not null)
         {
             string output = JsonSerializer.Serialize(document, jsonOptions);
+            // --out writes the document instead of stdout, as inspect does: nothing else on stdout.
             if (outPath is not null)
             {
                 WriteOutput(outPath, output, "Table inventory");
@@ -111,10 +112,7 @@ internal static class TableCommand
                 Console.WriteLine(output);
             }
 
-            if (json)
-            {
-                return ExitSuccess;
-            }
+            return ExitSuccess;
         }
 
         WriteHuman(document, Console.Out);
@@ -125,7 +123,7 @@ internal static class TableCommand
     {
         writer.WriteLine($"Table {document.Table}{(document.Environment is { } env ? $" in {env}" : string.Empty)}");
         writer.WriteLine();
-        writer.WriteLine($"Steps ({document.Steps.Length}, plus {document.HiddenSteps} hidden platform steps):");
+        writer.WriteLine($"Steps ({document.Steps.Length}; hidden platform steps not listed: {document.HiddenSteps} on the table, {document.HiddenAllTablesSteps} on all tables):");
         if (document.Steps.Length == 0)
         {
             writer.WriteLine("  (none)");
@@ -166,7 +164,7 @@ internal static class TableCommand
         }
 
         writer.WriteLine();
-        writer.WriteLine($"Columns not valid for update ({document.Columns.NotValidForUpdate.Length}): {(document.Columns.NotValidForUpdate.Length > 0 ? string.Join(", ", document.Columns.NotValidForUpdate) : "(none)")}");
+        writer.WriteLine($"Columns an update cannot set ({document.Columns.NotValidForUpdate.Length}): {(document.Columns.NotValidForUpdate.Length > 0 ? string.Join(", ", document.Columns.NotValidForUpdate) : "(none)")}");
         writer.WriteLine($"Computed columns ({document.Columns.Computed.Length}): {(document.Columns.Computed.Length > 0 ? string.Join(", ", document.Columns.Computed.Select(c => $"{c.Name} ({c.Kind})")) : "(none)")}");
     }
 }

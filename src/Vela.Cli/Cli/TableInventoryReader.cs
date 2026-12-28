@@ -27,8 +27,9 @@ internal static class TableInventoryReader
         List<(Entity Row, bool AllTables)> rows = service.RetrieveAll(StepQuery(table, filtered: true)).Select(r => (r, false)).ToList();
 
         // A step registered without a table (no message filter) runs for every table the message applies to: the
-        // unfiltered steps of the messages this table has a filter for.
-        string[] messages = MessagesOf(service, table);
+        // unfiltered steps of the messages this table has a filter for, and of Associate / Disassociate, whose only
+        // filter has no table (they run for every relationship).
+        string[] messages = MessagesOf(service, table).Union(RelationshipMessages, StringComparer.Ordinal).OrderBy(m => m, StringComparer.Ordinal).ToArray();
         if (messages.Length > 0)
         {
             QueryExpression unfiltered = StepQuery(table, filtered: false);
@@ -36,8 +37,9 @@ internal static class TableInventoryReader
             rows.AddRange(service.RetrieveAll(unfiltered).Select(r => (r, true)));
         }
 
-        // Hidden steps are the platform's own (the Plugin Registration Tool hides them too): counted, not listed.
-        List<(Entity Row, bool AllTables)> visible = rows.Where(r => r.Row.GetAttributeValue<BooleanManagedProperty>("ishidden")?.Value != true).ToList();
+        // Steps marked hidden (ishidden), the platform's own: counted, not listed.
+        static bool Hidden(Entity row) => row.GetAttributeValue<BooleanManagedProperty>("ishidden")?.Value == true;
+        List<(Entity Row, bool AllTables)> visible = rows.Where(r => !Hidden(r.Row)).ToList();
         Dictionary<Guid, List<TableStepImage>> images = ImagesOf(service, visible.Select(r => r.Row.Id).ToArray());
 
         TableStep[] steps = visible
@@ -49,8 +51,13 @@ internal static class TableInventoryReader
             .ThenBy(s => s.Name, StringComparer.Ordinal)
             .ToArray();
 
-        return new TableDocument(table, environment, steps, rows.Count - visible.Count, Columns(metadata));
+        return new TableDocument(table, environment, steps, rows.Count(r => !r.AllTables && Hidden(r.Row)), rows.Count(r => r.AllTables && Hidden(r.Row)), Columns(metadata));
     }
+
+    private static readonly string[] RelationshipMessages = ["Associate", "Disassociate"];
+
+    // The step ids of one image query: an In condition with thousands of values would exceed the server's limit.
+    internal const int ImageQueryChunk = 500;
 
     private static QueryExpression StepQuery(string table, bool filtered)
     {
@@ -109,8 +116,12 @@ internal static class TableInventoryReader
         {
             ColumnSet = new ColumnSet("sdkmessageprocessingstepid", "name", "entityalias", "imagetype", "attributes"),
         };
-        query.Criteria.AddCondition("sdkmessageprocessingstepid", ConditionOperator.In, stepIds.Cast<object>().ToArray());
-        foreach (Entity row in service.RetrieveAll(query))
+        foreach (Entity row in Chunks(stepIds).SelectMany(chunk =>
+        {
+            QueryExpression page = new(query.EntityName) { ColumnSet = query.ColumnSet };
+            page.Criteria.AddCondition("sdkmessageprocessingstepid", ConditionOperator.In, chunk.Cast<object>().ToArray());
+            return service.RetrieveAll(page);
+        }))
         {
             Guid stepId = row.GetAttributeValue<EntityReference>("sdkmessageprocessingstepid")?.Id ?? Guid.Empty;
             if (!images.TryGetValue(stepId, out List<TableStepImage>? list))
@@ -132,10 +143,22 @@ internal static class TableInventoryReader
         return images;
     }
 
+    private static IEnumerable<Guid[]> Chunks(Guid[] ids)
+    {
+        for (int i = 0; i < ids.Length; i += ImageQueryChunk)
+        {
+            yield return ids.Skip(i).Take(ImageQueryChunk).ToArray();
+        }
+    }
+
     private static TableStep ToStep(Entity row, bool allTables, List<TableStepImage> images)
     {
         int stage = row.GetAttributeValue<OptionSetValue>("stage")?.Value ?? 0;
         EntityReference? handler = row.GetAttributeValue<EntityReference>("eventhandler");
+
+        // A service endpoint step (webhook, Service Bus, Event Hub) also carries a plugin type, the platform's relay
+        // (Microsoft.Crm.ServiceBus.ServiceBusPlugin, seen live): name the endpoint instead.
+        bool plugin = handler is null || handler.LogicalName == "plugintype";
         return new TableStep(
             Name: row.GetAttributeValue<string>("name") ?? string.Empty,
             Message: JsonReaderAliased(row, "msg.name") ?? string.Empty,
@@ -147,8 +170,8 @@ internal static class TableInventoryReader
             AllTables: allTables,
             FilteringAttributes: Split(row.GetAttributeValue<string>("filteringattributes")),
             HandlerType: handler?.LogicalName ?? string.Empty,
-            Handler: JsonReaderAliased(row, "type.typename") ?? handler?.Name,
-            Assembly: JsonReaderAliased(row, "type.assemblyname"),
+            Handler: plugin ? JsonReaderAliased(row, "type.typename") ?? handler?.Name : handler!.Name,
+            Assembly: plugin ? JsonReaderAliased(row, "type.assemblyname") : null,
             Managed: row.GetAttributeValue<bool?>("ismanaged") ?? false,
             Images: images.ToArray());
     }
