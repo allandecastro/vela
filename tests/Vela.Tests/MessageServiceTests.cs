@@ -107,6 +107,21 @@ public sealed class MessageServiceTests
         Assert.Equal("Hello", Execution(crm, cache).GetMessage("GREETING"));
     }
 
+    // #794 review: the cache holds the user's own setting only; the fallback (organization, then the service's
+    // DefaultLanguageCode) is applied per service, so two plugins with different defaults do not share a language.
+    [Fact]
+    public void The_language_cache_does_not_hold_another_services_default_language()
+    {
+        PluginCacheService cache = new PluginCacheService();
+        InMemoryOrganizationService crm = new InMemoryOrganizationService();
+
+        MessageService french = Execution(crm, cache);
+        french.DefaultLanguageCode = 1036;
+        Assert.Equal("Bonjour", french.GetMessage("GREETING"));
+
+        Assert.Equal("Hello", Execution(crm, cache).GetMessage("GREETING"));
+    }
+
     [Fact]
     public void Without_a_language_cache_duration_each_execution_reads_the_users_language()
     {

@@ -25,12 +25,16 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (Framework, breaking)
+
+- `GetMessage` and `TryGetMessage` cache the user's UI language setting and the organization's language across
+  executions for 5 minutes (`MessageService.LanguageCacheDuration`), so a run no longer queries `usersettings` each
+  time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
+  between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
+  execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
+
 ### Changed (Framework)
 
-- `GetMessage` and `TryGetMessage` cache the user's and the organization's language across executions for 5 minutes
-  (`MessageService.LanguageCacheDuration`; `null` reads them once per execution), so a run no longer queries
-  `usersettings` each time. A user's new UI language applies within that time. See
-  [Language resolution](docs/guides/localization.md#language-resolution) (#700).
 - The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
   among the contexts a handler may take. VELA016's says to give each image-capturing step its own handler and to
   share the logic through a method or a service. Taking `ILocalPluginContext` does not avoid VELA016, and

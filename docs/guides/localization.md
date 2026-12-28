@@ -145,10 +145,18 @@ if (ctx.TryGetMessage("ERR_REQUIRED", out string? optional, "name"))
 
 The dictionary source needs no caching. The Dataverse table and RESX sources read their data once and, by default,
 memoize it for the execution; pass `cacheFor` to reuse it **across executions** for that duration through the
-built-in [`IPluginCacheService`](caching.md). `GetMessage` and `TryGetMessage` cache the user's and the
-organization's language across executions for `MessageService.LanguageCacheDuration`, 5 minutes by default, keyed by
-organization and user; set it to `null` to read them once per execution. `ResolveUserLanguageCode(cacheFor)` and
-`ResolveOrganizationLanguageCode(cacheFor)` take their own duration (none: once per execution). Cross-execution caching is best-effort: it lasts only as long as the
+built-in [`IPluginCacheService`](caching.md). `GetMessage` and `TryGetMessage` cache the user's UI language setting
+and the organization's language across executions for `MessageService.LanguageCacheDuration`, 5 minutes by default,
+keyed by organization and user. The fallback to `DefaultLanguageCode` is not cached. To read them once per execution
+instead, set the duration to `null` where the plug-in adds its message sources (the service is created per execution,
+and the property is on the default `MessageService`, not on `IMessageService`):
+
+```csharp
+((MessageService)context.GetRequiredService<IMessageService>()).LanguageCacheDuration = null;
+```
+
+`ResolveUserLanguageCode(cacheFor)` and `ResolveOrganizationLanguageCode(cacheFor)` take their own duration (none:
+once per execution) and share those cache entries: a first call with a longer duration keeps the entry that long. Cross-execution caching is best-effort: it lasts only as long as the
 sandbox worker process, so treat it as a performance optimization, not a guarantee (see
 [Scope and lifetime](caching.md#scope-and-lifetime)).
 
@@ -160,7 +168,9 @@ A plugin test with `PluginPipeline` runs the assembly's registrar too, so the pr
 [!code-csharp[](../samples/Vela.DocSamples/LocalizationSample.cs#test)]
 
 The pipeline keeps its plug-in cache across its executions, so a test that changes the user's `usersettings` between
-two executions moves the pipeline's clock past the language cache (`WithClock`, see [Caching](caching.md)).
+two executions of one pipeline sees the first language for 5 minutes. Give the pipeline a clock you can move before
+the first execution (`WithClock(() => now)`) and move it past 5 minutes, or set `LanguageCacheDuration` to `null` in
+the plug-in under test.
 
 To test a Dataverse table source, seed its label rows the same way (and an `organization` row with a
 `languagecode` to exercise the organization fallback): the plugins the pipeline runs read them through their system
