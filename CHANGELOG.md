@@ -27,6 +27,11 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Changed (Framework, breaking)
 
+- The test harness's `Upsert` no longer drops the related records of its `Target` (`RelatedEntities`). An upsert that
+  creates its record runs them as a deep insert. An `Update`, `UpdateMultiple`, or upsert that matches a record now
+  throws `NotSupportedException` when its `Target` carries related rows, instead of ignoring them: the harness does not
+  run a deep update. A test that sends such an update now fails; update the related records with their own requests.
+  An empty related collection is still accepted. See [Limitations](docs/reference/limitations.md) (#790).
 - `GetMessage` and `TryGetMessage` cache the user's UI language setting and the organization's language across
   executions for 5 minutes (`MessageService.LanguageCacheDuration`), so a run no longer queries `usersettings` each
   time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
