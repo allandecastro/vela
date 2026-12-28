@@ -306,22 +306,50 @@ namespace Vela.Testing
                 }
 
                 Entity parent = parents[i];
-                FakePluginExecutionContext main = MainStageContext(_frames.Peek(), PluginMessages.Create, parent.LogicalName, ids[i],
-                    () => new ParameterCollection { ["Target"] = parent });
+                FakePluginExecutionContext main = ParentMainContext(parent, ids[i], parents.Length);
                 _store.CreateRelatedEntities(
                     related[i],
                     parent.LogicalName,
                     ids[i],
-                    child =>
+                    child => NestedUnder(main, () => ExecuteCreate(child)),
+                    link => NestedUnder<object?>(main, () =>
                     {
-                        _nestUnder = main;
-                        return ExecuteCreate(child);
-                    },
-                    link =>
-                    {
-                        _nestUnder = main;
                         ExecuteUpdate(link);
-                    });
+                        return null;
+                    }));
+            }
+        }
+
+        // The parent's main operation, as the children see it: it names the created record. A single Create's stage-30
+        // context may exist already (created for the PreOperation steps, before the id was known): it gets the id. Each
+        // row of a CreateMultiple gets its own.
+        private FakePluginExecutionContext ParentMainContext(Entity parent, Guid id, int rows)
+        {
+            OperationFrame frame = _frames.Peek();
+            if (rows > 1)
+            {
+                return PlatformContext(PluginMessages.Create, PluginStages.MainOperation, parent.LogicalName, id, _sharedVariables,
+                    frame.ParentContext ?? (_contextStack.Count > 0 ? _contextStack.Peek() : null),
+                    new ParameterCollection { ["Target"] = parent });
+            }
+
+            FakePluginExecutionContext main = MainStageContext(frame, PluginMessages.Create, parent.LogicalName, id, () => new ParameterCollection { ["Target"] = parent });
+            main.PrimaryEntityId = id;
+            return main;
+        }
+
+        // Runs a platform operation nested under the given main operation. The override is cleared even when the
+        // operation fails before it starts, so it never leaks into the next request.
+        private T NestedUnder<T>(FakePluginExecutionContext main, Func<T> operation)
+        {
+            _nestUnder = main;
+            try
+            {
+                return operation();
+            }
+            finally
+            {
+                _nestUnder = null;
             }
         }
 

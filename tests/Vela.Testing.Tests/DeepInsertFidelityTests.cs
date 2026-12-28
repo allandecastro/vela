@@ -39,8 +39,16 @@ namespace Vela.Testing.Tests
                 stored = row.Contains("regardingobjectid") ? " stored=set" : " stored=absent";
             }
 
+            for (IPluginExecutionContext? up = pec.ParentContext; up != null; up = up.ParentContext)
+            {
+                if (up.PrimaryEntityName == "account")
+                {
+                    DeepInsertFidelityTests.ParentIds.Enqueue(up.PrimaryEntityId);
+                }
+            }
+
             DeepInsertFidelityTests.Seen.Enqueue(
-                $"task {pec.MessageName} s{pec.Stage} d{pec.Depth} regarding={(target.Contains("regardingobjectid") ? "set" : "absent")}{stored} chain={DeepInsertFidelityTests.Chain(pec)}");
+                $"task {pec.MessageName} s{pec.Stage} d{pec.Depth} tx={pec.IsInTransaction} regarding={(target.Contains("regardingobjectid") ? "set" : "absent")}{stored} chain={DeepInsertFidelityTests.Chain(pec)}");
         }
     }
 
@@ -60,7 +68,7 @@ namespace Vela.Testing.Tests
             IPluginExecutionContext pec = ctx.PluginExecutionContext;
             Entity target = (Entity)pec.InputParameters["Target"];
             int tasks = ctx.Service.RetrieveMultiple(new QueryExpression("task")).Entities.Count;
-            DeepInsertFidelityTests.Seen.Enqueue($"account Create s{pec.Stage} d{pec.Depth} related={target.RelatedEntities.Count} tasks={tasks}");
+            DeepInsertFidelityTests.Seen.Enqueue($"account Create s{pec.Stage} d{pec.Depth} related={target.RelatedEntities.Count} tasks={tasks} chain={DeepInsertFidelityTests.Chain(pec)}");
         }
     }
 
@@ -106,10 +114,30 @@ namespace Vela.Testing.Tests
         }
     }
 
+    // A parent PreValidation step that adds a null grandchild under the first child, so the child's own copy fails.
+    public sealed class DeepInsertNullGrandchild : EntityPluginBase<FakeAccount>
+    {
+        public DeepInsertNullGrandchild(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps() =>
+            RegisterStep().OnCreate().PreValidation().Sync().FilterOn(a => a.Name).Handle(Add);
+
+        private void Add(ILocalPluginContext ctx)
+        {
+            Entity target = (Entity)ctx.PluginExecutionContext.InputParameters["Target"];
+            foreach (EntityCollection children in target.RelatedEntities.Values)
+            {
+                children.Entities[0].RelatedEntities[new Relationship("task_notes")] = new EntityCollection { Entities = { null! } };
+            }
+        }
+    }
+
     [Collection(nameof(DeepInsertFidelityTests))]
     public sealed class DeepInsertFidelityTests
     {
         internal static readonly ConcurrentQueue<string> Seen = new ConcurrentQueue<string>();
+
+        internal static readonly ConcurrentQueue<Guid> ParentIds = new ConcurrentQueue<Guid>();
 
         internal static string Chain(IExecutionContext context)
         {
@@ -125,6 +153,10 @@ namespace Vela.Testing.Tests
         private static PluginPipeline DeepInsert(out Entity account)
         {
             while (Seen.TryDequeue(out _))
+            {
+            }
+
+            while (ParentIds.TryDequeue(out _))
             {
             }
 
@@ -144,20 +176,23 @@ namespace Vela.Testing.Tests
         {
             PluginPipeline pipeline = DeepInsert(out Entity account);
 
-            pipeline.Service.Create(account);
+            Guid id = pipeline.Service.Create(account);
 
+            // Copilot review of #786: the parent's main operation the children run under names the created parent.
+            Assert.Equal(new[] { id, id, id, id, id, id }, ParentIds.ToArray());
+            // Copilot review of #786: the children join the parent's transaction, PreValidation included.
             Assert.Equal(
                 new[]
                 {
-                    "account Create s10 d1 related=1 tasks=0",
-                    "account Create s20 d1 related=0 tasks=0",
-                    "account Create s40 d1 related=0 tasks=0",
-                    "task Create s10 d2 regarding=absent chain=<Create/account/s30",
-                    "task Create s20 d2 regarding=absent chain=<Create/task/s30<Create/account/s30",
-                    "task Create s40 d2 regarding=absent stored=absent chain=<Create/task/s30<Create/account/s30",
-                    "task Update s10 d2 regarding=set chain=<Create/account/s30",
-                    "task Update s20 d2 regarding=set chain=<Update/task/s30<Create/account/s30",
-                    "task Update s40 d2 regarding=set stored=set chain=<Update/task/s30<Create/account/s30",
+                    "account Create s10 d1 related=1 tasks=0 chain=",
+                    "account Create s20 d1 related=0 tasks=0 chain=<Create/account/s30",
+                    "account Create s40 d1 related=0 tasks=0 chain=<Create/account/s30",
+                    "task Create s10 d2 tx=True regarding=absent chain=<Create/account/s30",
+                    "task Create s20 d2 tx=True regarding=absent chain=<Create/task/s30<Create/account/s30",
+                    "task Create s40 d2 tx=True regarding=absent stored=absent chain=<Create/task/s30<Create/account/s30",
+                    "task Update s10 d2 tx=True regarding=set chain=<Create/account/s30",
+                    "task Update s20 d2 tx=True regarding=set chain=<Update/task/s30<Create/account/s30",
+                    "task Update s40 d2 tx=True regarding=set stored=set chain=<Update/task/s30<Create/account/s30",
                 },
                 Seen.ToArray());
         }
@@ -196,6 +231,22 @@ namespace Vela.Testing.Tests
             pipeline.Service.Create(account);
 
             Assert.Equal("account Update s10 d3 fromSandbox=True chain=<Create/task/s40<Create/task/s30<Create/account/s30", Assert.Single(Seen));
+        }
+
+        // Copilot review of #786: a deep insert whose child fails before its own operation starts leaves nothing behind:
+        // the next request is a top-level one again.
+        [Fact]
+        public void A_child_failing_before_its_operation_starts_does_not_nest_the_next_request()
+        {
+            PluginPipeline pipeline = DeepInsert(out Entity account).Register<DeepInsertNullGrandchild>();
+            Assert.ThrowsAny<Exception>(() => pipeline.Service.Create(account));
+            while (Seen.TryDequeue(out _))
+            {
+            }
+
+            pipeline.Service.Create(new FakeAccount { Name = "Next" });
+
+            Assert.Equal(new[] { "account Create s20 d1 related=0 tasks=0 chain=<Create/account/s30", "account Create s40 d1 related=0 tasks=0 chain=<Create/account/s30" }, Seen.Where(e => !e.StartsWith("account Create s10", StringComparison.Ordinal)).ToArray());
         }
 
         [Fact]

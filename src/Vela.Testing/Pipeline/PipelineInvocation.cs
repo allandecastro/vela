@@ -130,6 +130,9 @@ namespace Vela.Testing
         // Upsert main operation for the Create or Update an Upsert runs (verified live).
         public FakePluginExecutionContext? ParentContext { get; set; }
 
+        // The operation is an Upsert's inner Create or Update (it runs at the Upsert's depth), not a deep insert's child.
+        public bool Inner { get; set; }
+
         // Set when the operation's main operation is a platform Update (Assign, SetState, Merge): the Update steps'
         // stage-30 ParentContext is then this message's main operation, with these inputs (verified live for Assign
         // and Merge).
