@@ -89,7 +89,8 @@ vela plan -p ./artifacts/zava_Zava.Integrations.1.0.0.nupkg --solution ZavaInteg
 ```
 
 The CLI never reads `PROJECT.md`. `vela init` writes it once, with the solution of each package, for the people and
-agents who type these commands (see [PROJECT.md](scaffold.md#projectmd)).
+agents who type these commands (see [PROJECT.md](scaffold.md#projectmd)); `vela add project-file` writes it in an
+existing project that has none.
 
 ## Preview the changes (`vela plan`)
 

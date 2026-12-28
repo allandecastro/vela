@@ -30,6 +30,14 @@ All notable changes to Vela are documented here. The format is based on
 - Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
   hierarchy models) use ASCII punctuation instead of an em dash (#769).
 
+### Added (CLI)
+
+- **`vela add project-file`** writes `PROJECT.md` in an existing project that has none (created before it existed, set
+  up by hand, or the file was deleted), in the format `vela init` writes: every project that builds a plugin package,
+  under its `PackageId`, mapped to `--solution`, and the publisher prefix from `--prefix` or, when every package id
+  starts with the same one, from the ids. Offline, and it never overwrites an existing `PROJECT.md`. See
+  [Project file](docs/guides/add.md#project-file-add-project-file) (#774).
+
 ### Fixed (CLI)
 
 - The files `vela models` writes and the CLI's messages use ASCII punctuation: the doc comments of generated models

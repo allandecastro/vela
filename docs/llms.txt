@@ -35,7 +35,7 @@ Key facts: plugin classes are `sealed partial` with a primary constructor `(stri
 
 - [The vela CLI](https://allandecastro.github.io/vela/guides/cli-overview.md): Commands, generated help, option syntax, exit codes, proxy, solution prefix (vela solution show), execution logs (vela logs)
 - [Scaffold a solution (vela init)](https://allandecastro.github.io/vela/guides/scaffold.md): Every vela init option, the generated layout, the optional projects, samples and PROJECT.md
-- [Add a component (vela add)](https://allandecastro.github.io/vela/guides/add.md): Generate a plugin, service, Custom API or test file, or add a step to an existing plugin
+- [Add a component (vela add)](https://allandecastro.github.io/vela/guides/add.md): Generate a plugin, service, Custom API or test file, add a step to an existing plugin, or write PROJECT.md for an existing project
 - [Early-bound models (vela models)](https://allandecastro.github.io/vela/guides/models.md): Typed table, Custom API and SDK message classes, security roles, drift checks, offline generation, TypeScript form and table types (preview)
 - [Plan and apply](https://allandecastro.github.io/vela/guides/plan-apply.md): Preview then apply registrations: --solution (an unmanaged solution), secure config, batched writes, resuming a failed apply, CI usage
 - [Sign the plugin package (vela sign)](https://allandecastro.github.io/vela/guides/signing.md): Sign a plugin package for managed identity

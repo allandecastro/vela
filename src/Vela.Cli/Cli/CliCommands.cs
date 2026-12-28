@@ -217,8 +217,8 @@ internal static class CliCommands
             ExitCodes: [Exit(CliExitCodes.ExitSuccess), InvalidArguments, Exit(CliExitCodes.ExitError, "the scaffold failed (a file could not be written)")],
             Notes: ["PROJECT.md (written once, at init) records the publisher prefix and the solution of each package for people and agents. The CLI never reads it: pass the values as flags (--solution on plan/apply, --prefix on add customapi)."],
             Examples: ["vela init --name ZavaSales --prefix Zava --publisher-prefix zava --solution ZavaCore --output .", "vela init --name ZavaDemo --prefix Zava --samples"]),
-        new("add", "Add a plugin, service, Custom API, test or step to a project.",
-            ["vela add (plugin|service|customapi|test|step|form-script|ribbon-script) <Name> [options]", "vela add plugin [<Name>] --entity <ModelType> [options]", "vela add --interactive"],
+        new("add", "Add a plugin, service, Custom API, test or step to a project, or PROJECT.md to an existing one.",
+            ["vela add (plugin|service|customapi|test|step|form-script|ribbon-script) <Name> [options]", "vela add plugin [<Name>] --entity <ModelType> [options]", "vela add project-file --solution <uniquename> [--prefix <publisherprefix>]", "vela add --interactive"],
             [
                 ("Options", [
                     new("--entity", CliOptionKind.Value, "Table model type: the early-bound class (Account) or the table logical name (account), resolved to its generated model (plugin/step; optional for service and customapi).", "ModelType", ["-e"]),
@@ -232,7 +232,8 @@ internal static class CliCommands
                     new("--global", CliOptionKind.Flag, "Global (unbound) Custom API."),
                     new("--function", CliOptionKind.Flag, "Custom API is a function."),
                     new("--action", CliOptionKind.Flag, "Custom API is an action."),
-                    new("--prefix", CliOptionKind.Value, "Custom API publisher prefix: required for customapi (prompted for by the wizard); test --kind customapi needs it when the unique name cannot be read.", "prefix"),
+                    new("--prefix", CliOptionKind.Value, "Publisher prefix: required for customapi (prompted for by the wizard); test --kind customapi needs it when the unique name cannot be read; recorded by project-file.", "prefix"),
+                    new("--solution", CliOptionKind.Value, "Unique name of the solution the plugin packages deploy into (project-file).", "uniquename"),
                     new("--project", CliOptionKind.Value, "Target project (default: the single .csproj in the current folder).", "csproj", ["-p"]),
                     new("--force", CliOptionKind.Flag, "Overwrite an existing file (not step; test completes an existing class without it)."),
                     new("--interactive", CliOptionKind.Flag, "Guided wizard.", Aliases: ["-i"]),
@@ -245,6 +246,7 @@ internal static class CliCommands
                 "customapi <Name> --prefix <publisherprefix> [--entity <ModelType>] [--bound|--global] [--function|--action]: check a solution's prefix with 'vela solution show <solution> --json'.",
                 "test <Name> [--kind plugin|customapi] [--entity] [--message] [--prefix]: run inside the test project (RootNamespace ending in .Tests). An existing test class is completed with the tests of the steps it lacks.",
                 "step <PluginName> --entity <ModelType> [--message] [--handler] [--stage] [--mode] [--filtering-attributes]: edits an existing multi-step plugin.",
+                "project-file --solution <uniquename> [--prefix <publisherprefix>] [--project <dir>]: writes PROJECT.md at the solution root of an existing project, mapping every plugin package (a project referencing Microsoft.PowerApps.MSBuild.Plugin, by its PackageId) to the solution. Without --prefix, the prefix the package ids share (zava_Zava.Plugins) is used, else it is left empty. Never overwrites an existing PROJECT.md.",
                 "form-script|ribbon-script <entity> [--project <web-resources dir>] [--force]: (preview).",
                 "Each kind accepts only its own options. A Custom API is named <publisherprefix>_<Name>, with the --prefix you pass (never read from the project).",
             ],

@@ -24,18 +24,28 @@ internal static partial class ScaffoldTemplates
             packageIds.Add(options.IntegrationsPackageId);
         }
 
+        return ProjectMd(options.KnownPublisherPrefix, packageIds, options.SolutionUniqueName);
+    }
+
+    /// <summary>
+    /// <c>PROJECT.md</c> from its values: the publisher prefix (null leaves it empty with a comment), the plugin
+    /// package ids, and the solution every package deploys into (null or empty leaves each one empty with a comment).
+    /// Shared by <c>vela init</c> and <c>vela add project-file</c>, so both write the same format.
+    /// </summary>
+    public static string ProjectMd(string? publisherPrefix, IEnumerable<string> packageIds, string? solutionUniqueName)
+    {
         StringBuilder text = new();
         text.Append("---\n");
         text.Append($"schemaVersion: {ProjectMdSchemaVersion}\n");
-        text.Append(options.KnownPublisherPrefix is not { } publisherPrefix
+        text.Append(string.IsNullOrEmpty(publisherPrefix)
             ? "publisherPrefix:  # the publisher prefix of your solution: vela solution show <solution> --json\n"
             : $"publisherPrefix: {publisherPrefix}\n");
         text.Append("packages:\n");
         foreach (string packageId in packageIds)
         {
-            text.Append(string.IsNullOrEmpty(options.SolutionUniqueName)
+            text.Append(string.IsNullOrEmpty(solutionUniqueName)
                 ? $"  {packageId}:  # the unique name of the solution this package deploys into\n"
-                : $"  {packageId}: {options.SolutionUniqueName}\n");
+                : $"  {packageId}: {solutionUniqueName}\n");
         }
 
         text.Append("---\n");

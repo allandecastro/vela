@@ -106,7 +106,8 @@ front matter belongs to the team.
 
 **The CLI never reads `PROJECT.md`.** Pass its values as flags: `--solution` on [`vela plan` and
 `vela apply`](plan-apply.md), `--prefix` on [`vela add customapi`](add.md). Vela writes
-it only at `vela init`, and no command adds a package to it; `init --force` rewrites it only while it is unchanged
+it at `vela init`, or with [`vela add project-file`](add.md#project-file-add-project-file) in an existing project that
+has none, and no command adds a package to it; `init --force` rewrites it only while it is unchanged
 from what Vela generated (it is in the scaffold manifest), so everything you add below the front matter is kept. The
 environment URL is per user and never goes in it.
 

@@ -1,5 +1,5 @@
 ---
-_description: "Generate a plugin, service, Custom API or test file, or add a step to an existing plugin"
+_description: "Generate a plugin, service, Custom API or test file, add a step to an existing plugin, or write PROJECT.md for an existing project"
 ---
 
 # Add a component (`vela add`)
@@ -25,6 +25,9 @@ vela add test RecalculateTotals --kind customapi                  # test for a g
 
 # add a step to an existing multi-step plugin (edits the file in place)
 vela add step AccountRouterPlugin --entity Account --message Update --filtering-attributes Name
+
+# write PROJECT.md in an existing project that has none (run in the solution folder)
+vela add project-file --solution ZavaSales
 
 # or run the guided wizard (prompts for the kind, name, entity and options)
 vela add --interactive
@@ -191,6 +194,26 @@ See [Testing with Vela.Testing](testing.md).
   then asserts `<prefix>_<Name>`, and without `--prefix` the command exits `2`. When the test class exists already
   it has these tests, so there is nothing to add: the command says so and exits `0` (`2` when the file has no such
   class).
+
+## Project file (`add project-file`)
+
+`vela init` writes [`PROJECT.md`](scaffold.md#projectmd) when it creates a project. A project created before it existed,
+set up by hand, or whose file was deleted has none: `vela add project-file` writes it, in the same format.
+
+```powershell
+vela add project-file --solution ZavaSales                  # the prefix is read from the package ids
+vela add project-file --solution ZavaSales --prefix zava    # or given
+```
+
+- It writes `PROJECT.md` at the solution root: the nearest folder above the current one (or `--project <dir>`) that
+  holds a `.sln` or `.slnx`.
+- Every project that builds a plugin package (a `.csproj` that references `Microsoft.PowerApps.MSBuild.Plugin`) is
+  mapped to `--solution`, under its `PackageId`. Edit the values when packages deploy into different solutions.
+- `--solution` is required. `--prefix` is the publisher prefix; without it, the prefix every package id starts with
+  (`zava_Zava.Plugins`) is used, otherwise the value is left empty with a comment. Check it with
+  `vela solution show <solution> --json`.
+- It works offline, like every `vela add` kind, and never overwrites an existing `PROJECT.md`: edit that file
+  instead.
 
 ## Client-side scripts (preview)
 

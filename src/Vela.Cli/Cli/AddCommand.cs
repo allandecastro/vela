@@ -127,9 +127,15 @@ internal static class AddCommand
             return AddRibbonScript(args);
         }
 
+        // project-file writes PROJECT.md at the solution root: no name, no target .csproj.
+        if (kind == "project-file")
+        {
+            return AddProjectFile(args);
+        }
+
         if (kind is not ("plugin" or "customapi" or "service" or "test" or "step"))
         {
-            return Fail($"Unknown 'add' kind '{args[0]}'. Expected 'plugin', 'customapi', 'service', 'test', 'step', 'form-script' or 'ribbon-script'.", ExitInvalidArguments, includeUsage: false);
+            return Fail($"Unknown 'add' kind '{args[0]}'. Expected 'plugin', 'customapi', 'service', 'test', 'step', 'project-file', 'form-script' or 'ribbon-script'.", ExitInvalidArguments, includeUsage: false);
         }
 
         string? entity = TryReadOption(args, "--entity") ?? TryReadOption(args, "-e");
@@ -1178,6 +1184,8 @@ internal static class AddCommand
         ["test"] = With("--force", "--entity", "-e", "--kind", "--message", "--prefix"),
         // step edits an existing file in place, so it has no --force.
         ["step"] = With("--entity", "-e", "--message", "--handler", "--stage", "--mode", "--filtering-attributes", "--filter"),
+        // project-file never overwrites PROJECT.md, so it has no --force; --project is where to start looking.
+        ["project-file"] = With("--solution", "--prefix"),
         ["form-script"] = With("--force"),
         ["ribbon-script"] = With("--force"),
     };
@@ -1240,6 +1248,130 @@ internal static class AddCommand
         }
 
         return ExitSuccess;
+    }
+
+    // vela add project-file (#774): writes PROJECT.md for an existing project, which only `vela init` wrote until now.
+    // Offline like every add kind: the solution is a flag, the publisher prefix a flag or, when every package id
+    // carries the same one (zava_Zava.Plugins), read from them. The packages are the projects under the solution root
+    // that build a plugin package (a .csproj referencing Microsoft.PowerApps.MSBuild.Plugin), under their PackageId.
+    // It never overwrites an existing PROJECT.md: the team may have edited it.
+    private static int AddProjectFile(string[] args)
+    {
+        if (FindPositional(args.Skip(1).ToArray(), ValueOptions) is { } extra)
+        {
+            return Fail($"'vela add project-file' takes no name (got '{extra}'). Usage: vela add project-file --solution <uniquename> [--prefix <publisherprefix>] [--project <dir>]", ExitInvalidArguments, includeUsage: false);
+        }
+
+        string? solution = TryReadOption(args, "--solution")?.Trim();
+        if (string.IsNullOrEmpty(solution))
+        {
+            return Fail("'vela add project-file' requires --solution <uniquename>: the solution the plugin packages deploy into.", ExitInvalidArguments, includeUsage: false);
+        }
+
+        if (!ScaffoldOptions.IsValidSolutionUniqueName(solution))
+        {
+            return Fail($"Invalid --solution '{solution}'. A solution unique name has letters, digits and '_', and does not start with a digit.", ExitInvalidArguments, includeUsage: false);
+        }
+
+        string? prefix = TryReadOption(args, "--prefix")?.Trim().ToLowerInvariant();
+        if (prefix is not null && !ScaffoldOptions.IsValidPublisherPrefix(prefix))
+        {
+            return Fail($"Invalid --prefix '{prefix}'. A publisher prefix has 2-8 letters or digits and starts with a letter; check it with 'vela solution show {solution} --json'.", ExitInvalidArguments, includeUsage: false);
+        }
+
+        string start = TryReadOption(args, "--project") ?? TryReadOption(args, "-p") ?? Directory.GetCurrentDirectory();
+        string startDir = File.Exists(start) ? Path.GetDirectoryName(Path.GetFullPath(start))! : Path.GetFullPath(start);
+        if (!Directory.Exists(startDir))
+        {
+            return Fail($"Project not found: {start}", ExitInvalidArguments, includeUsage: false);
+        }
+
+        string root = FindSolutionRoot(startDir);
+        string target = Path.Combine(root, "PROJECT.md");
+        if (File.Exists(target))
+        {
+            return Fail($"PROJECT.md already exists: {target}. Vela never overwrites it; edit its front matter instead.", ExitInvalidArguments, includeUsage: false);
+        }
+
+        List<string> packageIds = PluginPackageIds(root);
+        if (packageIds.Count == 0)
+        {
+            return Fail($"No plugin project found under {root}: a .csproj that references Microsoft.PowerApps.MSBuild.Plugin. Run it from the solution folder, or pass --project <dir>.", ExitInvalidArguments, includeUsage: false);
+        }
+
+        string? inferred = prefix is null ? CommonPublisherPrefix(packageIds) : null;
+        File.WriteAllText(target, GeneratedFileText(ScaffoldTemplates.ProjectMd(prefix ?? inferred, packageIds, solution)));
+
+        string description = $"PROJECT.md ({packageIds.Count} package(s) deploying into {solution})";
+        if (HasFlag(args, "--json"))
+        {
+            Console.WriteLine(BuildAddReport(description, [target]));
+            return ExitSuccess;
+        }
+
+        ConsoleTheme.WriteSuccessLine($"Created {description}");
+        Console.WriteLine($"  {target}");
+        Console.WriteLine((prefix ?? inferred) switch
+        {
+            null => $"  publisherPrefix left empty: pass --prefix, or fill it in from 'vela solution show {solution} --json'.",
+            _ when inferred is not null => $"  publisherPrefix: {inferred} (read from the package ids; check it with 'vela solution show {solution} --json').",
+            _ => $"  publisherPrefix: {prefix}",
+        });
+        return ExitSuccess;
+    }
+
+    // The package ids of the projects under root that build a plugin package (they reference the Power Platform plugin
+    // SDK, Microsoft.PowerApps.MSBuild.Plugin), in the order `vela init` writes them (the .Plugins package first, then
+    // the others by name); build output skipped. A project's id is its <PackageId>, else
+    // its <AssemblyName>, else its file name (a value that is an MSBuild expression is not a usable id).
+    internal static List<string> PluginPackageIds(string root)
+    {
+        SortedSet<string> ids = new(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories))
+        {
+            if (IsBuildOutput(file))
+            {
+                continue;
+            }
+
+            System.Xml.Linq.XDocument project;
+            try
+            {
+                project = System.Xml.Linq.XDocument.Load(file);
+            }
+            catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            bool buildsPluginPackage = project.Descendants()
+                .Where(e => e.Name.LocalName == "PackageReference")
+                .Any(e => string.Equals((string?)e.Attribute("Include"), "Microsoft.PowerApps.MSBuild.Plugin", StringComparison.OrdinalIgnoreCase));
+            if (!buildsPluginPackage)
+            {
+                continue;
+            }
+
+            string? Property(string name) => project.Descendants()
+                .Where(e => e.Name.LocalName == name)
+                .Select(e => e.Value.Trim())
+                .FirstOrDefault(v => v.Length > 0 && !v.Contains("$(", StringComparison.Ordinal));
+
+            ids.Add(Property("PackageId") ?? Property("AssemblyName") ?? Path.GetFileNameWithoutExtension(file));
+        }
+
+        return [.. ids.OrderBy(id => id.EndsWith(".Plugins", StringComparison.Ordinal) ? 0 : 1)];
+    }
+
+    // The publisher prefix every package id starts with (zava_Zava.Plugins, zava_Zava.Integrations: zava), or null
+    // when one has none or they differ.
+    internal static string? CommonPublisherPrefix(IReadOnlyCollection<string> packageIds)
+    {
+        string[] prefixes = packageIds
+            .Select(id => id.IndexOf('_') is int underscore and > 0 && underscore < id.Length - 1 ? id[..underscore].ToLowerInvariant() : string.Empty)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return prefixes.Length == 1 && ScaffoldOptions.IsValidPublisherPrefix(prefixes[0]) ? prefixes[0] : null;
     }
 
     // The --json success report: what was added, the file(s) it created/updated, and (for a service) the exact
@@ -1600,7 +1732,7 @@ internal static class AddCommand
     // Options that consume the next token as their value; everything else may be a positional. Also the
     // value-option half of the unknown-option allowlist (union over all add kinds). Keep in sync with the kinds.
     internal static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "--entity", "-e", "--project", "-p", "--message", "--kind", "--handler", "--filtering-attributes", "--filter", "--prefix", "--stage", "--mode" };
+        { "--entity", "-e", "--project", "-p", "--message", "--kind", "--handler", "--filtering-attributes", "--filter", "--prefix", "--stage", "--mode", "--solution" };
 
     // Boolean flags across all add kinds (customapi binding/operation, --force/--json, interactive, help).
     internal static readonly HashSet<string> FlagOptions = new(StringComparer.OrdinalIgnoreCase)
