@@ -33,7 +33,7 @@ Key facts: plugin classes are `sealed partial` with a primary constructor `(stri
 
 ## Guides: CLI and deployment
 
-- [The vela CLI](https://allandecastro.github.io/vela/guides/cli-overview.md): Commands, generated help, option syntax, exit codes, proxy, solution prefix (vela solution show), execution logs (vela logs)
+- [The vela CLI](https://allandecastro.github.io/vela/guides/cli-overview.md): Commands, generated help, option syntax, exit codes, proxy, solution prefix (vela solution show), what runs on a table (vela table show), execution logs (vela logs)
 - [Scaffold a solution (vela init)](https://allandecastro.github.io/vela/guides/scaffold.md): Every vela init option, the generated layout, the optional projects, samples and PROJECT.md
 - [Add a component (vela add)](https://allandecastro.github.io/vela/guides/add.md): Generate a plugin, service, Custom API or test file, or add a step to an existing plugin
 - [Early-bound models (vela models)](https://allandecastro.github.io/vela/guides/models.md): Typed table, Custom API and SDK message classes, security roles, drift checks, offline generation, TypeScript form and table types (preview)

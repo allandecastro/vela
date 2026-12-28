@@ -328,6 +328,22 @@ internal static class CliCommands
                 "vela init --name ZavaSales --prefix Zava --publisher-prefix \"$(vela solution show ZavaSales -i)\"",
                 "vela add customapi ApproveOrder --prefix \"$(vela solution show ZavaSales -i)\"",
             ]),
+        new("table", "List what already runs on a table: steps of every assembly, their images, read-only columns (read-only).",
+            ["vela table show <table> [--json] [--out <file>] [connection options]"],
+            [
+                ("Output", [Environment, Out, Json, Verbose]),
+                ("Connection", ConnectionOptions),
+                ("Other", [Help]),
+            ],
+            Notes:
+            [
+                "Lists the steps registered on the table by any assembly or service endpoint, with their stage, mode, rank, filtering columns and images, and the steps registered without a table on the table's messages (they run for every table). Hidden platform steps are counted, not listed.",
+                "Columns: those not valid for update, and the computed ones (calculated, rollup, formula, prompt), which a step should not plan to write.",
+                "Cloud flows, classic workflows and business rules are not listed yet.",
+            ],
+            ExitCodes: [Exit(CliExitCodes.ExitSuccess), InvalidArguments, Exit(CliExitCodes.ExitError, "the table could not be read (for example, no such table)"), ConnectionFailure],
+            Outputs: [new(OutputDocuments.Table)],
+            Examples: ["vela table show account --url https://zava.crm.dynamics.com", "vela table show account -i --json"]),
         new("sign", "Sign a plugin package (managed-identity plugins).",
             ["vela sign --package <path.nupkg> (--fingerprint <hex> | (--pfx <file> | --pfx-base64-env <VAR>) (--pfx-password-env <VAR> | --pfx-credential <target>)) [--timestamp <url>]"],
             [

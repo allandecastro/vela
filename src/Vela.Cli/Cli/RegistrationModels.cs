@@ -221,3 +221,22 @@ public sealed record ImageApplyDefinition(string Alias, string[] Attributes, str
 public sealed record StepImageApplyDefinition(string Alias, string[] Attributes, int ImageType, string MessagePropertyName = "");
 public sealed record CustomApiApplyDefinition(string PluginTypeName, string UniqueName, bool IsFunction, bool IsBound, string? BoundEntityLogicalName, string? ExecutePrivilegeName, bool IsPrivate, int AllowedCustomProcessingStepType, int BindingType, bool WorkflowSdkStepEnabled, CustomApiParameterApplyDefinition[] InputParameters, CustomApiParameterApplyDefinition[] OutputParameters, string DisplayName = "", string Description = "");
 public sealed record CustomApiParameterApplyDefinition(string Name, bool IsOptional, string? ParameterTypeName, bool IsCollection, string? LogicalEntityName, string UniqueName = "", string Description = "");
+
+/// <summary>The document of <c>vela table show</c> (vela#773): what already runs on a table in an environment.</summary>
+public sealed record TableDocument(string Table, string? Environment, TableStep[] Steps, int HiddenSteps, TableColumns Columns)
+{
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public int SchemaVersion { get; init; } = MachineOutput.SchemaVersion;
+}
+
+/// <summary>A step registered on the table, from any assembly or service endpoint. <c>AllTables</c>: registered
+/// without a table, so it runs for every table of its message.</summary>
+public sealed record TableStep(string Name, string Message, int Stage, string StageName, string Mode, int Rank, bool Enabled, bool AllTables, string[] FilteringAttributes, string HandlerType, string? Handler, string? Assembly, bool Managed, TableStepImage[] Images);
+
+/// <summary>An image of a step: its alias, <c>pre</c>, <c>post</c> or <c>both</c>, and its columns (empty: all).</summary>
+public sealed record TableStepImage(string Alias, string Type, string[] Attributes);
+
+/// <summary>The columns a write cannot set: not valid for update, and computed (calculated, rollup, formula, prompt).</summary>
+public sealed record TableColumns(string[] NotValidForUpdate, TableComputedColumn[] Computed);
+
+public sealed record TableComputedColumn(string Name, string Kind);

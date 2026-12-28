@@ -79,7 +79,7 @@ public sealed class OutputDocumentsTests
         JsonElement help = Help();
         JsonElement documents = help.GetProperty("documents");
 
-        Assert.Equal(["inspect", "plan", "solution"], documents.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["inspect", "plan", "solution", "table"], documents.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         JsonElement apply = Assert.Single(Command(help, "apply").GetProperty("outputs").EnumerateArray());
         Assert.Equal("plan", apply.GetProperty("document").GetString());
         Assert.Equal(["apply-execute", "apply-not-converged", "apply-failed"], apply.GetProperty("modes").EnumerateArray().Select(m => m.GetString()));
