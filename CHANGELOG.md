@@ -25,6 +25,13 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (Framework, breaking)
+
+- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
+  instead of leaving it out silently: `GetStepDefinitionFromType` throws instead of returning null, and
+  `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
+  rejected such a plugin (#700).
+
 ### Changed (Framework)
 
 - The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
@@ -34,9 +41,6 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (Framework)
 
-- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
-  instead of leaving it out silently: `GetStepDefinitionFromType` throws, and `GetStepDefinitions` adds the error to
-  its diagnostics (#700).
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
   A nested operation that changes the amount afterwards (a deep-inserted child's handler, the state change of an
   Update) no longer leaks into them: the Target no longer pairs the amount sent with a base computed from another

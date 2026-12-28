@@ -63,7 +63,7 @@ internal static class UserConfig
 
     /// <summary>
     /// Best-effort: restricts <paramref name="path"/> to <paramref name="mode"/>. A failure does not stop the command,
-    /// but it is printed once on stderr, since the file may then be readable by other local users (#700).
+    /// but each one is printed on stderr, since the file may then be readable by other local users (#700).
     /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     internal static void RestrictToOwner(string path, UnixFileMode mode, Action<string, UnixFileMode>? setMode = null, TextWriter? warnings = null)
