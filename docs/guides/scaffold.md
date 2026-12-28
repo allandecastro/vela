@@ -110,6 +110,19 @@ it only at `vela init`, and no command adds a package to it; `init --force` rewr
 from what Vela generated (it is in the scaffold manifest), so everything you add below the front matter is kept. The
 environment URL is per user and never goes in it.
 
+**Who owns what.** Vela owns the front matter: it holds only values the commands take as flags, and a new key comes
+with a new `schemaVersion`. The body belongs to the team and to the tools that work in the project, such as an agent
+pack: project context, naming conventions, a glossary.
+
+**An existing project without `PROJECT.md`** (created before `vela init` wrote it, or set up by hand) can have one
+written by hand in the format above:
+
+- under `packages`, one line per plugin package: its id is the `<PackageId>` of the plugin project, and the name of
+  its `.nupkg` in `artifacts/`;
+- `publisherPrefix` is the prefix of the target solution's publisher: `vela solution show <uniquename> --json`.
+
+Don't run `vela init` over an existing project to get it.
+
 ## Samples (`--samples`)
 
 Pass **`--samples`** to see every pattern working instead. It adds, to the same layout:
