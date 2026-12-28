@@ -190,14 +190,14 @@ internal static partial class DataverseRegistration
             .ToDictionary(g => g.Key, g => g.Select(s => s.EntityLogicalName).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
 
         List<RankStep> forDetection = [];
-        foreach (RankStep s in localDesiredSteps.Concat(envSteps))
+        foreach (RankStep s in localDesiredSteps.Select(step => step with { Ours = true }).Concat(envSteps))
         {
             bool isGlobalStep = string.IsNullOrWhiteSpace(s.EntityLogicalName) && !DefinitionNormalizer.IsGlobalMessage(s.Message);
             if (isGlobalStep && touchedEntitiesByCoord.TryGetValue((s.Message, s.Stage, s.Mode), out List<string>? entities))
             {
                 foreach (string entity in entities)
                 {
-                    forDetection.Add(s with { EntityLogicalName = entity });
+                    forDetection.Add(s with { EntityLogicalName = entity, EveryTable = true });
                 }
             }
 
@@ -209,6 +209,6 @@ internal static partial class DataverseRegistration
             }
         }
 
-        return RankCollisionDetector.Detect(forDetection);
+        return RankCollisionDetector.Detect(forDetection, oursOnly: true);
     }
 }
