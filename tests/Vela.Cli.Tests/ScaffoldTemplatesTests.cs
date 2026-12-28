@@ -281,6 +281,26 @@ public class ScaffoldTemplatesTests
         Assert.Equal(["Update_PreOperation", "Update_PostOperation", "Update_PostOperation_2", "Delete"], names);
     }
 
+    // #700: a typed Custom API's test reads its typed response, not response.Results["..."].
+    [Fact]
+    public void AddCustomApiTestFile_ReadsTheTypedResponse()
+    {
+        string typed = ScaffoldTemplates.AddCustomApiTestFile(
+            "Acme.Plugins.Tests.Account.CustomApis", "Acme.Plugins.Account.CustomApis",
+            "AccountScoreTests", "AccountScore", "acme_AccountScore", "AccountScoreRequest", "AccountScoreResponse");
+
+        Assert.Contains("AccountScoreResponse response = pipeline.Service.Execute(request).ToResponse<AccountScoreResponse>();", typed);
+        Assert.Contains("//   Assert.Equal(1000m, response.EstimatedValue);", typed);
+        Assert.Contains("    using Vela.Context;\n    using Vela.CustomApi;", typed.Replace("\r\n", "\n"));
+        Assert.DoesNotContain("Results[\"", typed);
+
+        string untyped = ScaffoldTemplates.AddCustomApiTestFile(
+            "Acme.Plugins.Tests.GlobalCustomApis", "Acme.Plugins.GlobalCustomApis",
+            "RecalculateTotalsTests", "RecalculateTotals", "acme_RecalculateTotals");
+        Assert.Contains("OrganizationResponse response = pipeline.Service.Execute(request);", untyped);
+        Assert.DoesNotContain("using Vela.Context;", untyped);
+    }
+
     [Fact]
     public void AddCustomApiTestFile_ExecutesThroughThePipeline()
     {

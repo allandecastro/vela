@@ -140,10 +140,14 @@ internal static class AddTestSources
     }
 
     /// <summary>True when the class derives from <c>CustomApiBase</c> or <c>CustomApiBase&lt;TRequest, TResponse&gt;</c>; the request type of the typed form.</summary>
-    internal static bool IsCustomApi(SourceClass type, out string? requestType)
+    internal static bool IsCustomApi(SourceClass type, out string? requestType) => IsCustomApi(type, out requestType, out _);
+
+    /// <summary>As <see cref="IsCustomApi(SourceClass, out string?)"/>, with the response type of the typed form.</summary>
+    internal static bool IsCustomApi(SourceClass type, out string? requestType, out string? responseType)
     {
         Match match = CustomApiBase.Match(type.BaseList);
         requestType = match.Success && match.Groups["request"].Success ? match.Groups["request"].Value : null;
+        responseType = match.Success && match.Groups["response"].Success ? match.Groups["response"].Value : null;
         return match.Success;
     }
 

@@ -27,6 +27,11 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Changed (Framework, breaking)
 
+- `GetMessage` and `TryGetMessage` cache the user's UI language setting and the organization's language across
+  executions for 5 minutes (`MessageService.LanguageCacheDuration`), so a run no longer queries `usersettings` each
+  time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
+  between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
+  execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
 - `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
   instead of leaving it out silently: `GetStepDefinitionFromType` throws instead of returning null, and
   `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
@@ -76,6 +81,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Changed (CLI)
 
+- The Custom API tests that `vela add test --kind customapi` and `vela init --samples` generate read a typed Custom
+  API's typed response (`.ToResponse<TResponse>()`) instead of `response.Results["..."]`. See
+  [`vela add`](docs/guides/add.md) (#700).
 - The plugin projects `vela init` and `vela add` write no longer carry about 20 lines of MSBuild (`Deterministic`,
   `AssemblyVersion 1.0.*`, `NoWarn CS7035`, the `RefreshPluginPackage` target): `Vela.Plugins` now provides them. A
   plugin project added to a solution that references an older `Vela.Plugins` builds with assembly version `1.0.0.0`

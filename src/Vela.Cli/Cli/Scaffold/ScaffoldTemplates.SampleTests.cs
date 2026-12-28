@@ -237,6 +237,7 @@ namespace {{prefix}}.Plugins.Tests.Account.CustomApis
 {
     using System;
     using Microsoft.Xrm.Sdk;
+    using Vela.Context;
     using Vela.Testing;
     using Xunit;
     using {{prefix}}.Plugins.Account.CustomApis;
@@ -257,9 +258,9 @@ namespace {{prefix}}.Plugins.Tests.Account.CustomApis
             EstimateValueRequest request = new EstimateValueRequest { AccountId = accountId };
             request["Target"] = new EntityReference("account", accountId);
 
-            OrganizationResponse response = pipeline.Service.Execute(request);
+            EstimateValueResponse response = pipeline.Service.Execute(request).ToResponse<EstimateValueResponse>();
 
-            Assert.Equal(AccountEstimateValueCustomApi.PlaceholderEstimate, response.Results["EstimatedValue"]);
+            Assert.Equal(AccountEstimateValueCustomApi.PlaceholderEstimate, response.EstimatedValue);
         }
     }
 }
@@ -271,6 +272,7 @@ namespace {{prefix}}.Plugins.Tests.Contact.CustomApis
 {
     using System;
     using Microsoft.Xrm.Sdk;
+    using Vela.Context;
     using Vela.Testing;
     using Xunit;
     using {{prefix}}.Plugins.Contact.CustomApis;
@@ -291,9 +293,9 @@ namespace {{prefix}}.Plugins.Tests.Contact.CustomApis
             ContactValidateRequest request = new ContactValidateRequest { ContactId = contactId };
             request["Target"] = new EntityReference("contact", contactId);
 
-            OrganizationResponse response = pipeline.Service.Execute(request);
+            ContactValidateResponse response = pipeline.Service.Execute(request).ToResponse<ContactValidateResponse>();
 
-            Assert.Equal(true, response.Results["IsValid"]);
+            Assert.Equal(true, response.IsValid);
         }
     }
 }
@@ -333,6 +335,7 @@ namespace {{prefix}}.Integrations.Tests.Account.CustomApis
 {
     using System;
     using Microsoft.Xrm.Sdk;
+    using Vela.Context;
     using Vela.Testing;
     using Xunit;
     using {{prefix}}.Integrations.Account.CustomApis;
@@ -351,9 +354,9 @@ namespace {{prefix}}.Integrations.Tests.Account.CustomApis
             AccountReconcileRequest request = new AccountReconcileRequest { AccountId = accountId };
             request["Target"] = new EntityReference("account", accountId);
 
-            OrganizationResponse response = pipeline.Service.Execute(request);
+            AccountReconcileResponse response = pipeline.Service.Execute(request).ToResponse<AccountReconcileResponse>();
 
-            Assert.Equal("Reconciled", response.Results["Status"]);
+            Assert.Equal("Reconciled", response.Status);
         }
     }
 }
@@ -365,6 +368,7 @@ namespace {{prefix}}.Integrations.Tests.Contact.CustomApis
 {
     using System;
     using Microsoft.Xrm.Sdk;
+    using Vela.Context;
     using Vela.Testing;
     using Xunit;
     using {{prefix}}.Integrations.Contact.CustomApis;
@@ -383,9 +387,9 @@ namespace {{prefix}}.Integrations.Tests.Contact.CustomApis
             ContactExportRequest request = new ContactExportRequest { ContactId = contactId };
             request["Target"] = new EntityReference("contact", contactId);
 
-            OrganizationResponse response = pipeline.Service.Execute(request);
+            ContactExportResponse response = pipeline.Service.Execute(request).ToResponse<ContactExportResponse>();
 
-            Assert.Equal(contactId.ToString(), response.Results["ExternalId"]);
+            Assert.Equal(contactId.ToString(), response.ExternalId);
         }
     }
 }
