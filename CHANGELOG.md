@@ -42,6 +42,11 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (CLI)
 
+- A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
+  `(every table: no table filter)`, since its name can mention another table. When the collision
+  involves steps the package does not own, the warning names the package's own (`Yours: ...`). A collision only
+  between steps the package does not own is no longer reported. See
+  [Warnings and `--strict`](docs/guides/plan-apply.md#warnings-and---strict) (#720).
 - The files `vela models` writes and the CLI's messages use ASCII punctuation: the doc comments of generated models
   separate the display name and the description with ` - ` and write a numeric range as `0 to 100`, the generated
   `Roles` class has no em dash, and progress messages end with `...`. Labels and descriptions read from the org are
@@ -50,6 +55,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- **Reference, Changelog:** a page in the navigation that points to the changelog and the GitHub Releases, and explains
+  the two release lines and how a section reads. See [Changelog](docs/reference/changelog.md).
 - **Scaffold, PROJECT.md:** who owns what (Vela the front matter, the team and its tools the body), and how to write
   the file by hand in an existing project that has none. See [PROJECT.md](docs/guides/scaffold.md#projectmd) (#774).
 - The **AI layer** section follows vela-agentic v0.14.3: see its
