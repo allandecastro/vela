@@ -109,6 +109,13 @@ there is nothing to do.
 `diagnostics` holds warnings: rank collisions and a declared secure configuration without a value. `--strict` turns
 any warning into exit `4`, which makes `plan --strict` a useful gate in CI.
 
+A rank collision is reported when one of the package's steps shares its execution order with another step on the same
+message, table, stage and mode, including a step already registered in the environment. Steps that are not the
+package's are not reported among themselves. When the collision involves steps from elsewhere, the warning names
+yours (`Yours: ...`): only their order is yours to set, with `WithExecutionOrder(...)`. A step registered with no table
+filter runs on every table, and its name is followed by `(every table: registered with no table filter)`; its
+registered name can mention another table.
+
 Information that is not a problem goes to `info` and never fails `--strict`. The most common case is a plugin
 assembly that is not in Dataverse yet, on a first deployment.
 

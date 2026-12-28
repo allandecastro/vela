@@ -7,8 +7,10 @@ namespace Vela.Cli;
 /// <summary>
 /// A plugin step reduced to the coordinates that decide its pipeline execution order: message, primary
 /// entity, stage, mode and rank. <see cref="Label"/> is the human-readable step name used in warnings.
+/// <see cref="Ours"/>: a step of the deployment. <see cref="EveryTable"/>: a step registered with no table filter,
+/// placed on a table's coordinate because it runs there too (vela#720).
 /// </summary>
-internal readonly record struct RankStep(string Message, string EntityLogicalName, int Stage, int Mode, int Rank, string Label);
+internal readonly record struct RankStep(string Message, string EntityLogicalName, int Stage, int Mode, int Rank, string Label, bool Ours = false, bool EveryTable = false);
 
 /// <summary>
 /// Pure detection of execution-order (rank) collisions. Dataverse runs the steps registered on the same
@@ -25,7 +27,9 @@ internal static class RankCollisionDetector
     /// treated as the same registration and collapsed, so supplying a step twice never fabricates a collision.
     /// Callers are expected to have already excluded disabled steps, which never execute.
     /// </summary>
-    internal static IReadOnlyList<string> Detect(IEnumerable<RankStep> steps)
+    /// <remarks>With <paramref name="oursOnly"/>, a group is reported only when one of its steps is the deployment's:
+    /// steps the deployment does not own are not its to order (vela#720).</remarks>
+    internal static IReadOnlyList<string> Detect(IEnumerable<RankStep> steps, bool oursOnly = false)
     {
         List<string> warnings = [];
 
@@ -41,22 +45,39 @@ internal static class RankCollisionDetector
         {
             foreach (IGrouping<int, RankStep> rankGroup in group.GroupBy(s => s.Rank).Where(r => r.Count() > 1).OrderBy(r => r.Key))
             {
+                if (oursOnly && !rankGroup.Any(s => s.Ours))
+                {
+                    continue;
+                }
+
                 string[] labels = rankGroup
-                    .Select(s => s.Label)
+                    .Select(s => s.EveryTable ? $"{s.Label} (every table: registered with no table filter)" : s.Label)
                     .OrderBy(x => x, StringComparer.Ordinal)
                     .ToArray();
-                warnings.Add(FormatWarning(group.Key.Message, group.Key.EntityLogicalName, group.Key.Stage, group.Key.Mode, rankGroup.Key, labels));
+                // Only the deployment's own steps are its to move: name them when the group also holds others.
+                string[] ours = rankGroup.Any(s => !s.Ours) && rankGroup.Any(s => s.Ours)
+                    ? rankGroup.Where(s => s.Ours).Select(s => s.Label).OrderBy(x => x, StringComparer.Ordinal).ToArray()
+                    : [];
+                warnings.Add(FormatWarning(group.Key.Message, group.Key.EntityLogicalName, group.Key.Stage, group.Key.Mode, rankGroup.Key, labels, ours));
             }
         }
 
         return warnings;
     }
 
-    private static string FormatWarning(string message, string entity, int stage, int mode, int rank, string[] labels)
+    private static string FormatWarning(string message, string entity, int stage, int mode, int rank, string[] labels, string[] ours)
     {
         string lifecycle = DefinitionNormalizer.BuildStepLifecycleLabel(stage, mode);
         string scope = string.IsNullOrWhiteSpace(entity) ? message : $"{message} of {entity}";
-        return $"Execution-order collision: {labels.Length} steps share rank {rank} on {scope} at {lifecycle}. " +
-            $"Their execution order is undefined; give them distinct WithExecutionOrder(...) values. Steps: {string.Join("; ", labels)}.";
+        string head = $"Execution-order collision: {labels.Length} steps share rank {rank} on {scope} at {lifecycle}. ";
+        if (ours.Length == 0)
+        {
+            return head + $"Their execution order is undefined; give them distinct WithExecutionOrder(...) values. Steps: {string.Join("; ", labels)}.";
+        }
+
+        string it = ours.Length == 1 ? "its" : "their";
+        string them = ours.Length == 1 ? "it a WithExecutionOrder(...) value" : "them WithExecutionOrder(...) values";
+        return head + $"Their execution order is undefined. Steps: {string.Join("; ", labels)}. Yours: {string.Join("; ", ours)}. " +
+            $"If {it} order relative to the other steps matters, give {them} no other step uses here.";
     }
 }

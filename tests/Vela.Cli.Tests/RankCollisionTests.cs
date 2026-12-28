@@ -299,6 +299,67 @@ public sealed class RankCollisionTests
         Assert.Contains("of account", warning);
     }
 
+    // #720: a step registered with no table filter runs on every table; its label says so, so the warning does not
+    // read as naming an unrelated table.
+    [Fact]
+    public void A_step_with_no_table_filter_is_labelled_as_running_on_every_table()
+    {
+        Guid other = Guid.NewGuid();
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = q => q.Criteria.Conditions.Any(c => c.AttributeName == "sdkmessagefilterid" && c.Operator == ConditionOperator.Null)
+                ? FakeOrgService.Collection(EnvStep(other, "Create", "", 10, 0, 1, "Microsoft.Validation: Create of solutioncomponent"))
+                : new EntityCollection(),
+        };
+
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(
+            service,
+            [Step("Create", "account", 10, 0, 1, "AccountPlugin - PreValSync")],
+            new HashSet<Guid>());
+
+        Assert.Equal(
+            "Execution-order collision: 2 steps share rank 1 on Create of account at PreValSync. Their execution order is " +
+            "undefined. Steps: AccountPlugin - PreValSync; Microsoft.Validation: Create of solutioncomponent (every table: " +
+            "registered with no table filter). Yours: AccountPlugin - PreValSync. If its order relative to the other steps " +
+            "matters, give it a WithExecutionOrder(...) value no other step uses here.",
+            Assert.Single(warnings));
+    }
+
+    // #720: when every colliding step is the deployment's own, the fix is the usual one.
+    [Fact]
+    public void A_collision_between_your_own_steps_asks_for_distinct_execution_orders()
+    {
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(
+            new FakeOrgService(),
+            [Step("Update", "account", 40, 0, 1, "LocalA"), Step("Update", "account", 40, 0, 1, "LocalB")],
+            new HashSet<Guid>());
+
+        Assert.Equal(
+            "Execution-order collision: 2 steps share rank 1 on Update of account at PostOpSync. Their execution order is " +
+            "undefined; give them distinct WithExecutionOrder(...) values. Steps: LocalA; LocalB.",
+            Assert.Single(warnings));
+    }
+
+    // #720: two steps the deployment does not own sharing a rank on a coordinate it touches are not its to order.
+    [Fact]
+    public void A_collision_between_steps_you_do_not_own_is_not_reported()
+    {
+        Guid other = Guid.NewGuid();
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = _ => FakeOrgService.Collection(
+                EnvStep(other, "Update", "account", 40, 0, 1, "ForeignA"),
+                EnvStep(other, "Update", "account", 40, 0, 1, "ForeignB")),
+        };
+
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(
+            service,
+            [Step("Update", "account", 40, 0, 2, "LocalStep")],
+            new HashSet<Guid>());
+
+        Assert.Empty(warnings);
+    }
+
     [Fact]
     public void BuildRankCollisionDiagnostics_stays_silent_for_untouched_coordinates()
     {
