@@ -62,14 +62,14 @@ public sealed class TypedQuery<TEntity>
     /// </summary>
     public TypedQuery<TEntity> WhereIn<TValue>(Expression<Func<TEntity, object?>> column, IEnumerable<TValue> values)
     {
-        Expression.Criteria.AddCondition(new ConditionExpression(TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.In, TypedQueryValues.Materialize(values)));
+        TypedQueryValues.AddIn(Expression.Criteria, TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.In, values);
         return this;
     }
 
     /// <summary>Adds a <c>NotIn</c> condition whose values come from a sequence (see <see cref="WhereIn{TValue}"/>).</summary>
     public TypedQuery<TEntity> WhereNotIn<TValue>(Expression<Func<TEntity, object?>> column, IEnumerable<TValue> values)
     {
-        Expression.Criteria.AddCondition(new ConditionExpression(TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.NotIn, TypedQueryValues.Materialize(values)));
+        TypedQueryValues.AddIn(Expression.Criteria, TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.NotIn, values);
         return this;
     }
 
@@ -376,14 +376,14 @@ public sealed class TypedLink<TTo>
     /// <summary>Adds an <c>In</c> condition on the linked entity whose values come from a sequence (see <see cref="TypedQuery{TEntity}.WhereIn{TValue}"/>).</summary>
     public TypedLink<TTo> WhereIn<TValue>(Expression<Func<TTo, object?>> column, IEnumerable<TValue> values)
     {
-        Definition.LinkCriteria.AddCondition(new ConditionExpression(TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.In, TypedQueryValues.Materialize(values)));
+        TypedQueryValues.AddIn(Definition.LinkCriteria, TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.In, values);
         return this;
     }
 
     /// <summary>Adds a <c>NotIn</c> condition on the linked entity whose values come from a sequence.</summary>
     public TypedLink<TTo> WhereNotIn<TValue>(Expression<Func<TTo, object?>> column, IEnumerable<TValue> values)
     {
-        Definition.LinkCriteria.AddCondition(new ConditionExpression(TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.NotIn, TypedQueryValues.Materialize(values)));
+        TypedQueryValues.AddIn(Definition.LinkCriteria, TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.NotIn, values);
         return this;
     }
 
@@ -446,6 +446,24 @@ internal static class TypedQueryValues
     // element instead of a single nested array (the params object[] trap for a value-typed array like Guid[]).
     public static object[] Materialize<TValue>(IEnumerable<TValue> values)
         => (values ?? Enumerable.Empty<TValue>()).Select(value => NormalizeValue(value)!).ToArray();
+
+    // vela#701: Dataverse refuses an In or NotIn condition with no values (0x80040203, verified live). With an empty
+    // sequence the condition takes its set meaning instead: In matches no row, NotIn matches every row (a null value
+    // included, as NotIn matches null). Each is a nested filter, so it keeps that meaning inside an Or filter.
+    public static void AddIn<TValue>(FilterExpression filter, string attribute, ConditionOperator conditionOperator, IEnumerable<TValue> values)
+    {
+        object[] materialized = Materialize(values);
+        if (materialized.Length > 0)
+        {
+            filter.AddCondition(new ConditionExpression(attribute, conditionOperator, materialized));
+            return;
+        }
+
+        FilterExpression constant = new FilterExpression(conditionOperator == ConditionOperator.In ? LogicalOperator.And : LogicalOperator.Or);
+        constant.AddCondition(attribute, ConditionOperator.Null);
+        constant.AddCondition(attribute, ConditionOperator.NotNull);
+        filter.AddFilter(constant);
+    }
 
     // Condition values as Dataverse compares them: an early-bound choice enum becomes its integer value (a
     // QueryExpression cannot carry an enum, and FetchXML would otherwise get the member name).

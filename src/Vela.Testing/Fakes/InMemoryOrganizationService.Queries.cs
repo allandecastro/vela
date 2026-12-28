@@ -120,9 +120,19 @@ namespace Vela.Testing
                     }
 
                     // Materialize the associated records through the same query path as RetrieveMultiple so the
-                    // child query's Criteria/Orders/TopCount/paging are honoured (an empty set yields no rows).
+                    // child query's Criteria/Orders/TopCount/paging are honoured. An In with no values is a fault
+                    // (vela#701, verified live), so no associated record is a condition no row meets: a primary id is
+                    // never null.
                     QueryExpression associatedQuery = new QueryExpression(otherEntity) { ColumnSet = columns };
-                    associatedQuery.Criteria.AddCondition(otherEntity + "id", ConditionOperator.In, associatedIds.ToArray());
+                    if (associatedIds.Count > 0)
+                    {
+                        associatedQuery.Criteria.AddCondition(otherEntity + "id", ConditionOperator.In, associatedIds.ToArray());
+                    }
+                    else
+                    {
+                        associatedQuery.Criteria.AddCondition(otherEntity + "id", ConditionOperator.Null);
+                    }
+
                     ApplyChildQueryShape(associatedQuery, childQuery);
                     entity.RelatedEntities[pair.Key] = RetrieveMultiple(associatedQuery);
                     continue;

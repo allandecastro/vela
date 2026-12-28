@@ -58,6 +58,11 @@ QueryExpression query = Query.For<Account>()
     .WhereIn(a => a.AccountId, ids);   // not .Where(a => a.AccountId, ConditionOperator.In, ids)
 ```
 
+An empty collection is allowed: `WhereIn` and `ConditionIn` then match no row, and `WhereNotIn` and
+`ConditionNotIn` match every row, inside a `WhereAny` filter too. Vela sends no `In` condition without values in
+that case, so a list that an earlier query left empty needs no check before the query. A raw `ConditionExpression`
+with `In` or `NotIn` and no values is refused by Dataverse and by the test harness.
+
 ### Other builder methods
 
 | Method | Purpose |

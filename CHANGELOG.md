@@ -25,6 +25,12 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (Framework, breaking)
+
+- The test harness refuses an `In` or `NotIn` condition with no values with `0x80040203`, as Dataverse does,
+  wherever the condition sits (it used to match no row or every row). A test that sends one now fails as the plug-in
+  would on Dataverse; the typed `WhereIn` / `WhereNotIn` never send one (#701).
+
 ### Changed (Framework)
 
 - The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
@@ -34,6 +40,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (Framework)
 
+- `WhereIn`, `WhereNotIn`, `ConditionIn` and `ConditionNotIn` accept an empty collection: `In` then matches no row
+  and `NotIn` every row. They used to send an `In` condition without values, which Dataverse refuses (`0x80040203`).
+  See [Conditions over a collection](docs/guides/queries.md#conditions-over-a-collection) (#701).
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
   A nested operation that changes the amount afterwards (the state change of an Update) no longer leaks into them:
   the Target no longer pairs the amount sent with a base computed from another amount. See
