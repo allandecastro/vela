@@ -62,6 +62,8 @@ namespace Vela.Testing
         private T RunOperation<T>(Func<List<Action>, T> body, ParameterCollection? sharedVariables = null, string? bulkMessage = null, FakePluginExecutionContext? innerOf = null)
         {
             bool inner = innerOf != null;
+            FakePluginExecutionContext? nestUnder = _nestUnder;
+            _nestUnder = null;
             OperationFrame? outer = inner ? _frames.Peek() : null;
             if (!inner)
             {
@@ -79,10 +81,11 @@ namespace Vela.Testing
             // observed to carry it).
             OperationFrame frame = new OperationFrame
             {
-                FromSandbox = inner ? outer!.FromSandbox : _contextStack.Count > 0,
+                FromSandbox = inner ? outer!.FromSandbox : nestUnder == null && _contextStack.Count > 0,
                 InitialShared = CopyParameters(_sharedVariables),
                 BulkMessage = bulkMessage,
-                ParentContext = innerOf,
+                ParentContext = innerOf ?? nestUnder,
+                Inner = inner,
             };
             if (_frames.Count == 0 && !_correlationPinned)
             {
@@ -432,7 +435,7 @@ namespace Vela.Testing
             context.ParentContext = parentContext ?? (_contextStack.Count > 0 ? _contextStack.Peek() : null);
             // The PreValidation steps of an Upsert's inner Create or Update report IsInTransaction = false, as a
             // depth-1 PreValidation step does, although the Upsert's transaction is open (verified live).
-            bool innerPreValidation = context.Stage == (int)PluginStages.PreValidation && _frames.Count > 0 && _frames.Peek().ParentContext != null;
+            bool innerPreValidation = context.Stage == (int)PluginStages.PreValidation && _frames.Count > 0 && _frames.Peek().Inner;
             context.IsInTransaction = _transaction != null && !innerPreValidation;
 
             // Verified live: every step reports the sandbox isolation mode (2) and "none" as SecondaryEntityName; a sync

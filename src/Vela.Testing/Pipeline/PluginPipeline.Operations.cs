@@ -229,6 +229,7 @@ namespace Vela.Testing
 
             // The pipeline works on copies: the caller's entities keep their state (no id is written back to them).
             entities = entities.Select(EntityValues.CloneTarget).ToArray();
+            Entity[] related = Array.Empty<Entity>();
             return RunOperation(asyncQueue =>
             {
                 string entityName = entities.Length > 0 ? entities[0].LogicalName : string.Empty;
@@ -241,31 +242,115 @@ namespace Vela.Testing
                 }).ToList();
 
                 return RunStages(
-                    stage => FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, stage, entityName, items, asyncQueue),
+                    stage =>
+                    {
+                        // A deep insert's related records are in the Target at PreValidation only (verified live,
+                        // vela#785): they are set aside before PreOperation and created after the parent's PostOperation
+                        // (CreateChildren). Changes a PreValidation step makes to them are kept (not verified live).
+                        if (stage == PluginStages.PreOperation)
+                        {
+                            related = entities.Select(CloneRelated).ToArray();
+                            foreach (Entity entity in entities)
+                            {
+                                entity.RelatedEntities.Clear();
+                            }
+                        }
+
+                        FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, stage, entityName, items, asyncQueue);
+                    },
                     () =>
                     {
                         Guid[] ids = new Guid[entities.Length];
                         for (int i = 0; i < entities.Length; i++)
                         {
-                            // Persist just this record (no deep-insert recursion in the store), then drive the deep insert's
-                            // children back through the pipeline so each child fires its own Create steps + images (and, via
-                            // the same callback, its grandchildren) - instead of the store persisting descendants with no
-                            // plugins. CreateRecordDirect avoids double-persisting the descendants the recursion creates.
+                            // Persist just this record; a deep insert's children run after the PostOperation stage.
                             ids[i] = _store.CreateRecordDirect(entities[i]);
                             entities[i].Id = ids[i]; // the post-operation Target carries the created id
-                            // The computed columns of the Target come from this record's own write, before the deep
-                            // insert's children run: a child's handler that changes the parent does not change them.
-                            Entity? written = Stored(entities[i]);
-                            _store.CreateRelatedEntities(entities[i], entities[i].LogicalName, ids[i], child => ExecuteCreate(child));
                             items[i].PostState = Stored(entities[i]);
-                            AddPlatformComputedColumns(entities[i], null, written);
+                            AddPlatformComputedColumns(entities[i], null, items[i].PostState);
                         }
 
                         return ids;
                     },
-                    _ => FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, PluginStages.PostOperation, entityName, items, asyncQueue),
+                    ids =>
+                    {
+                        FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, PluginStages.PostOperation, entityName, items, asyncQueue);
+                        CreateChildren(related, entities, ids);
+                    },
                     transactional: !_store.IsElastic(entityName));
             }, sharedVariables, bulkRequest ? PluginMessages.CreateMultiple : null, innerOf);
+        }
+
+        private static Entity CloneRelated(Entity entity)
+        {
+            Entity holder = new Entity(entity.LogicalName);
+            foreach (KeyValuePair<Relationship, EntityCollection> pair in entity.RelatedEntities)
+            {
+                holder.RelatedEntities[pair.Key] = pair.Value;
+            }
+
+            return holder;
+        }
+
+        // A deep insert as Dataverse runs it (verified live, Web API and SDK, vela#785): once the parent's Create has run
+        // its PostOperation, in the same transaction, each child's Create runs one level deeper with the parent's main
+        // operation as ParentContext and without the parent lookup in its Target; then an Update of the child, nested
+        // the same way, sets the lookup. Grandchildren run the same way under their own parent's Create.
+        private void CreateChildren(Entity[] related, Entity[] parents, Guid[] ids)
+        {
+            for (int i = 0; i < parents.Length; i++)
+            {
+                if (related[i].RelatedEntities.Count == 0)
+                {
+                    continue;
+                }
+
+                Entity parent = parents[i];
+                FakePluginExecutionContext main = ParentMainContext(parent, ids[i]);
+                _store.CreateRelatedEntities(
+                    related[i],
+                    parent.LogicalName,
+                    ids[i],
+                    child => NestedUnder(main, () => ExecuteCreate(child)),
+                    link => NestedUnder<object?>(main, () =>
+                    {
+                        ExecuteUpdate(link);
+                        return null;
+                    }));
+            }
+        }
+
+        // The parent's main operation, as the children see it: it names the created record. A single Create's stage-30
+        // context may exist already (created for the PreOperation steps, before the id was known): it gets the id. Each
+        // row of a CreateMultiple, one row included, gets its own: the request's stage-30 context is the bulk message's.
+        private FakePluginExecutionContext ParentMainContext(Entity parent, Guid id)
+        {
+            OperationFrame frame = _frames.Peek();
+            if (frame.BulkMessage != null)
+            {
+                return PlatformContext(PluginMessages.Create, PluginStages.MainOperation, parent.LogicalName, id, _sharedVariables,
+                    frame.ParentContext ?? (_contextStack.Count > 0 ? _contextStack.Peek() : null),
+                    new ParameterCollection { ["Target"] = parent });
+            }
+
+            FakePluginExecutionContext main = MainStageContext(frame, PluginMessages.Create, parent.LogicalName, id, () => new ParameterCollection { ["Target"] = parent });
+            main.PrimaryEntityId = id;
+            return main;
+        }
+
+        // Runs a platform operation nested under the given main operation. The override is cleared even when the
+        // operation fails before it starts, so it never leaks into the next request.
+        private T NestedUnder<T>(FakePluginExecutionContext main, Func<T> operation)
+        {
+            _nestUnder = main;
+            try
+            {
+                return operation();
+            }
+            finally
+            {
+                _nestUnder = null;
+            }
         }
 
         // UpdateMultiple as one transaction (see ExecuteCreateMultiple). Single Update steps fire per row only
