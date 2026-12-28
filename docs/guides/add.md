@@ -143,6 +143,30 @@ The command prints the `services.AddScoped<...>(...)` line to add to your plugin
 (unbound), lightweight Custom API with a handler method; with `--entity` it is a typed Custom API bound to the table,
 with its request and response classes. See [Write a Custom API](custom-apis.md).
 
+```bash
+vela add customapi GetOpenItems --global --function --prefix zava \
+  --description "Returns the open items assigned to the calling user." \
+  --in "Since:datetime?=Send it to return only the items changed after this date." \
+  --out "Items:entitycollection=The open items."
+```
+
+- **Names.** One `<Name>` names the message and the code: the unique name is `<prefix>_<Name>`, the class
+  `<Name>CustomApi` (its file `<Name>CustomApi.cs`, a `<Name>` ending in `CustomApi` is not doubled) and the typed
+  request and response `<Name>Request` / `<Name>Response`. The class holds the unique name as `UniqueName`. The
+  display name, which makers see, is the words of `<Name>` (`GetOpenItems` gives "Get open items"); `--display-name`
+  sets another.
+- **Description.** `--description` sets the description that callers read, AI agents among them when they list
+  Custom APIs as tools. Without it the file has a `TODO` to replace.
+- **Parameters.** `--in Name:type` declares a request parameter, required unless the type ends with `?`
+  (`--in "Note:string?"`). `--out Name:type` declares a response property. Add `=text` for the description
+  (`--in "Since:datetime?=Send it to ..."`); for an optional input, say when to send it. Each option repeats. The
+  types are `bool`, `int`, `decimal`, `double`, `datetime`, `guid`, `string`, `string[]`, `money`,
+  `optionsetvalue`, `entityreference`, `entity` and `entitycollection`. A global Custom API registers them with
+  `RequestParameter<T>` / `ResponseParameter<T>` and reads them in the handler; a bound one declares typed properties
+  on its request and response, mapped with `.Request(...)` / `.Response(...)`. An optional value-type input is
+  `T?` (`int?`), so an input that was not sent reads as `null`. A parameter name used twice, an unsupported type or
+  an optional output exits `2` and writes nothing.
+
 - **Prefix.** The unique name is `<prefix>_<Name>`, where `<prefix>` must match the publisher prefix of your target
   solution, or `apply --solution` rejects it. `--prefix` is **required** (`--prefix dv` renders `dv_<Name>`): `add`
   works offline, so it does not resolve a solution, and it never guesses the prefix from the project prefix or reads
@@ -152,8 +176,8 @@ with its request and response classes. See [Write a Custom API](custom-apis.md).
   message quotes its value (`pass --prefix zava`) but does not use it. The wizard asks for the prefix. A value that
   is not a valid publisher prefix (2-8 characters, letter first, alphanumeric) is refused rather than written into a
   name Dataverse would reject. See [The publisher prefix](custom-apis.md#the-publisher-prefix).
-- **Operation type.** `--function` or `--action` chooses it (default: action). `--function` adds a placeholder
-  `Result` response, because a function must return a value, and sets it in the handler.
+- **Operation type.** `--function` or `--action` chooses it (default: action). A function without `--out` gets a
+  placeholder `Result` response, because a function must return a value, and sets it in the handler.
 - **Binding.** `--bound` and `--global` make the binding explicit instead of inferring it from `--entity`. `--bound`
   requires `--entity`; `--global` is unbound.
 
@@ -187,7 +211,9 @@ See [Testing with Vela.Testing](testing.md).
 - **Custom API test** (`--kind customapi`, `<Class>Tests`). It finds the class named `<Name>` or `<Name>CustomApi`,
   or the one registering `<prefix>_<Name>`, and takes its unique name and request and response types from the
   source. It checks the registered unique name and that every declared output parameter is set, with an example for
-  the inputs. For a typed Custom API (`CustomApiBase<TRequest, TResponse>`) it builds the typed request and reads
+  the inputs. When it can read the parameters the class registers (the `RequestParameter<T>` / `ResponseParameter<T>`
+  calls, or the `.Request(...)` / `.Response(...)` properties), it adds `Declares_Its_Parameters`, which pins each input
+  with its optionality and type and each output with its type, so a change to what callers see fails a test. For a typed Custom API (`CustomApiBase<TRequest, TResponse>`) it builds the typed request and reads
   the typed response (`.ToResponse<TResponse>()`). `--prefix` is needed only when the unique name cannot be read from the source: the test
   then asserts `<prefix>_<Name>`, and without `--prefix` the command exits `2`. When the test class exists already
   it has these tests, so there is nothing to add: the command says so and exits `0` (`2` when the file has no such

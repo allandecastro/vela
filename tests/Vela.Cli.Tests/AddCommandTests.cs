@@ -378,8 +378,9 @@ public class AddCommandTests
             int exit = AddCommand.Run(["customapi", "RecalculateTotals", "--prefix", "dv", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string content = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "RecalculateTotals.cs"));
-            Assert.Contains("RegisterCustomApi(\"dv_RecalculateTotals\", Handle)", content);
+            string content = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "RecalculateTotalsCustomApi.cs"));
+            Assert.Contains("public const string UniqueName = \"dv_RecalculateTotals\";", content);
+            Assert.Contains("RegisterCustomApi(UniqueName, Handle)", content);
             Assert.DoesNotContain("acme_RecalculateTotals", content);
         });
     }
@@ -497,11 +498,12 @@ public class AddCommandTests
             int exit = AddCommand.Run(["customapi", "RecalculateTotals", "--prefix", "acme", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string file = Path.Combine(dir, "GlobalCustomApis", "RecalculateTotals.cs");
+            string file = Path.Combine(dir, "GlobalCustomApis", "RecalculateTotalsCustomApi.cs");
             string content = File.ReadAllText(file);
             Assert.Contains("namespace Acme.Plugins.GlobalCustomApis", content);
-            Assert.Contains("public sealed class RecalculateTotals(string unsecureConfig, string secureConfig) : CustomApiBase(unsecureConfig, secureConfig)", content);
-            Assert.Contains("RegisterCustomApi(\"acme_RecalculateTotals\", Handle)", content);
+            Assert.Contains("public sealed class RecalculateTotalsCustomApi(string unsecureConfig, string secureConfig) : CustomApiBase(unsecureConfig, secureConfig)", content);
+            Assert.Contains("public const string UniqueName = \"acme_RecalculateTotals\";", content);
+            Assert.Contains("RegisterCustomApi(UniqueName, Handle)", content);
         });
     }
 
@@ -513,12 +515,13 @@ public class AddCommandTests
             int exit = AddCommand.Run(["customapi", "ExportContact", "--entity", "Contact", "--prefix", "acme", "--project", project]);
             Assert.Equal(ExitSuccess, exit);
 
-            string file = Path.Combine(dir, "Contact", "CustomApis", "ExportContact.cs");
+            string file = Path.Combine(dir, "Contact", "CustomApis", "ExportContactCustomApi.cs");
             string content = File.ReadAllText(file);
             Assert.Contains("namespace Acme.Plugins.Contact.CustomApis", content);
             Assert.Contains("CustomApiBase<ExportContactRequest, ExportContactResponse>", content);
             Assert.Contains(".BoundTo<Contact>()", content);
-            Assert.Contains("RegisterCustomApi(\"acme_ExportContact\")", content);
+            Assert.Contains("public const string UniqueName = \"acme_ExportContact\";", content);
+            Assert.Contains("RegisterCustomApi(UniqueName)", content);
         });
     }
 
@@ -587,7 +590,7 @@ public class AddCommandTests
         {
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "GetScore", "--entity", "Account", "--function", "--prefix", "acme", "--project", project]));
 
-            string content = File.ReadAllText(Path.Combine(dir, "Account", "CustomApis", "GetScore.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "CustomApis", "GetScoreCustomApi.cs"));
             Assert.Contains(".AsFunction()", content);
             Assert.DoesNotContain(".AsAction()", content);
         });
@@ -605,14 +608,14 @@ public class AddCommandTests
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Ping", "--global", "--function", "--prefix", "acme", "--project", project]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "DoThing", "--global", "--prefix", "acme", "--project", project]));
 
-            string bound = File.ReadAllText(Path.Combine(dir, "Account", "CustomApis", "GetScore.cs"));
+            string bound = File.ReadAllText(Path.Combine(dir, "Account", "CustomApis", "GetScoreCustomApi.cs"));
             Assert.Contains("        public string Result\n        {\n            get => Get<string>();\n            set => Set(value);\n        }", bound.Replace("\r\n", "\n"));
 
-            string global = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "Ping.cs")).Replace("\r\n", "\n");
+            string global = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "PingCustomApi.cs")).Replace("\r\n", "\n");
             Assert.Contains(".AsFunction()\n                .ResponseParameter<string>(\"Result\", \"TODO: rename or replace; a function must return at least one value.\");", global);
             Assert.Contains("ctx.SetOutputParameter(\"Result\", string.Empty);", global);
 
-            string action = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "DoThing.cs"));
+            string action = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "DoThingCustomApi.cs"));
             Assert.DoesNotContain("Result", action);
             Assert.Contains(".AsAction();", action);
         });
@@ -625,7 +628,7 @@ public class AddCommandTests
         {
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "DoThing", "--prefix", "acme", "--project", project]));
 
-            string content = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "DoThing.cs"));
+            string content = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "DoThingCustomApi.cs"));
             Assert.Contains(".AsAction()", content);
         });
     }
@@ -636,7 +639,7 @@ public class AddCommandTests
         RunInProject("Acme.Plugins", (project, dir) =>
         {
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Ping", "--global", "--prefix", "acme", "--project", project]));
-            Assert.True(File.Exists(Path.Combine(dir, "GlobalCustomApis", "Ping.cs")));
+            Assert.True(File.Exists(Path.Combine(dir, "GlobalCustomApis", "PingCustomApi.cs")));
         });
     }
 
@@ -828,7 +831,7 @@ namespace Acme.Plugins.Account.Plugins
 
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Recalc", "--global", "--prefix", "ACME", "--project", project]));
 
-            Assert.Contains("RegisterCustomApi(\"acme_Recalc\", Handle)", File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "Recalc.cs")));
+            Assert.Contains("public const string UniqueName = \"acme_Recalc\";", File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "RecalcCustomApi.cs")));
         });
     }
 

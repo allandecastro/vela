@@ -1052,15 +1052,25 @@ public class ProjectScaffolderTests
             Assert.Equal(ExitSuccess, ProjectScaffolder.Generate(Options(temp) with { ManagedIdentity = true }));
             string root = Path.Combine(temp, "ZavaSales");
 
-            // Also compile both `vela add customapi --function` forms (typed bound, lightweight global).
+            // Also compile both `vela add customapi --function` forms (typed bound, lightweight global), with --in / --out
+            // parameters of every shape (vela#778): required, optional value and reference types, string[], SDK types.
             string pluginsProject = Path.Combine(root, "src", "Zava.Plugins", "Zava.Plugins.csproj");
-            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "GetScore", "--entity", "Account", "--function", "--prefix", "zava", "--project", pluginsProject]));
-            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Lookup", "--global", "--function", "--prefix", "zava", "--project", pluginsProject]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "GetScore", "--entity", "Account", "--function", "--prefix", "zava", "--description", "Scores the account.",
+                "--in", "Threshold:int?=Send it to override the default threshold.", "--in", "Since:datetime?", "--in", "Tags:string[]", "--in", "Region:string",
+                "--out", "Score:decimal=The score.", "--out", "Owner:entityreference", "--project", pluginsProject]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Lookup", "--global", "--function", "--prefix", "zava",
+                "--in", "Key:string", "--in", "Count:int?", "--in", "Record:entityreference?", "--in", "Id:guid",
+                "--out", "Found:bool", "--out", "Ref:entityreference", "--project", pluginsProject]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Touch", "--global", "--prefix", "zava", "--project", pluginsProject]));
 
             // `vela add test` for the sample Custom API, whose class (AccountEstimateValueCustomApi) and request
-            // (EstimateValueRequest) are not named after its unique name: they are read from its source.
+            // (EstimateValueRequest) are not named after its unique name: they are read from its source. And for the two
+            // above: their Declares_Its_Parameters test runs against the real framework, pinning what was registered.
             string testsProject = Path.Combine(root, "tests", "Zava.Plugins.Tests", "Zava.Plugins.Tests.csproj");
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "AccountEstimateValue", "--kind", "customapi", "--force", "--project", testsProject]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "GetScore", "--kind", "customapi", "--entity", "Account", "--project", testsProject]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Lookup", "--kind", "customapi", "--project", testsProject]));
+            Assert.Contains("Declares_Its_Parameters", File.ReadAllText(Path.Combine(root, "tests", "Zava.Plugins.Tests", "GlobalCustomApis", "LookupCustomApiTests.cs")));
 
             // A test that drives an HttpClient through a fake handler, as integration tests do: it only compiles on
             // net48 when the test project references the System.Net.Http facade.
@@ -1092,7 +1102,7 @@ public class ProjectScaffolderTests
 
             // Exactly the sample steps: AccountRelatedContacts 1, AccountPostCreate 1, ContactRouter 2, ContactSync 1,
             // AccountSyncRouter 2. The abstract AccountMessageReference cheat-sheet (16 steps) is never deployed.
-            RegistrationItem[] items = BuildTestAndScan(temp, root, expectedCustomApis: ["zava_AccountEstimateValue", "zava_GetScore", "zava_Lookup"], minimumSteps: 7, maximumSteps: 7);
+            RegistrationItem[] items = BuildTestAndScan(temp, root, expectedCustomApis: ["zava_AccountEstimateValue", "zava_GetScore", "zava_Lookup", "zava_Touch"], minimumSteps: 7, maximumSteps: 7);
             Assert.DoesNotContain(items, item => item.Type.EndsWith(".AccountMessageReference", StringComparison.Ordinal));
         });
     }

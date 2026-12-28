@@ -26,7 +26,7 @@ public class AddCommandEntityResolutionTests
     [Theory]
     [InlineData("plugin", "Account/Plugins/AccountPlugin.cs")]
     [InlineData("service", "Account/Services/AccountRules.cs")]
-    [InlineData("customapi", "Account/CustomApis/Recalculate.cs")]
+    [InlineData("customapi", "Account/CustomApis/RecalculateCustomApi.cs")]
     public void Add_LogicalNameEntity_WritesTheSameFileAsTheClassName(string kind, string relativePath)
     {
         string[] Args(string entity, string project) => kind switch

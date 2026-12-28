@@ -175,4 +175,139 @@ internal static class AddTestSources
         Match value = Regex.Match(type.FileText, $@"\bconst\s+string\s+{Regex.Escape(constant)}\s*=\s*""(?<value>[^""]*)""");
         return value.Success ? value.Groups["value"].Value : null;
     }
+    /// <summary>A parameter a Custom API class declares, as its definition test pins it.</summary>
+    /// <param name="Name">The parameter name.</param>
+    /// <param name="TypeName">The registered CLR type name (<c>System.Guid</c>...), as <c>CustomApiParameterDefinition.ParameterTypeName</c>.</param>
+    /// <param name="IsCollection">A <c>string[]</c> (StringArray).</param>
+    /// <param name="Optional">An optional input.</param>
+    internal sealed record DeclaredParameter(string Name, string TypeName, bool IsCollection, bool Optional)
+    {
+        /// <summary>The pinned form, <c>Name[?]: Type[[]]</c>, which the test compares with the definition.</summary>
+        public string Pin => $"{Name}{(Optional ? "?" : string.Empty)}: {TypeName}{(IsCollection ? "[]" : string.Empty)}";
+    }
+
+    private static readonly Regex LightParameter = new(@"\.\s*(?<kind>RequestParameter|ResponseParameter)\s*<\s*(?<type>[\w\.\[\]\?]+)\s*>\s*\(\s*""", RegexOptions.Compiled);
+    private static readonly Regex TypedSection = new(@"\.\s*(?<kind>Request|Response)\s*\(", RegexOptions.Compiled);
+    private static readonly Regex TypedAdd = new(@"\.\s*Add\s*\(\s*(?<p>[A-Za-z_]\w*)\s*=>\s*\k<p>\s*\.\s*(?<prop>[A-Za-z_]\w*)", RegexOptions.Compiled);
+    private static readonly Regex OptionalTrue = new(@"^\s*,\s*(?:optional\s*:\s*)?true\b", RegexOptions.Compiled);
+    private static readonly Regex NamedOptionalTrue = new(@"\boptional\s*:\s*true\b", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The request and response parameters a Custom API class registers, in order, for the test that pins them
+    /// (vela#778): the <c>RequestParameter&lt;T&gt;("Name", ...)</c> / <c>ResponseParameter&lt;T&gt;(...)</c> of a lightweight
+    /// API, or the <c>.Request(r =&gt; r.Add(x =&gt; x.Prop, ...))</c> / <c>.Response(...)</c> of a typed one, each property typed
+    /// from its request/response class. Null when none is read, or when a parameter's type cannot be read.
+    /// </summary>
+    internal static (List<DeclaredParameter> Inputs, List<DeclaredParameter> Outputs)? CustomApiParameters(SourceClass api, IReadOnlyList<SourceClass> classes, string? requestType, string? responseType)
+    {
+        string masked = StepInjector.MaskCommentsAndLiterals(api.Body);
+        List<DeclaredParameter> inputs = [];
+        List<DeclaredParameter> outputs = [];
+        foreach (Match call in LightParameter.Matches(masked))
+        {
+            bool output = call.Groups["kind"].Value == "ResponseParameter";
+            int nameStart = call.Index + call.Length;
+            int nameEnd = api.Body.IndexOf('"', nameStart);
+            int close = ClosingParenthesis(masked, masked.LastIndexOf('(', nameStart));
+            if (nameEnd < 0 || close < 0)
+            {
+                return null;
+            }
+
+            string args = masked.Substring(nameEnd + 1, close - nameEnd - 1);
+            bool optional = !output && (OptionalTrue.IsMatch(args) || NamedOptionalTrue.IsMatch(args));
+            if (Declared(api.Body.Substring(nameStart, nameEnd - nameStart), call.Groups["type"].Value, optional) is not { } parameter)
+            {
+                return null;
+            }
+
+            (output ? outputs : inputs).Add(parameter);
+        }
+
+        foreach (Match section in TypedSection.Matches(masked))
+        {
+            bool output = section.Groups["kind"].Value == "Response";
+            int close = ClosingParenthesis(masked, section.Index + section.Length - 1);
+            SourceClass? model = classes.FirstOrDefault(c => c.Name == SimpleName(output ? responseType : requestType));
+            if (close < 0 || model is null)
+            {
+                return null;
+            }
+
+            string body = masked.Substring(section.Index + section.Length, close - section.Index - section.Length);
+            foreach (Match add in TypedAdd.Matches(body))
+            {
+                int addClose = ClosingParenthesis(body, body.IndexOf('(', add.Index));
+                string args = addClose < 0 ? string.Empty : body.Substring(add.Index + add.Length, addClose - add.Index - add.Length);
+                string prop = add.Groups["prop"].Value;
+                Match property = Regex.Match(StepInjector.MaskCommentsAndLiterals(model.Body), $@"\bpublic\s+(?<type>[\w\.\[\]\?<>]+)\s+{Regex.Escape(prop)}\s*(?:\{{|=>)");
+                bool optional = !output && (OptionalTrue.IsMatch(args) || NamedOptionalTrue.IsMatch(args));
+                if (!property.Success || Declared(prop, property.Groups["type"].Value, optional) is not { } parameter)
+                {
+                    return null;
+                }
+
+                (output ? outputs : inputs).Add(parameter);
+            }
+        }
+
+        return inputs.Count + outputs.Count == 0 ? null : (inputs, outputs);
+    }
+
+    private static string? SimpleName(string? type) => type?.Substring(type.LastIndexOf('.') + 1);
+
+    // The registered type of a C# parameter type, as the framework describes it: a nullable unwrapped, string[] a
+    // collection of System.String, an early-bound entity travels as Entity. Null for a type it cannot tell.
+    private static DeclaredParameter? Declared(string name, string type, bool optional)
+    {
+        string bare = type.TrimEnd('?');
+        if (bare.StartsWith("System.Nullable<", StringComparison.Ordinal) || bare.StartsWith("Nullable<", StringComparison.Ordinal))
+        {
+            bare = bare.Substring(bare.IndexOf('<') + 1).TrimEnd('>');
+        }
+
+        string simple = bare.Substring(bare.LastIndexOf('.') + 1);
+        if (simple is "string[]" or "String[]")
+        {
+            return new DeclaredParameter(name, "System.String", true, optional);
+        }
+
+        string? full = simple switch
+        {
+            "bool" or "Boolean" => "System.Boolean",
+            "int" or "Int32" => "System.Int32",
+            "decimal" or "Decimal" => "System.Decimal",
+            "double" or "Double" => "System.Double",
+            "DateTime" => "System.DateTime",
+            "Guid" => "System.Guid",
+            "string" or "String" => "System.String",
+            "Money" or "OptionSetValue" or "EntityReference" or "EntityCollection" or "Entity" => "Microsoft.Xrm.Sdk." + simple,
+            _ => null,
+        };
+        return full is null || simple.Contains('[') || simple.Contains('<') ? null : new DeclaredParameter(name, full, false, optional);
+    }
+
+    // The index of the parenthesis closing the one at openIndex, in masked source (literals and comments blanked).
+    private static int ClosingParenthesis(string masked, int openIndex)
+    {
+        if (openIndex < 0 || openIndex >= masked.Length || masked[openIndex] != '(')
+        {
+            return -1;
+        }
+
+        int depth = 0;
+        for (int i = openIndex; i < masked.Length; i++)
+        {
+            if (masked[i] == '(')
+            {
+                depth++;
+            }
+            else if (masked[i] == ')' && --depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 }

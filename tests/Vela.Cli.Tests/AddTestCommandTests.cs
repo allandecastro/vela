@@ -290,7 +290,7 @@ public class AddTestCommandTests
             // The unique name comes from the source, not from --prefix or the project prefix.
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Recalc", "--kind", "customapi", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "GlobalCustomApis", "RecalcTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "GlobalCustomApis", "RecalcCustomApiTests.cs"));
             Assert.Contains("namespace Acme.Plugins.Tests.GlobalCustomApis", content);
             Assert.Contains("using Acme.Plugins.GlobalCustomApis;", content);
             Assert.Contains("PluginPipeline.Empty().Register<Recalc", content);
@@ -310,7 +310,7 @@ public class AddTestCommandTests
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "ExportContact", "--entity", "Contact", "--prefix", "acme", "--project", plugins]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "ExportContact", "--kind", "customapi", "--project", tests]));
 
-            string content = File.ReadAllText(Path.Combine(testsDir, "Contact", "CustomApis", "ExportContactTests.cs"));
+            string content = File.ReadAllText(Path.Combine(testsDir, "Contact", "CustomApis", "ExportContactCustomApiTests.cs"));
             Assert.Contains("namespace Acme.Plugins.Tests.Contact.CustomApis", content);
             Assert.Contains("OrganizationRequest request = new ExportContactRequest", content);
             Assert.Contains("Assert.Equal(\"acme_ExportContact\", definition.UniqueName);", content);
@@ -319,7 +319,7 @@ public class AddTestCommandTests
 
             // The pipeline validates the request against the definition, so a bound API's test supplies a Target of its table.
             Assert.Contains("if (definition.BoundEntityLogicalName is string boundTable)", content);
-            Assert.Contains("[Fact(Skip = \"TODO: set the inputs ExportContact requires\")]", content);
+            Assert.Contains("[Fact(Skip = \"TODO: set the inputs ExportContactCustomApi requires\")]", content);
             Assert.Contains("request[\"Target\"] = new EntityReference(boundTable, Guid.NewGuid());", content);
         });
     }
@@ -353,7 +353,7 @@ public class AddTestCommandTests
         {
             string apis = Path.Combine(Path.GetDirectoryName(plugins)!, "GlobalCustomApis");
             Directory.CreateDirectory(apis);
-            File.WriteAllText(Path.Combine(apis, "Estimator.cs"), ScaffoldTemplates.AddGlobalCustomApiFile("Acme.Plugins.GlobalCustomApis", "Estimator", "zava_EstimateValue", "AsAction()"));
+            File.WriteAllText(Path.Combine(apis, "Estimator.cs"), ScaffoldTemplates.AddGlobalCustomApiFile("Acme.Plugins.GlobalCustomApis", "Estimator", "zava_EstimateValue", "AsAction()", "Estimate value", null, [], []));
 
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "EstimateValue", "--kind", "customapi", "--project", tests]));
 
@@ -581,7 +581,7 @@ public class AddTestCommandTests
         {
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Recalc", "--global", "--prefix", "zs", "--project", plugins]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Recalc", "--kind", "customapi", "--project", tests]));
-            string path = Path.Combine(testsDir, "GlobalCustomApis", "RecalcTests.cs");
+            string path = Path.Combine(testsDir, "GlobalCustomApis", "RecalcCustomApiTests.cs");
             string before = File.ReadAllText(path) + "// mine\n";
             File.WriteAllText(path, before);
 

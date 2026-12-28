@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 
 namespace Vela.Cli;
 
@@ -259,12 +262,12 @@ $$"""
 
     // A typed (bound) Custom API has a generated request type, so its test sends it (message and inputs, no
     // strings); a lightweight (global) one has none and sends the message name.
-    public static string AddCustomApiTestFile(string ns, string apiNamespace, string testClass, string apiType, string uniqueName, string? requestType = null, string? responseType = null) =>
+    public static string AddCustomApiTestFile(string ns, string apiNamespace, string testClass, string apiType, string uniqueName, string? requestType = null, string? responseType = null, (List<AddTestSources.DeclaredParameter> Inputs, List<AddTestSources.DeclaredParameter> Outputs)? parameters = null) =>
 $$"""
 namespace {{ns}}
 {
     using System;
-    using Microsoft.Xrm.Sdk;
+{{(parameters is null ? "" : "    using System.Linq;\n")}}    using Microsoft.Xrm.Sdk;
 {{(responseType is null ? "" : "    using Vela.Context;\n")}}    using Vela.CustomApi;
     using Vela.Testing;
     using Xunit;
@@ -284,7 +287,7 @@ namespace {{ns}}
 
             Assert.Equal("{{uniqueName}}", definition.UniqueName);
         }
-
+{{(parameters is { } declared ? DeclaresItsParametersTest(apiType, declared.Inputs, declared.Outputs) : "")}}
         // The pipeline validates the request against the definition as Dataverse does, so this test needs the inputs
         // the Custom API requires: set them, then remove Skip.
         [Fact(Skip = "TODO: set the inputs {{apiType}} requires")]
@@ -331,36 +334,146 @@ namespace {{ns}}
 }
 """;
 
+    // The test that pins the parameters callers see (vela#778): each input with its optionality and type, each output
+    // with its type, in registration order. A change to the contract then fails a test instead of reaching callers.
+    private static string DeclaresItsParametersTest(string apiType, List<AddTestSources.DeclaredParameter> inputs, List<AddTestSources.DeclaredParameter> outputs)
+    {
+        static string Expected(List<AddTestSources.DeclaredParameter> parameters) =>
+            parameters.Count == 0 ? "Array.Empty<string>()" : "new[] { " + string.Join(", ", parameters.Select(p => CustomApiScaffold.Literal(p.Pin))) + " }";
+
+        return
+$$"""
+
+        // The contract callers see: each input (an optional one ends with ?) and each output, with its registered type.
+        [Fact]
+        public void Declares_Its_Parameters()
+        {
+            CustomApiDefinition definition = new {{apiType}}(string.Empty, string.Empty).GetCustomApiDefinition();
+
+            Assert.Equal({{Expected(inputs)}}, definition.InputParameters.Select(Pin));
+            Assert.Equal({{Expected(outputs)}}, definition.OutputParameters.Select(Pin));
+        }
+
+        private static string Pin(CustomApiParameterDefinition p) =>
+            $"{p.Name}{(p.IsOptional ? "?" : string.Empty)}: {p.ParameterTypeName}{(p.IsCollection ? "[]" : string.Empty)}";
+
+""";
+    }
+
     // A function must return at least one response property (Dataverse does not expose one that returns nothing, and
     // Build() rejects it), so a generated function gets a placeholder "Result" property to rename or replace.
     private static bool IsFunctionOperation(string operation) => operation.StartsWith("AsFunction", StringComparison.Ordinal);
 
-    public static string AddGlobalCustomApiFile(string ns, string className, string uniqueName, string operation) =>
+    // The usings a Custom API file needs: System for Guid/DateTime, the SDK for its types (always for a bound one, which
+    // binds to an early-bound model deriving from Entity and may read the Target reference).
+    private static string CustomApiUsings(IEnumerable<CustomApiScaffoldParameter> parameters, bool sdk, params string[] more)
+    {
+        List<string> usings = [];
+        if (CustomApiScaffold.NeedsSystem(parameters))
+        {
+            usings.Add("System");
+        }
+
+        if (sdk || CustomApiScaffold.NeedsSdk(parameters))
+        {
+            usings.Add("Microsoft.Xrm.Sdk");
+        }
+
+        usings.AddRange(more);
+        return string.Concat(usings.Select(u => $"    using {u};\n"));
+    }
+
+    // A local variable for an input of the lightweight handler: camelCase, escaped when it is a keyword or ctx.
+    private static string InputLocal(string name)
+    {
+        string local = char.ToLowerInvariant(name[0]) + name.Substring(1);
+        return local == "ctx" ? "ctxInput" : CSharpKeywords.Contains(local) ? "@" + local : local;
+    }
+
+    private static readonly HashSet<string> CSharpKeywords = new(StringComparer.Ordinal)
+    {
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
+        "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
+        "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+        "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
+        "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+        "using", "virtual", "void", "volatile", "while",
+    };
+
+    /// <summary>
+    /// A global (unbound), lightweight Custom API (vela#778): its unique name as a constant, a readable display name,
+    /// the description, and the --in / --out parameters registered and read or written in the handler. A function
+    /// with no --out keeps a placeholder Result (a function must return at least one value).
+    /// </summary>
+    public static string AddGlobalCustomApiFile(string ns, string className, string uniqueName, string operation, string displayName, string? description, IReadOnlyList<CustomApiScaffoldParameter> inputs, IReadOnlyList<CustomApiScaffoldParameter> outputs)
+    {
+        bool placeholder = IsFunctionOperation(operation) && outputs.Count == 0;
+        StringBuilder chain = new();
+        chain.Append($"\n                .DisplayName({CustomApiScaffold.Literal(displayName)})");
+        chain.Append($"\n                .Description({CustomApiScaffold.Literal(description ?? "TODO: describe this Custom API.")})");
+        chain.Append($"\n                .{operation}");
+        foreach (CustomApiScaffoldParameter input in inputs)
+        {
+            chain.Append($"\n                .RequestParameter<{input.PropertyType}>({CustomApiScaffold.Literal(input.Name)}, {(input.Optional ? "optional: true, " : string.Empty)}description: {CustomApiScaffold.Literal(input.DescriptionText(false))})");
+        }
+
+        foreach (CustomApiScaffoldParameter output in outputs)
+        {
+            chain.Append($"\n                .ResponseParameter<{output.Type}>({CustomApiScaffold.Literal(output.Name)}, {CustomApiScaffold.Literal(output.DescriptionText(true))})");
+        }
+
+        if (placeholder)
+        {
+            chain.Append("\n                .ResponseParameter<string>(\"Result\", \"TODO: rename or replace; a function must return at least one value.\")");
+        }
+
+        StringBuilder body = new();
+        foreach (CustomApiScaffoldParameter input in inputs)
+        {
+            body.Append($"            var {InputLocal(input.Name)} = ctx.GetInputParameter<{input.PropertyType}>({CustomApiScaffold.Literal(input.Name)});\n");
+        }
+
+        body.Append(inputs.Count > 0 || outputs.Count > 0
+            ? "\n            // TODO: implement the logic, then write each result.\n"
+            : "            // TODO: read inputs with ctx.GetInputParameter<T>(...) and write results with ctx.SetOutputParameter(...).\n");
+        foreach (CustomApiScaffoldParameter output in outputs)
+        {
+            body.Append(CustomApiScaffold.PlaceholderValue(output.Type) is string value
+                ? $"            ctx.SetOutputParameter({CustomApiScaffold.Literal(output.Name)}, {value});\n"
+                : $"            // ctx.SetOutputParameter({CustomApiScaffold.Literal(output.Name)}, ...);\n");
+        }
+
+        if (placeholder)
+        {
+            body.Append("            ctx.SetOutputParameter(\"Result\", string.Empty);\n");
+        }
+
+        return
 $$"""
 namespace {{ns}}
 {
-    using Vela.Context;
-    using Vela.CustomApi;
-
+{{CustomApiUsings([.. inputs, .. outputs], sdk: false, "Vela.Context", "Vela.CustomApi")}}
     /// <summary>Global (unbound), lightweight Custom API generated by <c>vela add customapi</c>.</summary>
     public sealed class {{className}}(string unsecureConfig, string secureConfig) : CustomApiBase(unsecureConfig, secureConfig)
     {
+        /// <summary>The Custom API's unique name: the Dataverse message callers execute.</summary>
+        public const string UniqueName = "{{uniqueName}}";
+
         /// <inheritdoc />
         protected override void RegisterCustomApi()
         {
-            RegisterCustomApi("{{uniqueName}}", Handle)
-                .DisplayName("{{className}}")
-                .Description("TODO: describe this Custom API.")
-                .{{operation}}{{(IsFunctionOperation(operation) ? "\n                .ResponseParameter<string>(\"Result\", \"TODO: rename or replace; a function must return at least one value.\")" : "")}};
+            RegisterCustomApi(UniqueName, Handle){{chain}};
         }
 
         private void Handle(ILocalPluginContext ctx)
         {
-            // TODO: read inputs with ctx.GetInputParameter<T>(...) and write results with ctx.SetOutputParameter(...).{{(IsFunctionOperation(operation) ? "\n            ctx.SetOutputParameter(\"Result\", string.Empty);" : "")}}
+{{body.ToString().TrimEnd('\n')}}
         }
     }
 }
 """;
+    }
 
     private const string FunctionResultProperty = """
 
@@ -373,36 +486,76 @@ namespace {{ns}}
         }
 """;
 
-    public static string AddBoundCustomApiFile(string ns, string className, string uniqueName, string entityType, string modelsNamespace, string operation) =>
+    // A typed property of the generated request or response, documented with the parameter's description.
+    private static string TypedProperty(CustomApiScaffoldParameter parameter, bool output) =>
+$$"""
+
+
+        /// <summary>{{System.Security.SecurityElement.Escape(parameter.DescriptionText(output))}}</summary>
+        public {{parameter.PropertyType}} {{parameter.Name}}
+        {
+            get => Get<{{parameter.PropertyType}}>();
+            set => Set(value);
+        }
+""";
+
+    // The .Request(...) / .Response(...) mapping of the typed properties.
+    private static string TypedMapping(string method, IReadOnlyList<CustomApiScaffoldParameter> parameters, bool output) =>
+        parameters.Count == 0
+            ? string.Empty
+            : $"\n                .{method}(r => r" + string.Concat(parameters.Select(p =>
+                $"\n                    .Add(x => x.{p.Name}, optional: {(p.Optional ? "true" : "false")}, description: {CustomApiScaffold.Literal(p.DescriptionText(output))})")) + ")";
+
+    /// <summary>
+    /// A typed Custom API bound to a table (vela#778): its unique name as a constant, a readable display name, the
+    /// description, and the --in / --out parameters as typed request/response properties mapped in the registration. A
+    /// function with no --out keeps a placeholder Result.
+    /// </summary>
+    public static string AddBoundCustomApiFile(string ns, string className, string typeStem, string uniqueName, string entityType, string modelsNamespace, string operation, string displayName, string? description, IReadOnlyList<CustomApiScaffoldParameter> inputs, IReadOnlyList<CustomApiScaffoldParameter> outputs)
+    {
+        bool placeholder = IsFunctionOperation(operation) && outputs.Count == 0;
+        string request = typeStem + "Request";
+        string response = typeStem + "Response";
+        List<string> initializers = outputs
+            .Where(o => CustomApiScaffold.PlaceholderValue(o.Type) is not null)
+            .Select(o => $"{o.Name} = {CustomApiScaffold.PlaceholderValue(o.Type)}")
+            .ToList();
+        if (placeholder)
+        {
+            initializers.Add("Result = string.Empty");
+        }
+
+        string todo = inputs.Count > 0 || outputs.Count > 0
+            ? "// TODO: implement your logic: read the inputs from request (e.g. request." + (inputs.FirstOrDefault()?.Name ?? "Target") + ") and set the results."
+            : "// TODO: implement your logic. Add typed properties (over Parameters/Results) to the request/response\n            // classes below and map them with .Request(r => r.Add(x => x.Foo)) / .Response(r => r.Add(x => x.Bar)).";
+
+        return
 $$"""
 namespace {{ns}}
 {
-    using Microsoft.Xrm.Sdk;
-    using Vela.Context;
-    using Vela.CustomApi;
-    using Vela.Messages;
-    using {{modelsNamespace}};
-
+{{CustomApiUsings([.. inputs, .. outputs], sdk: true, "Vela.Context", "Vela.CustomApi", "Vela.Messages", modelsNamespace)}}
     /// <summary>Typed Custom API bound to <c>{{entityType}}</c>, generated by <c>vela add customapi</c>.</summary>
-    public sealed class {{className}}(string unsecureConfig, string secureConfig) : CustomApiBase<{{className}}Request, {{className}}Response>(unsecureConfig, secureConfig)
+    public sealed class {{className}}(string unsecureConfig, string secureConfig) : CustomApiBase<{{request}}, {{response}}>(unsecureConfig, secureConfig)
     {
+        /// <summary>The Custom API's unique name: the Dataverse message callers execute.</summary>
+        public const string UniqueName = "{{uniqueName}}";
+
         /// <inheritdoc />
         protected override void RegisterCustomApi()
         {
-            RegisterCustomApi("{{uniqueName}}")
-                .DisplayName("{{className}}")
-                .Description("TODO: describe this Custom API.")
+            RegisterCustomApi(UniqueName)
+                .DisplayName({{CustomApiScaffold.Literal(displayName)}})
+                .Description({{CustomApiScaffold.Literal(description ?? "TODO: describe this Custom API.")}})
                 .{{operation}}
                 .BoundTo<{{entityType}}>()
-                .AllowedCustomProcessingSteps(CustomApiAllowedCustomProcessingStepType.SyncAndAsync);
+                .AllowedCustomProcessingSteps(CustomApiAllowedCustomProcessingStepType.SyncAndAsync){{TypedMapping("Request", inputs, false)}}{{TypedMapping("Response", outputs, true)}};
         }
 
         /// <inheritdoc />
-        protected override {{className}}Response Execute(ILocalPluginContext ctx, {{className}}Request request)
+        protected override {{response}} Execute(ILocalPluginContext ctx, {{request}} request)
         {
-            // TODO: implement your logic. Add typed properties (over Parameters/Results) to the request/response
-            // classes below and map them with .Request(r => r.Add(x => x.Foo)) / .Response(r => r.Add(x => x.Bar)).
-            return new {{className}}Response(){{(IsFunctionOperation(operation) ? " { Result = string.Empty }" : "")}};
+            {{todo}}
+            return new {{response}}(){{(initializers.Count > 0 ? " { " + string.Join(", ", initializers) + " }" : string.Empty)}};
         }
     }
 
@@ -410,7 +563,7 @@ namespace {{ns}}
     /// Request for <see cref="{{className}}"/>. Derives from <see cref="CustomApiRequest"/> so each property keys
     /// the Parameters bag by its own plain name (for example a <c>RecordId</c> property reads/writes
     /// <c>Parameters["RecordId"]</c>) - the registered parameter names have no dot or prefix. The
-    /// same type serves authoring, calling (<c>service.Execute(new {{className}}Request { ... }).ToResponse&lt;{{className}}Response&gt;()</c>),
+    /// same type serves authoring, calling (<c>service.Execute(new {{request}} { ... }).ToResponse&lt;{{response}}&gt;()</c>),
     /// and reacting. Add typed properties over the base <c>Get&lt;T&gt;()</c> / <c>Set(value)</c> helpers, for example:
     /// <code>
     /// public Guid RecordId
@@ -420,12 +573,12 @@ namespace {{ns}}
     /// }
     /// </code>
     /// </summary>
-    public sealed class {{className}}Request : CustomApiRequest
+    public sealed class {{request}} : CustomApiRequest
     {
         /// <summary>Creates the request.</summary>
-        public {{className}}Request() : base("{{uniqueName}}")
+        public {{request}}() : base({{className}}.UniqueName)
         {
-        }
+        }{{string.Concat(inputs.Select(p => TypedProperty(p, false)))}}
     }
 
     /// <summary>
@@ -441,13 +594,14 @@ namespace {{ns}}
     /// }
     /// </code>
     /// </summary>
-    public sealed class {{className}}Response : CustomApiResponse
+    public sealed class {{response}} : CustomApiResponse
     {
         /// <summary>Creates the response.</summary>
-        public {{className}}Response() : base("{{uniqueName}}")
+        public {{response}}() : base({{className}}.UniqueName)
         {
-        }{{(IsFunctionOperation(operation) ? FunctionResultProperty : "")}}
+        }{{string.Concat(outputs.Select(p => TypedProperty(p, true)))}}{{(placeholder ? FunctionResultProperty : "")}}
     }
 }
 """;
+    }
 }
