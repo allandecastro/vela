@@ -17,7 +17,7 @@ namespace Vela.Localization
     /// </summary>
     public sealed class MessageService : IMessageService
     {
-        private const string CacheKeyPrefix = "vela:userlang:";
+        private const string CacheKeyPrefix = "vela:useruilang:";
         private const string OrgCacheKeyPrefix = "vela:orglang:";
 
         private readonly ILocalPluginContext _context;
@@ -36,6 +36,14 @@ namespace Vela.Localization
         /// <inheritdoc />
         public int DefaultLanguageCode { get; set; } = 1033;
 
+        /// <summary>
+        /// How long <see cref="GetMessage"/> and <see cref="TryGetMessage"/> reuse the user's and the organization's
+        /// language across executions, through the shared cache (5 minutes by default), so a run does not query
+        /// <c>usersettings</c> each time. A changed setting applies once the entry expires. Null reads them once per
+        /// execution.
+        /// </summary>
+        public TimeSpan? LanguageCacheDuration { get; set; } = TimeSpan.FromMinutes(5);
+
         /// <inheritdoc />
         public IMessageService AddSource(IMessageSource source)
         {
@@ -45,7 +53,7 @@ namespace Vela.Localization
 
         /// <inheritdoc />
         public string GetMessage(string key, params object[] args) =>
-            GetMessageIn(ResolveUserLanguageCode(), key, args);
+            GetMessageIn(ResolveUserLanguageCode(LanguageCacheDuration), key, args);
 
         /// <inheritdoc />
         public string GetMessageIn(int languageCode, string key, params object[] args)
@@ -62,7 +70,7 @@ namespace Vela.Localization
 
             throw new InvalidPluginExecutionException(
                 $"No message found for key '{key}' in language {languageCode} (or the organization language " +
-                $"{ResolveOrganizationLanguageCode()}, or default {DefaultLanguageCode}).");
+                $"{ResolveOrganizationLanguageCode(LanguageCacheDuration)}, or default {DefaultLanguageCode}).");
         }
 
         /// <inheritdoc />
@@ -74,7 +82,7 @@ namespace Vela.Localization
                 return false;
             }
 
-            int languageCode = ResolveUserLanguageCode();
+            int languageCode = ResolveUserLanguageCode(LanguageCacheDuration);
             if (TryResolveTemplate(key, languageCode, out string? template))
             {
                 message = Format(key, template!, languageCode, args);
@@ -88,15 +96,28 @@ namespace Vela.Localization
         /// <inheritdoc />
         public int ResolveUserLanguageCode(TimeSpan? cacheFor = null)
         {
+            // Only the user's own setting is cached (0 when there is none): the fallback below depends on this
+            // service's DefaultLanguageCode, which another plugin sharing the cache may set differently.
+            int uiLanguage;
             if (cacheFor.HasValue)
             {
-                // Opt-in cross-execution cache, scoped by organization + user (a user's UI language is per user).
+                // Cross-execution cache, scoped by organization + user (a user's UI language is per user).
                 string cacheKey = CacheKeyPrefix + _context.OrganizationId.ToString("N") + ":" +
                     _context.InitiatingUserId.ToString("N");
-                return _cache.GetOrCreate(cacheKey, cacheFor.Value, () => QueryUserLanguage(cacheFor));
+                uiLanguage = _cache.GetOrCreate(cacheKey, cacheFor.Value, QueryUserUiLanguage);
+            }
+            else
+            {
+                uiLanguage = _userLanguagePerExecution ??= QueryUserUiLanguage();
             }
 
-            return _userLanguagePerExecution ??= QueryUserLanguage(null);
+            if (uiLanguage > 0)
+            {
+                return uiLanguage;
+            }
+
+            int organizationLanguage = ResolveOrganizationLanguageCode(cacheFor);
+            return organizationLanguage > 0 ? organizationLanguage : DefaultLanguageCode;
         }
 
         /// <inheritdoc />
@@ -128,8 +149,8 @@ namespace Vela.Localization
 
         // Reads the initiating user's UI language through the elevated system service; the initiating user is the
         // person who triggered the operation, so a business message is shown in their language even when the plugin
-        // runs as another user. Falls back to the organization language, then the default, when there is no setting.
-        private int QueryUserLanguage(TimeSpan? cacheFor)
+        // runs as another user. Zero when the user has no setting.
+        private int QueryUserUiLanguage()
         {
             QueryExpression query = new QueryExpression("usersettings")
             {
@@ -139,14 +160,7 @@ namespace Vela.Localization
             query.Criteria.AddCondition("systemuserid", ConditionOperator.Equal, _context.InitiatingUserId);
 
             Entity? settings = _context.SystemService.RetrieveMultiple(query).Entities.FirstOrDefault();
-            int uiLanguage = settings?.GetAttributeValue<int>("uilanguageid") ?? 0;
-            if (uiLanguage > 0)
-            {
-                return uiLanguage;
-            }
-
-            int organizationLanguage = ResolveOrganizationLanguageCode(cacheFor);
-            return organizationLanguage > 0 ? organizationLanguage : DefaultLanguageCode;
+            return settings?.GetAttributeValue<int>("uilanguageid") ?? 0;
         }
 
         // First source with a template for the requested language wins; otherwise fall back to the organization's base
@@ -158,7 +172,7 @@ namespace Vela.Localization
                 return true;
             }
 
-            int organizationLanguage = ResolveOrganizationLanguageCode();
+            int organizationLanguage = ResolveOrganizationLanguageCode(LanguageCacheDuration);
             if (organizationLanguage > 0 && organizationLanguage != languageCode && TryResolveIn(key, organizationLanguage, out template))
             {
                 return true;

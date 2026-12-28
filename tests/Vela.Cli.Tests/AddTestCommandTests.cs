@@ -380,6 +380,8 @@ public class AddTestCommandTests
             string content = File.ReadAllText(Path.Combine(testsDir, "Account", "CustomApis", "ScoreAccountApiTests.cs"));
             Assert.Contains("new ScoreAccountApi(string.Empty, string.Empty)", content);
             Assert.Contains("OrganizationRequest request = new ScoreRequest", content);
+            // #700: the typed response of CustomApiBase<TRequest, TResponse>.
+            Assert.Contains("ScoreResponse response = pipeline.Service.Execute(request).ToResponse<ScoreResponse>();", content);
         });
     }
 

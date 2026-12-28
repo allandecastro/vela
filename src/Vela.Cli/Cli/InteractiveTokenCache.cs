@@ -86,17 +86,11 @@ internal static class InteractiveTokenCache
     /// <summary>Best-effort: restrict the token-cache file to owner read/write (0600) on non-Windows, if it exists.</summary>
     private static void RestrictCacheFileToOwner()
     {
-        try
+        // Best-effort hardening: a chmod failure must not break token persistence; RestrictToOwner warns on stderr.
+        string path = Path.Combine(UserConfig.ConfigDir, CacheFileName);
+        if (!OperatingSystem.IsWindows() && File.Exists(path))
         {
-            string path = Path.Combine(UserConfig.ConfigDir, CacheFileName);
-            if (!OperatingSystem.IsWindows() && File.Exists(path))
-            {
-                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            }
-        }
-        catch
-        {
-            // Best-effort hardening: a chmod failure must not break token persistence.
+            UserConfig.RestrictToOwner(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
     }
 }

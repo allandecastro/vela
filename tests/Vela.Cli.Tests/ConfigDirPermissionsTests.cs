@@ -9,6 +9,23 @@ namespace Vela.Cli.Tests;
 [Collection("ConfigDir")]
 public sealed class ConfigDirPermissionsTests
 {
+    // #700: a failed chmod is not silent.
+    [Fact]
+    public void A_failed_restriction_warns_on_stderr_and_does_not_throw()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        StringWriter stderr = new();
+        UserConfig.RestrictToOwner("/x/token.dat", UnixFileMode.UserRead, (_, _) => throw new UnauthorizedAccessException("Operation not permitted"), stderr);
+
+        Assert.Equal(
+            "Warning: could not restrict '/x/token.dat' to its owner (Operation not permitted); other local users may be able to read it." + Environment.NewLine,
+            stderr.ToString());
+    }
+
     [Fact]
     public void EnsureConfigDir_restricts_the_config_dir_to_the_owner_on_unix()
     {
