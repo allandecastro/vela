@@ -20,7 +20,7 @@ namespace Vela.Testing.Security
         /// Dataverse keeps one copy of a security role per business unit. The root business unit's copy carries the
         /// role's root id (<c>roleid == parentrootroleid</c>); every other copy has its own id and points at the root
         /// through <c>parentrootroleid</c>. <c>systemuserroles.roleid</c> / <c>teamroles.roleid</c> hold the copy of
-        /// the principal's business unit. The declared role id (a generated <c>Roles.XId</c>) is the root id, so the
+        /// the principal's business unit. The declared role id (a generated <c>Roles.X.Id</c>) is the root id, so the
         /// root copy keeps it and the other copies get an id derived from (root id, business unit), stable across
         /// runs. A system role declared with a template id carries it as <c>roletemplateid</c> on every copy; a custom
         /// role has none. When no single root business unit can be identified (no declared hierarchy and principals spread over

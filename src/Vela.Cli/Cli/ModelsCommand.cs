@@ -393,12 +393,15 @@ internal static class ModelsCommand
                 models.AddRange(SdkMessageGenerator.Generate(sdkMessages, ns!, EntityTypeNames(), logicalNames));
             }
 
+            List<string> staleRoleFiles = [];
             if (scope.HasRoleScope)
             {
                 IReadOnlyList<RoleModel> roleModels = RoleReader.ReadRoles(service, scope.Roles, scope.SolutionRoles ? scope.Solution : null);
                 if (roleModels.Count > 0)
                 {
-                    models.Add(RoleGenerator.Generate(roleModels, new RoleGenOptions(ns!)));
+                    IReadOnlyList<GeneratedModel> roleFiles = RoleGenerator.Generate(roleModels, new RoleGenOptions(ns!));
+                    models.AddRange(roleFiles);
+                    staleRoleFiles = StaleRoleFiles(outDir, roleFiles);
                 }
             }
 
@@ -407,7 +410,7 @@ internal static class ModelsCommand
                 return Fail("Nothing resolved from the given scope.", ExitInvalidArguments, includeUsage: false);
             }
 
-            return WriteModels(models, outDir, overwrite, json, $" (namespace {ns})");
+            return WriteModels(models, outDir, overwrite, json, $" (namespace {ns})", staleRoleFiles);
         }
         catch (Exception ex) when (DataverseConnectionException.IsConnectionFailure(ex))
         {
@@ -600,8 +603,8 @@ internal static class ModelsCommand
     {
         List<string> notFound = [];
         IReadOnlyList<RoleModel> live = RoleReader.ReadRoles(service, roleNames, solution, notFound);
-        string? liveSource = live.Count > 0 ? RoleGenerator.Generate(live, new RoleGenOptions(ns)).Code : null;
-        return RoleDriftChecker.Compare(liveSource, localSources, notFound);
+        IEnumerable<string> liveSources = live.Count > 0 ? RoleGenerator.Generate(live, new RoleGenOptions(ns)).Select(f => f.Code) : [];
+        return RoleDriftChecker.Compare(liveSources, localSources, notFound);
     }
 
     // The --verify --json report: one entry per scoped table with its drift (tables), one per role (roles, with a
@@ -628,6 +631,7 @@ internal static class ModelsCommand
         if (roles is not null)
         {
             dto["missingRolesClass"] = roles.MissingLocalClass;
+            dto["legacyRolesLayout"] = roles.LegacyLayout;
             dto["roles"] = roles.Roles.Select(r => new
             {
                 name = r.Name,
@@ -655,7 +659,9 @@ internal static class ModelsCommand
         bool color = ConsoleTheme.StdoutColor;
         if (report.MissingLocalClass)
         {
-            Console.WriteLine($"  {ConsoleTheme.Changed("Roles: no generated Roles class on disk (run vela models with the same role scope to generate it)", color)}");
+            Console.WriteLine($"  {ConsoleTheme.Changed(report.LegacyLayout
+                ? "Roles: the Roles class on disk uses the single-file layout of earlier versions (run vela models --overwrite with the same role scope to regenerate it as one file per role)"
+                : "Roles: no generated Roles class on disk (run vela models with the same role scope to generate it)", color)}");
         }
 
         foreach (RoleDriftChecker.RoleDrift drift in report.Roles)
@@ -1014,8 +1020,47 @@ internal static class ModelsCommand
     // Writes generated files all-or-nothing: fails up front on any pre-existing file (unless --overwrite) so a
     // partial write can never leave a half-generated output directory. On success prints a human summary, or a
     // machine-readable JSON report when --json is set (for scripts and agents).
-    internal static int WriteModels(IReadOnlyList<GeneratedModel> models, string outDir, bool overwrite, bool json, string summarySuffix)
+    // The generated role files the new generation replaces (vela#751): a role file no longer in the selection, and the
+    // single Roles.cs of earlier versions, which would declare the class twice. Only files carrying the generated header
+    // and a Roles class are taken, so a hand-written file is never removed.
+    internal static List<string> StaleRoleFiles(string outDir, IReadOnlyList<GeneratedModel> roleFiles)
     {
+        HashSet<string> keep = new(roleFiles.Select(f => Path.GetFullPath(Path.Combine(outDir, f.FileName))), StringComparer.OrdinalIgnoreCase);
+        List<string> candidates = [];
+        string legacy = Path.Combine(outDir, "Roles.cs");
+        if (File.Exists(legacy))
+        {
+            candidates.Add(legacy);
+        }
+
+        string folder = Path.Combine(outDir, RoleGenerator.Folder);
+        if (Directory.Exists(folder))
+        {
+            candidates.AddRange(Directory.EnumerateFiles(folder, "*.cs", SearchOption.TopDirectoryOnly).OrderBy(f => f, StringComparer.Ordinal));
+        }
+
+        return candidates
+            .Where(file => !keep.Contains(Path.GetFullPath(file)) && IsGeneratedRolesFile(file))
+            .ToList();
+    }
+
+    private static bool IsGeneratedRolesFile(string file)
+    {
+        try
+        {
+            string text = File.ReadAllText(file);
+            return text.StartsWith(RoleGenerator.Header, StringComparison.Ordinal)
+                && (text.Contains("public static partial class Roles", StringComparison.Ordinal) || text.Contains("public static class Roles", StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    internal static int WriteModels(IReadOnlyList<GeneratedModel> models, string outDir, bool overwrite, bool json, string summarySuffix, IReadOnlyList<string>? remove = null)
+    {
+        remove ??= [];
         // Guard against two generated files sharing a name: writing them in a loop would silently overwrite the
         // first, and the reported count would exceed what lands on disk. Generators disambiguate, so this is a
         // belt-and-braces check that turns any regression into a clear failure instead of data loss.
@@ -1049,6 +1094,7 @@ internal static class ModelsCommand
             List<string> existing = models
                 .Select(model => Path.Combine(outDir, model.FileName))
                 .Where(File.Exists)
+                .Concat(remove)
                 .ToList();
             if (existing.Count > 0)
             {
@@ -1066,25 +1112,32 @@ internal static class ModelsCommand
             written++;
         }
 
+        foreach (string file in remove)
+        {
+            File.Delete(file);
+        }
+
         if (json)
         {
-            Console.WriteLine(BuildGenerationReport(outDir, models));
+            Console.WriteLine(BuildGenerationReport(outDir, models, remove));
         }
         else
         {
-            ConsoleTheme.WriteSuccessLine($"Generated {written} file(s) into {outDir}{summarySuffix}.");
+            string removed = remove.Count > 0 ? $", removed {remove.Count} stale role file(s)" : string.Empty;
+            ConsoleTheme.WriteSuccessLine($"Generated {written} file(s) into {outDir}{summarySuffix}{removed}.");
         }
         return ExitSuccess;
     }
 
     // The --json success report: the output directory and the generated file names, in generation order.
-    internal static string BuildGenerationReport(string outDir, IReadOnlyList<GeneratedModel> models) =>
+    internal static string BuildGenerationReport(string outDir, IReadOnlyList<GeneratedModel> models, IReadOnlyList<string>? removed = null) =>
         JsonSerializer.Serialize(
             new
             {
                 outDir,
                 count = models.Count,
                 files = models.Select(m => m.FileName).ToArray(),
+                removed = (removed ?? []).Select(f => Path.GetRelativePath(outDir, f).Replace('\\', '/')).ToArray(),
             },
             new JsonSerializerOptions { WriteIndented = true });
 

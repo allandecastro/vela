@@ -19,7 +19,7 @@ namespace Vela.Testing.Tests
         private static readonly Guid SalesBu = new Guid("b0000000-0000-0000-0000-0000000009b1");
         private static readonly Guid SalesRoleId = new Guid("50100000-0000-0000-0000-000000000999");
 
-        // Mirrors the shape of a generated Roles.X field.
+        // Mirrors the shape of a generated Roles.X.Grants property.
         private static readonly (string Entity, string Level, string Privilege)[] SalespersonGrants =
             new[] { ("account", "User", "Create"), ("account", "User", "Read") };
 

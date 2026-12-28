@@ -93,7 +93,7 @@ namespace {{prefix}}.Plugins.Tests.Security
         // Roles are declared inline (by name) here so the example is self-contained. To mirror your REAL environment,
         // generate a dependency-light `Roles` class from its security roles with `vela models --roles` (or
         // `--solution-roles`) into `{{prefix}}.Shared/Models/Generated`, then configure the harness with the actual
-        // privileges via `Role(Roles.SalesrepName, Roles.SalesrepId, Roles.Salesrep)` instead of the string name below.
+        // privileges via `Role(Roles.Salesrep.Name, Roles.Salesrep.Id, Roles.Salesrep.Grants)` instead of the string name below.
         private static SecurityConfiguration Scenario(SecurityConfiguration security) => security
             .BusinessUnit(SalesBusinessUnit)
             .Role("salesrep", role => role.Grant("account", AccessLevel.Organization, Privilege.Create, Privilege.Read, Privilege.Write))

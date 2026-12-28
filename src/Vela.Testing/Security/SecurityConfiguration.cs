@@ -183,7 +183,7 @@ namespace Vela.Testing.Security
             Role(name, DeterministicGuid.From("role", name), configure);
 
         /// <summary>
-        /// Defines a named role with an explicit root <paramref name="id"/> (e.g. a generated <c>Roles.XId</c>). The
+        /// Defines a named role with an explicit root <paramref name="id"/> (e.g. a generated <c>Roles.X.Id</c>). The
         /// materialized <c>role</c> rows carry it as <c>parentrootroleid</c> on every business unit copy, and the root
         /// business unit's copy keeps it as its <c>roleid</c>. Without an id one is derived from the name.
         /// </summary>
@@ -210,7 +210,7 @@ namespace Vela.Testing.Security
 
         /// <summary>
         /// Defines a named system role with an explicit root <paramref name="id"/> and its
-        /// <paramref name="templateId"/> (<c>roletemplateid</c>, e.g. a generated <c>Roles.XTemplateId</c>), written on
+        /// <paramref name="templateId"/> (<c>roletemplateid</c>, e.g. a generated <c>Roles.X.TemplateId</c>), written on
         /// every business unit copy of the materialized <c>role</c> rows. Roles declared without one have no template.
         /// </summary>
         public SecurityConfiguration Role(string name, Guid id, Guid templateId, Action<RoleBuilder> configure) =>
@@ -218,7 +218,7 @@ namespace Vela.Testing.Security
 
         /// <summary>
         /// Defines a named system role from generated grant data with an explicit root <paramref name="id"/> and its
-        /// <paramref name="templateId"/> (<c>roletemplateid</c>, a generated <c>Roles.XTemplateId</c>), written on
+        /// <paramref name="templateId"/> (<c>roletemplateid</c>, a generated <c>Roles.X.TemplateId</c>), written on
         /// every business unit copy of the materialized <c>role</c> rows.
         /// </summary>
         public SecurityConfiguration Role(string name, Guid id, Guid templateId, params (string Entity, string Level, string Privilege)[] grants) =>
@@ -236,7 +236,7 @@ namespace Vela.Testing.Security
         }
 
         /// <summary>
-        /// Defines a named role from generated grant data (a <c>Roles.X</c> array of
+        /// Defines a named role from generated grant data (a <c>Roles.X.Grants</c> array of
         /// <c>(entity, access level, privilege)</c> name triples) with an explicit root <paramref name="id"/>. The
         /// level/privilege names must match <see cref="AccessLevel"/>/<see cref="Privilege"/> members. This is the
         /// overload the dependency-light generated <c>Roles</c> class feeds; hand-written roles use the

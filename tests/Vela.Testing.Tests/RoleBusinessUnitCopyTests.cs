@@ -37,7 +37,7 @@ namespace Vela.Testing.Tests
 
     // Dataverse keeps one copy of a role per business unit (verified live, 2026-11): the root BU's copy has
     // roleid == parentrootroleid, every other copy points at it through parentrootroleid, and systemuserroles /
-    // teamroles hold the copy of the principal's BU. A generated Roles.XId is the root id.
+    // teamroles hold the copy of the principal's BU. A generated Roles.X.Id is the root id.
     public sealed class RoleBusinessUnitCopyTests
     {
         private static readonly Guid RootBu = new Guid("b0000000-0000-0000-0000-000000000a01");
