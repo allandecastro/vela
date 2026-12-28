@@ -37,6 +37,9 @@ public sealed class AsciiPunctuationTests
     [InlineData("string s = @\"a — b\";", 1)]
     [InlineData("char c = '…';", 1)]
     [InlineData("/// <summary>A — B</summary>\nclass C { }", 0)]
+    [InlineData("var s = \"a — b\"u8;", 1)]
+    [InlineData("var s = \"\"\"a — b\"\"\"u8;", 1)]
+    [InlineData("var s = \"\"\"\n    a — b\n    \"\"\"u8;", 1)]
     public void Only_string_and_character_literals_are_checked(string source, int expected)
     {
         Assert.Equal(expected, Offenders(source).Count);
@@ -51,7 +54,9 @@ public sealed class AsciiPunctuationTests
                 || token.IsKind(SyntaxKind.InterpolatedStringTextToken)
                 || token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken)
                 || token.IsKind(SyntaxKind.MultiLineRawStringLiteralToken)
-                || token.IsKind(SyntaxKind.Utf8StringLiteralToken))
+                || token.IsKind(SyntaxKind.Utf8StringLiteralToken)
+                || token.IsKind(SyntaxKind.Utf8SingleLineRawStringLiteralToken)
+                || token.IsKind(SyntaxKind.Utf8MultiLineRawStringLiteralToken))
             .Where(token => token.Text.IndexOfAny(Forbidden) >= 0)
             .Select(token => $"{token.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: {token.Text.Trim()}")
             .ToList();
