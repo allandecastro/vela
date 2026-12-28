@@ -1236,6 +1236,73 @@ public class ProjectScaffolderTests
         });
     }
 
+    [OptInFact("VELA_BUILD_SMOKE=1")]
+    public void Generate_ThenDotnetBuild_Succeeds_PluginPackageDefaults()
+    {
+        // #796: Vela.Plugins' build/Vela.Plugins.targets, not the scaffolded csproj, gives a plugin-package project its
+        // auto-incremented assembly version and repacks the package on every build. It yields to an AssemblyVersion the
+        // project sets (including the inline copy older scaffolds carry) and turns off with VelaPluginPackageDefaults.
+        RunInTempDir(temp =>
+        {
+            Assert.True(ScaffoldOptions.TryParse(["ZavaSales", "--prefix", "Zava", "--publisher-prefix", "zava", "--output", temp, "--core-version", LocalFrameworkVersion], out ScaffoldOptions options, out _));
+            Assert.Equal(ExitSuccess, ProjectScaffolder.Generate(options));
+            string root = Path.Combine(temp, "ZavaSales");
+            string project = Path.Combine(root, "src", "Zava.Plugins", "Zava.Plugins.csproj");
+            string assembly = Path.Combine(root, "src", "Zava.Plugins", "bin", "Release", "net48", "Zava.Plugins.dll");
+            string package = Path.Combine(root, "artifacts", "zava_Zava.Plugins.1.0.0.nupkg");
+
+            BuildTestAndScan(temp, root, expectedCustomApis: [], minimumSteps: 0, maximumSteps: 0, runTests: false);
+
+            // 1.0.* : the compiler fills build (days since 2000) and revision (seconds since midnight / 2).
+            Version wildcard = System.Reflection.AssemblyName.GetAssemblyName(assembly).Version!;
+            Assert.Equal((1, 0), (wildcard.Major, wildcard.Minor));
+            Assert.True(wildcard.Build > 0, $"expected a 1.0.* assembly version, got {wildcard}");
+
+            // A build with nothing to compile still deletes and repacks the package.
+            DateTime packed = File.GetLastWriteTimeUtc(package);
+            System.Threading.Thread.Sleep(1100);
+            BuildPluginProject(project, temp, incremental: true);
+            Assert.True(File.GetLastWriteTimeUtc(package) > packed, "the package should be repacked on every build");
+
+            // Opted out: the SDK default, the package version.
+            BuildPluginProject(project, temp, "-p:VelaPluginPackageDefaults=false");
+            Assert.Equal(new Version(1, 0, 0, 0), System.Reflection.AssemblyName.GetAssemblyName(assembly).Version);
+
+            // A project that sets its own AssemblyVersion keeps it.
+            string csproj = File.ReadAllText(project);
+            File.WriteAllText(project, csproj.Replace("<Version>1.0.0</Version>", "<Version>1.0.0</Version>\n    <AssemblyVersion>2.3.4.5</AssemblyVersion>", StringComparison.Ordinal));
+            BuildPluginProject(project, temp);
+            Assert.Equal(new Version(2, 3, 4, 5), System.Reflection.AssemblyName.GetAssemblyName(assembly).Version);
+
+            // The inline copy that projects scaffolded before #796 carry still builds, warning-free, alongside the targets.
+            File.WriteAllText(project, csproj
+                .Replace("<Version>1.0.0</Version>", "<Version>1.0.0</Version>\n    <Deterministic>false</Deterministic>\n    <AssemblyVersion>1.0.*</AssemblyVersion>\n    <NoWarn>$(NoWarn);CS7035</NoWarn>", StringComparison.Ordinal)
+                .Replace("</Project>", """
+                      <Target Name="RefreshPluginPackage" BeforeTargets="Build">
+                        <PropertyGroup>
+                          <_PluginPackagePath>$([MSBuild]::EnsureTrailingSlash('$(PackageOutputPath)'))$(PackageId).$(Version).nupkg</_PluginPackagePath>
+                        </PropertyGroup>
+                        <Delete Files="$(_PluginPackagePath)" Condition="Exists('$(_PluginPackagePath)')" />
+                      </Target>
+                    </Project>
+                    """, StringComparison.Ordinal));
+            string legacyOutput = BuildPluginProject(project, temp);
+            Assert.DoesNotMatch(@"\bCS7035\b", legacyOutput);
+            Version legacy = System.Reflection.AssemblyName.GetAssemblyName(assembly).Version!;
+            Assert.True(legacy.Major == 1 && legacy.Minor == 0 && legacy.Build > 0, $"expected a 1.0.* assembly version, got {legacy}");
+            Assert.True(File.Exists(package));
+        });
+    }
+
+    // Rebuilds one generated plugin project (already restored by BuildTestAndScan) and returns the build output.
+    private static string BuildPluginProject(string project, string temp, string extraArguments = "", bool incremental = false)
+    {
+        string mode = incremental ? string.Empty : "--no-incremental";
+        (int exit, string output) = RunDotnet($"build \"{project}\" -c Release --no-restore {mode} {extraArguments}", temp);
+        Assert.True(exit == 0, output);
+        return output;
+    }
+
     // Packs the repo's current Vela packages into a local feed, restores and builds the generated solution (failing on
     // any Vela analyzer warning), runs its generated tests, and scans its packages as `vela plan` does.
     private static RegistrationItem[] BuildTestAndScan(string temp, string root, string[] expectedCustomApis, int minimumSteps, int maximumSteps = int.MaxValue, bool runTests = true)
@@ -1294,6 +1361,9 @@ public class ProjectScaffolderTests
             .Distinct()
             .ToArray();
         Assert.True(missingDocs.Length == 0, "Generated code is missing XML documentation:\n" + string.Join("\n", missingDocs));
+
+        // The 1.0.* assembly version that Vela.Plugins' build targets set raises CS7035, which they silence (#796).
+        Assert.DoesNotMatch(@"\bCS7035\b", buildOutput);
 
         if (runTests)
         {
