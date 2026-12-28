@@ -34,8 +34,8 @@ The runtime, the harness and their tests target `net462`. `dotnet build` works o
 
 ## Regenerate the step API
 
-The step builder surface (`src/Vela.Plugins/Steps/StepApi.cs`, `StepBuilder.Impl.cs` and `TypedTriggers.cs`) is
-generated from `tools/codegen/Vela.StepApiGen/MessageModel.cs`. Change the model, then run:
+The step builder surface (`src/Vela.Plugins/Steps/StepApi.cs`, `StepBuilder.Impl.cs` and `TypedTriggers.cs`, and the
+image errors in `src/Vela.Plugins/Plugin/StepImageGuards.cs`) is generated from `tools/codegen/Vela.StepApiGen/MessageModel.cs`. Change the model, then run:
 
 ```bash
 dotnet run --project tools/codegen/Vela.StepApiGen
