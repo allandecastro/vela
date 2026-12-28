@@ -306,7 +306,7 @@ namespace Vela.Testing
                 }
 
                 Entity parent = parents[i];
-                FakePluginExecutionContext main = ParentMainContext(parent, ids[i], parents.Length);
+                FakePluginExecutionContext main = ParentMainContext(parent, ids[i]);
                 _store.CreateRelatedEntities(
                     related[i],
                     parent.LogicalName,
@@ -322,11 +322,11 @@ namespace Vela.Testing
 
         // The parent's main operation, as the children see it: it names the created record. A single Create's stage-30
         // context may exist already (created for the PreOperation steps, before the id was known): it gets the id. Each
-        // row of a CreateMultiple gets its own.
-        private FakePluginExecutionContext ParentMainContext(Entity parent, Guid id, int rows)
+        // row of a CreateMultiple, one row included, gets its own: the request's stage-30 context is the bulk message's.
+        private FakePluginExecutionContext ParentMainContext(Entity parent, Guid id)
         {
             OperationFrame frame = _frames.Peek();
-            if (rows > 1)
+            if (frame.BulkMessage != null)
             {
                 return PlatformContext(PluginMessages.Create, PluginStages.MainOperation, parent.LogicalName, id, _sharedVariables,
                     frame.ParentContext ?? (_contextStack.Count > 0 ? _contextStack.Peek() : null),

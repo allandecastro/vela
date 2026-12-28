@@ -449,14 +449,16 @@ namespace Vela.Testing.Tests
 
         // Copilot review of #757: the platform computes the base columns in the record's own main operation, from the
         // amount the request wrote. A deep-inserted child whose handler changes the parent's amount runs after the
-        // parent's PostOperation (vela#785), so that Target keeps 1000 and its base 2000.
+        // parent's PostOperation (vela#785), so that Target keeps 1000 and its base 2000. Since #785 these two tests pin
+        // the order, not the computation from the record's own write: the nested state change test below guards that.
         [Fact]
         public void A_nested_change_of_the_amount_leaves_the_target_as_the_request_wrote_it()
         {
             Assert.Equal("creditlimit:1000,creditlimit_base:2000,exchangerate:0.5", DeepInsertWithTask("raise"));
         }
 
-        // Copilot review of #757: a child that clears the parent's amount does not drop the base from its Target.
+        // Copilot review of #757: a child that clears the parent's amount does not drop the base from its Target (it runs
+        // after the parent's PostOperation, as above).
         [Fact]
         public void A_nested_clear_of_the_amount_keeps_its_base_in_the_target()
         {

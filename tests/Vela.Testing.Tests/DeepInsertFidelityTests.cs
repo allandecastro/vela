@@ -132,6 +132,15 @@ namespace Vela.Testing.Tests
         }
     }
 
+    // A CreateMultiple step on account: its stage-30 context exists when the row's children run.
+    public sealed class DeepInsertBulkAccountStep : EntityPluginBase<FakeAccount>
+    {
+        public DeepInsertBulkAccountStep(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps() =>
+            RegisterStep().OnCreateMultiple().PostOperation().Sync().FilterOn(a => a.Name).Handle((Action<ILocalPluginContext>)(_ => { }));
+    }
+
     [Collection(nameof(DeepInsertFidelityTests))]
     public sealed class DeepInsertFidelityTests
     {
@@ -195,6 +204,36 @@ namespace Vela.Testing.Tests
                     "task Update s40 d2 tx=True regarding=set stored=set chain=<Update/task/s30<Create/account/s30",
                 },
                 Seen.ToArray());
+        }
+
+        // #786 review: the children of a one-row CreateMultiple run under that row's Create, as with several rows,
+        // whether or not a CreateMultiple step is registered (its stage-30 context is not the row's).
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void The_children_of_a_one_row_create_multiple_run_under_the_row_create(bool bulkStep)
+        {
+            PluginPipeline pipeline = DeepInsert(out Entity account);
+            if (bulkStep)
+            {
+                pipeline.Register<DeepInsertBulkAccountStep>();
+            }
+
+            Microsoft.Xrm.Sdk.Messages.CreateMultipleResponse response = (Microsoft.Xrm.Sdk.Messages.CreateMultipleResponse)pipeline.Service.Execute(
+                new Microsoft.Xrm.Sdk.Messages.CreateMultipleRequest { Targets = new EntityCollection(new[] { account }) { EntityName = "account" } });
+
+            Assert.Equal(
+                new[]
+                {
+                    "task Create s10 d2 tx=True regarding=absent chain=<Create/account/s30",
+                    "task Create s20 d2 tx=True regarding=absent chain=<Create/task/s30<Create/account/s30",
+                    "task Create s40 d2 tx=True regarding=absent stored=absent chain=<Create/task/s30<Create/account/s30",
+                    "task Update s10 d2 tx=True regarding=set chain=<Create/account/s30",
+                    "task Update s20 d2 tx=True regarding=set chain=<Update/task/s30<Create/account/s30",
+                    "task Update s40 d2 tx=True regarding=set stored=set chain=<Update/task/s30<Create/account/s30",
+                },
+                Seen.Where(line => line.StartsWith("task ", StringComparison.Ordinal)).ToArray());
+            Assert.All(ParentIds, parent => Assert.Equal(Assert.Single(response.Ids), parent));
         }
 
         // The children run in the parent's transaction: a child that fails rolls the parent back.

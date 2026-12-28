@@ -28,14 +28,13 @@ All notable changes to Vela are documented here. The format is based on
 ### Fixed (Framework)
 
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
-  A nested operation that changes the amount afterwards (a deep-inserted child's handler, the state change of an
-  Update) no longer leaks into them: the Target no longer pairs the amount sent with a base computed from another
-  amount. See [System columns](docs/guides/testing.md#system-columns).
+  A nested operation that changes the amount afterwards (the state change of an Update) no longer leaks into them:
+  the Target no longer pairs the amount sent with a base computed from another amount. See [System columns](docs/guides/testing.md#system-columns).
 - A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
-  all its stages first, with the related records in its Target at PreValidation only. Then each child's Create runs one level deeper,
-  under the parent's main operation, without the parent lookup in its Target, and an Update of the child sets the
-  lookup. Before, the children ran inside the parent's main operation with the lookup already set, so a child handler
-  reading its parent from the lookup passed in tests and failed on the platform. See
+  all its stages first, with the related records in its Target at PreValidation only. Then each child's Create runs
+  one level deeper, under the parent's main operation, without the parent lookup in its Target, and an Update of the
+  child sets the lookup. Before, the children ran inside the parent's main operation with the lookup already set, so
+  a child handler reading its parent from the lookup passed in tests and failed on the platform. See
   [Relationships](docs/guides/testing.md#relationships) (#785).
 - Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
   hierarchy models) use ASCII punctuation instead of an em dash (#769).
