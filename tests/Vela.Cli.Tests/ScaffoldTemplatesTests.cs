@@ -65,15 +65,19 @@ public class ScaffoldTemplatesTests
     }
 
     [Fact]
-    public void PluginCsproj_KeepsWildcardAssemblyVersion_ButSilencesCS7035()
+    public void PluginCsproj_LeavesTheVersionAndRepackDefaultsToVelaPlugins()
     {
-        // The 1.0.* assembly version auto-increments on every build (informational for a plugin package). That
-        // wildcard makes the compiler emit CS7035; the project suppresses it so a freshly scaffolded/`vela add`-ed
-        // plugin builds warning-free.
+        // The auto-incremented assembly version (1.0.*, non-deterministic, CS7035 silenced) and the repack before each
+        // build ship in Vela.Plugins' build/Vela.Plugins.targets (#796): the scaffold no longer writes them, so a
+        // framework update reaches every project. The smoke test checks the built assembly's version.
         string csproj = ScaffoldTemplates.PluginCsproj("Zava.Plugins", "Zava.Shared", "1.0.0");
 
-        Assert.Contains("<AssemblyVersion>1.0.*</AssemblyVersion>", csproj);
-        Assert.Contains("CS7035", csproj);
+        Assert.DoesNotContain("<AssemblyVersion>", csproj);
+        Assert.DoesNotContain("<Deterministic>", csproj);
+        Assert.DoesNotContain("CS7035", csproj);
+        Assert.DoesNotContain("RefreshPluginPackage", csproj);
+        Assert.Contains("<Version>1.0.0</Version>", csproj);
+        Assert.Contains("VelaPluginPackageDefaults", csproj);
     }
 
     // Every demo plugin: the class must be `partial` when it captures a typed image (a WithPreImage/WithPostImage

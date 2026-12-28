@@ -33,6 +33,19 @@ All notable changes to Vela are documented here. The format is based on
   between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
   execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
 
+### Added (Framework)
+
+- `Vela.Plugins` ships MSBuild targets for plugin-package projects (those that reference
+  `Microsoft.PowerApps.MSBuild.Plugin`): the assembly gets an auto-incremented `1.0.*` version, the build is
+  non-deterministic as the wildcard requires and CS7035 is silenced, and the `.nupkg` is deleted before each build so it
+  is always repacked from the new assembly. A project that sets its own `AssemblyVersion` keeps it, and
+  `<VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>` turns both off. Projects scaffolded earlier keep their
+  inline copy of these settings, which still works; it can be removed (#796).
+- An image the message or stage does not support fails the build with the reason (CS0619), not a bare CS1061: for
+  example `Create has no pre-image: the record does not exist yet. Read the Target, or capture a post-image at
+  PostOperation.` The errors are generated from the same model as the step builder. See
+  [Troubleshooting](docs/guides/troubleshooting.md#withpreimage-or-withpostimage-does-not-compile) (#741).
+
 ### Changed (Framework)
 
 - The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
@@ -67,6 +80,10 @@ All notable changes to Vela are documented here. The format is based on
 - The Custom API tests that `vela add test --kind customapi` and `vela init --samples` generate read a typed Custom
   API's typed response (`.ToResponse<TResponse>()`) instead of `response.Results["..."]`. See
   [`vela add`](docs/guides/add.md) (#700).
+- The plugin projects `vela init` and `vela add` write no longer carry about 20 lines of MSBuild (`Deterministic`,
+  `AssemblyVersion 1.0.*`, `NoWarn CS7035`, the `RefreshPluginPackage` target): `Vela.Plugins` now provides them. A
+  plugin project added to a solution that references an older `Vela.Plugins` builds with assembly version `1.0.0.0`
+  and no repack before each build until that reference is updated (#796).
 
 ### Fixed (CLI)
 

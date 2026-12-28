@@ -1,4 +1,5 @@
-// Regenerates the step builder surface (StepApi.cs, StepBuilder.Impl.cs) from MessageModel.cs.
+// Regenerates the step builder surface (StepApi.cs, StepBuilder.Impl.cs, TypedTriggers.cs, StepImageGuards.cs) from
+// MessageModel.cs.
 //
 //   dotnet run --project tools/codegen/Vela.StepApiGen              write the files
 //   dotnet run --project tools/codegen/Vela.StepApiGen -- --check   exit 1 if a committed file is out of date (CI)
@@ -35,6 +36,7 @@ var outputs = new (string Path, string Content)[]
     (StepApiEmitter.RelativePath, StepApiEmitter.Emit()),
     (StepBuilderImplEmitter.RelativePath, StepBuilderImplEmitter.Emit()),
     (TypedTriggersEmitter.RelativePath, TypedTriggersEmitter.Emit()),
+    (StepImageGuardsEmitter.RelativePath, StepImageGuardsEmitter.Emit()),
 };
 
 int stale = 0;

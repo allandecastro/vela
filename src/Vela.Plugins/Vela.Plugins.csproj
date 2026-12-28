@@ -32,6 +32,12 @@
           Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>
 
+  <!-- Plugin-package build defaults (auto-incremented assembly version, a fresh package on every build), imported
+       by the projects that reference this package directly; inert outside a plugin-package project. -->
+  <ItemGroup>
+    <None Include="build\Vela.Plugins.targets" Pack="true" PackagePath="build" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
