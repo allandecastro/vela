@@ -246,7 +246,8 @@ step to a handler taking `ICreatePostContext<Account>` is a [VELA015](../referen
 ## Images
 
 An image is a snapshot of the record that Dataverse hands the step. The builder offers only the images the message
-and stage support, so an invalid image does not compile:
+and stage support, so an invalid image does not compile, and the error (CS0619) says why, for example `Create has no
+pre-image: the record does not exist yet`:
 
 | Message | Pre-image | Post-image | Image taken from (`messagepropertyname`) |
 | --- | --- | --- | --- |
@@ -259,8 +260,8 @@ and stage support, so an invalid image does not compile:
 | `Merge` | every stage | PostOperation | `Target` (master), `SubordinateId` (subordinate) |
 | other typed triggers | no | no | |
 
-Through `OnMessage<TMarker>()` and `On<TRequest>()` both images are offered, and the same rule table is checked when
-the step is built: a post-image before PostOperation, a pre-image on Create or CreateMultiple, a post-image on Delete
+Through `OnMessage<TMarker>()` and `On<TRequest>()` a pre-image is offered at every stage and a post-image at
+PostOperation, and the same rule table is checked when the step is built: a post-image before PostOperation, a pre-image on Create or CreateMultiple, a post-image on Delete
 and any image on `RouteTo` or `SendFromTemplate` throw. Images on `Send`, `DeliverIncoming` and `DeliverPromote`
 register against `EmailId`, on `SetState` and `SetStateDynamicEntity` against `EntityMoniker`, and on any other
 message against `Target`. `vela plan` checks the same table before writing anything, and

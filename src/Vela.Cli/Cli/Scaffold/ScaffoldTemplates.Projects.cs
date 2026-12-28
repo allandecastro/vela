@@ -77,14 +77,8 @@ $$"""
     <!-- The package version stays fixed: Dataverse keeps the version a plugin package was created with and cannot
          change it afterwards, and a fixed version keeps the package path in artifacts/ stable for vela plan/apply. -->
     <Version>1.0.0</Version>
-    <!-- The assembly version auto-increments on every build (the 1.0.* wildcard needs a non-deterministic build).
-         For a plugin package it is informational: Dataverse does not use the package or assembly version to decide
-         how to upgrade the package. -->
-    <Deterministic>false</Deterministic>
-    <AssemblyVersion>1.0.*</AssemblyVersion>
-    <!-- The 1.0.* wildcard makes the compiler emit CS7035 ("version string not in the recommended
-         major.minor.build.revision format"), a note about the wildcard form, not a real problem: silence it. -->
-    <NoWarn>$(NoWarn);CS7035</NoWarn>
+    <!-- Vela.Plugins' build targets give this project an auto-incremented assembly version (1.0.*) and repack the
+         package on every build; set VelaPluginPackageDefaults to false to turn them off. -->
     <!-- Emit the XML documentation file and check the comments: a public type or member without a <summary> is a
          CS1591 warning (kept a warning, not an error). -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -125,17 +119,6 @@ $$"""
   <ItemGroup>
     <AssemblyAttribute Include="Microsoft.Xrm.Sdk.Client.ProxyTypesAssemblyAttribute" />
   </ItemGroup>
-
-  <!-- The package version is pinned to 1.0.0 (so `vela plan/apply` can reference a stable artifacts path) while
-       the assembly version auto-increments (1.0.*). Because the .nupkg filename never changes, Pack's incremental
-       check can keep a STALE package after a code-only change and deploy an old assembly. Delete the package
-       before each build so GeneratePackageOnBuild always repacks it from the freshly built assembly. -->
-  <Target Name="RefreshPluginPackage" BeforeTargets="Build">
-    <PropertyGroup>
-      <_PluginPackagePath>$([MSBuild]::EnsureTrailingSlash('$(PackageOutputPath)'))$(PackageId).$(Version).nupkg</_PluginPackagePath>
-    </PropertyGroup>
-    <Delete Files="$(_PluginPackagePath)" Condition="Exists('$(_PluginPackagePath)')" />
-  </Target>
 {{signingTarget}}
 </Project>
 """;
