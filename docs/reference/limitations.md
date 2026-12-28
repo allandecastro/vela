@@ -210,6 +210,11 @@ and `As*` methods.
   `Update` on an elastic table also runs outside any transaction: a failing PostOperation step leaves the row
   written. An elastic `Upsert` that updates a row merges the new values into it, as on a standard table; whether
   Dataverse replaces the whole row was not verified.
+- **No deep update.** An `Update`, `UpdateMultiple`, or `Upsert` that matches a record throws `NotSupportedException`
+  before any step fires when its `Target` carries `RelatedEntities`
+  ([related rows in one operation](https://learn.microsoft.com/power-apps/developer/data-platform/org-service/entity-operations-update-delete#update-related-entities-in-one-operation)).
+  Update the related records with their own requests. An `Upsert` that creates its record runs the related records
+  as a deep insert, as a `Create` does.
 - **An `Update`'s `Target` carries the primary id attribute**, whether the row is addressed by id or by alternate key
   (then with `Target.Id` set and no `KeyAttributes`).
 - **Fault codes are partial.** The faults the harness raises itself carry the platform code: for example, not found

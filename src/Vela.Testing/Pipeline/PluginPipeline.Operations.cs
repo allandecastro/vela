@@ -363,6 +363,16 @@ namespace Vela.Testing
                 throw new ArgumentNullException(nameof(entities));
             }
 
+            // vela#790: Dataverse runs the related records of an Update as a deep update (a child with an id is updated,
+            // one without faults; verified live through an Upsert, 2026-12-28). The harness does not model it, so it
+            // refuses the request before any step fires rather than dropping the related records.
+            if (entities.Any(entity => entity != null && entity.RelatedEntities.Count > 0))
+            {
+                throw new NotSupportedException(
+                    "The test harness does not run a deep update: an Update (or an Upsert that matches a record) whose Target carries RelatedEntities. " +
+                    "Update the related records with their own requests.");
+            }
+
             // A target addressed by alternate key is resolved to the record's id before any step fires, as Dataverse
             // does: the steps see Target.Id / PrimaryEntityId set to the resolved record and no KeyAttributes. Whether
             // addressed by key or by id, the Target carries the primary id attribute (verified live for both, Web API
@@ -560,6 +570,14 @@ namespace Vela.Testing
                 EntityValues.CarryEarlyBoundType(target, toUpdate);
                 toUpdate.Id = existingId;
                 toUpdate.KeyAttributes.Clear();
+
+                // vela#790: with a match the inner Update carries the related records (a deep update, verified live),
+                // which ExecuteUpdate refuses rather than drops.
+                foreach (KeyValuePair<Relationship, EntityCollection> pair in target.RelatedEntities)
+                {
+                    toUpdate.RelatedEntities[pair.Key] = pair.Value;
+                }
+
                 ExecuteUpdate(toUpdate, innerOf: upsertMain);
                 response.Results["RecordCreated"] = false;
                 affectedId = existingId;
@@ -577,6 +595,14 @@ namespace Vela.Testing
                 }
 
                 toCreate.KeyAttributes.Clear();
+
+                // vela#790: with no match the inner Create is a deep insert of the Target's related records (verified
+                // live). EntityValues.Clone copies attributes only.
+                foreach (KeyValuePair<Relationship, EntityCollection> pair in target.RelatedEntities)
+                {
+                    toCreate.RelatedEntities[pair.Key] = pair.Value;
+                }
+
                 affectedId = ExecuteCreate(toCreate, innerOf: upsertMain);
                 response.Results["RecordCreated"] = true;
             }

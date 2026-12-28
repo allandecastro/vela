@@ -34,6 +34,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (Framework)
 
+- The test harness's `Upsert` no longer drops the related records of its `Target` (`RelatedEntities`). An upsert that
+  creates its record runs them as a deep insert. An `Update`, `UpdateMultiple`, or upsert that matches a record now
+  throws `NotSupportedException` when its `Target` carries related records, instead of ignoring them: the harness does
+  not run a deep update. See [Limitations](docs/reference/limitations.md) (#790).
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
   A nested operation that changes the amount afterwards (the state change of an Update) no longer leaks into them:
   the Target no longer pairs the amount sent with a base computed from another amount. See
