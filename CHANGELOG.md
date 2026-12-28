@@ -32,7 +32,7 @@ All notable changes to Vela are documented here. The format is based on
   Update) no longer leaks into them: the Target no longer pairs the amount sent with a base computed from another
   amount. See [System columns](docs/guides/testing.md#system-columns).
 - A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
-  all its stages first, without the related records in its Target. Then each child's Create runs one level deeper,
+  all its stages first, with the related records in its Target at PreValidation only. Then each child's Create runs one level deeper,
   under the parent's main operation, without the parent lookup in its Target, and an Update of the child sets the
   lookup. Before, the children ran inside the parent's main operation with the lookup already set, so a child handler
   reading its parent from the lookup passed in tests and failed on the platform. See

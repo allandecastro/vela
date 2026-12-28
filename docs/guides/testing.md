@@ -364,7 +364,7 @@ crm.Associate("account", accountId, new Relationship("contact_customer_accounts"
 ```
 
 A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
-all its stages first, and its Target does not carry the related records. Then, in the same transaction, each child's
+all its stages first; its Target carries the related records at PreValidation only. Then, in the same transaction, each child's
 Create runs one level deeper, with the parent's main operation as its `ParentContext` and no parent lookup in its
 Target. An Update of the child then sets the lookup. So a child's Create handler that needs its parent finds it in
 its `ParentContext` chain, and a step that must react to the link filters on the lookup on Update.

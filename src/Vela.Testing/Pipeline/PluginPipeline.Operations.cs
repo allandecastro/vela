@@ -228,15 +228,8 @@ namespace Vela.Testing
             }
 
             // The pipeline works on copies: the caller's entities keep their state (no id is written back to them).
-            // A deep insert's related records are not in the Target the steps see (verified live, vela#785): they are
-            // set aside and created after the parent's PostOperation (CreateChildren).
-            Entity[] related = entities.Select(CloneRelated).ToArray();
             entities = entities.Select(EntityValues.CloneTarget).ToArray();
-            foreach (Entity entity in entities)
-            {
-                entity.RelatedEntities.Clear();
-            }
-
+            Entity[] related = Array.Empty<Entity>();
             return RunOperation(asyncQueue =>
             {
                 string entityName = entities.Length > 0 ? entities[0].LogicalName : string.Empty;
@@ -249,7 +242,22 @@ namespace Vela.Testing
                 }).ToList();
 
                 return RunStages(
-                    stage => FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, stage, entityName, items, asyncQueue),
+                    stage =>
+                    {
+                        // A deep insert's related records are in the Target at PreValidation only (verified live,
+                        // vela#785): they are set aside before PreOperation and created after the parent's PostOperation
+                        // (CreateChildren). Changes a PreValidation step makes to them are kept (not verified live).
+                        if (stage == PluginStages.PreOperation)
+                        {
+                            related = entities.Select(CloneRelated).ToArray();
+                            foreach (Entity entity in entities)
+                            {
+                                entity.RelatedEntities.Clear();
+                            }
+                        }
+
+                        FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, stage, entityName, items, asyncQueue);
+                    },
                     () =>
                     {
                         Guid[] ids = new Guid[entities.Length];

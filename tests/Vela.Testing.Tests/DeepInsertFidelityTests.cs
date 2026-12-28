@@ -23,6 +23,7 @@ namespace Vela.Testing.Tests
             RegisterStep().OnCreate().PreValidation().Sync().FilterOn(t => t.Subject).Handle(Record);
             RegisterStep().OnCreate().PreOperation().Sync().FilterOn(t => t.Subject).Handle(Record);
             RegisterStep().OnCreate().PostOperation().Sync().FilterOn(t => t.Subject).Handle(Record);
+            RegisterStep().OnUpdate().PreValidation().Sync().FilterOn(t => t.RegardingObjectId).Handle(Record);
             RegisterStep().OnUpdate().PreOperation().Sync().FilterOn(t => t.RegardingObjectId).Handle(Record);
             RegisterStep().OnUpdate().PostOperation().Sync().FilterOn(t => t.RegardingObjectId).Handle(Record);
         }
@@ -49,6 +50,7 @@ namespace Vela.Testing.Tests
 
         protected override void RegisterPluginSteps()
         {
+            RegisterStep().OnCreate().PreValidation().Sync().FilterOn(a => a.Name).Handle(Record);
             RegisterStep().OnCreate().PreOperation().Sync().FilterOn(a => a.Name).Handle(Record);
             RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.Name).Handle(Record);
         }
@@ -147,11 +149,13 @@ namespace Vela.Testing.Tests
             Assert.Equal(
                 new[]
                 {
+                    "account Create s10 d1 related=1 tasks=0",
                     "account Create s20 d1 related=0 tasks=0",
                     "account Create s40 d1 related=0 tasks=0",
                     "task Create s10 d2 regarding=absent chain=<Create/account/s30",
                     "task Create s20 d2 regarding=absent chain=<Create/task/s30<Create/account/s30",
                     "task Create s40 d2 regarding=absent stored=absent chain=<Create/task/s30<Create/account/s30",
+                    "task Update s10 d2 regarding=set chain=<Create/account/s30",
                     "task Update s20 d2 regarding=set chain=<Update/task/s30<Create/account/s30",
                     "task Update s40 d2 regarding=set stored=set chain=<Update/task/s30<Create/account/s30",
                 },
