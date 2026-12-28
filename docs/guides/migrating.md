@@ -119,8 +119,8 @@ public sealed class RecalculateTotal : CodeActivity
     protected override void Execute(CodeActivityContext context) { /* ... */ }
 }
 
-// after: vela add customapi RecalculateTotal --global --action --prefix dv
-public sealed class RecalculateTotal(string u, string s) : CustomApiBase(u, s)
+// after: vela add customapi RecalculateTotal --global --action --prefix dv --in Target:entityreference --out NewTotal:money
+public sealed class RecalculateTotalCustomApi(string u, string s) : CustomApiBase(u, s)
 {
     protected override void RegisterCustomApi() =>
         RegisterCustomApi("dv_RecalculateTotal", Handle).AsAction()

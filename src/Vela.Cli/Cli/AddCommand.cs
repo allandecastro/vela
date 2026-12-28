@@ -687,22 +687,24 @@ internal static class AddCommand
 
         // A Custom API: the class named <name> or <name>CustomApi, else the one registering "<prefix>_<name>".
         List<AddTestSources.SourceClass> apis = classes.Where(c => AddTestSources.IsCustomApi(c, out _)).ToList();
+        // The stem: a name passed with its CustomApi suffix matches the same class and unique name.
+        string apiStem = CustomApiScaffold.Stem(name);
         List<AddTestSources.SourceClass> matches = apis.Where(c => c.Name == name).ToList();
         if (matches.Count == 0)
         {
-            matches = apis.Where(c => c.Name == name + "CustomApi").ToList();
+            matches = apis.Where(c => c.Name == apiStem + "CustomApi").ToList();
         }
 
         if (matches.Count == 0)
         {
             matches = apis.Where(c => AddTestSources.CustomApiUniqueName(c) is { } unique
-                && unique.EndsWith("_" + name, StringComparison.OrdinalIgnoreCase)
-                && unique.IndexOf('_') == unique.Length - name.Length - 1).ToList();
+                && unique.EndsWith("_" + apiStem, StringComparison.OrdinalIgnoreCase)
+                && unique.IndexOf('_') == unique.Length - apiStem.Length - 1).ToList();
         }
 
         if (matches.Count == 0)
         {
-            return Fail($"No Custom API '{name}' was found in the projects this test project references (a class {name} or {name}CustomApi deriving from CustomApiBase, or one registering '<prefix>_{name}'). Create it first with 'vela add customapi {name}', or pass the Custom API's class name.", ExitInvalidArguments, includeUsage: false);
+            return Fail($"No Custom API '{name}' was found in the projects this test project references (a class {(name == apiStem + "CustomApi" ? name : $"{name} or {apiStem}CustomApi")} deriving from CustomApiBase, or one registering '<prefix>_{apiStem}'). Create it first with 'vela add customapi {apiStem}', or pass the Custom API's class name.", ExitInvalidArguments, includeUsage: false);
         }
 
         if (matches.Count > 1)
@@ -721,7 +723,7 @@ internal static class AddCommand
                 return prefixExit;
             }
 
-            uniqueName = $"{testApiPrefix}_{name}";
+            uniqueName = $"{testApiPrefix}_{CustomApiScaffold.Stem(name)}";
             Console.Error.WriteLine($"Note: could not read the unique name {api.Name} registers; the test asserts '{uniqueName}'. Adjust it if that is not the name.");
         }
 
@@ -730,18 +732,39 @@ internal static class AddCommand
         (string apiTestNs, string apiFolder) = TestPlacement(api.Namespace, pluginsRoot, rootNamespace, fallbackFolder);
         string apiRelativePath = Path.Combine(apiFolder, $"{apiTestClass}.cs");
         string apiFullPath = Path.Combine(projectDir, apiRelativePath);
+        // vela#778: the parameters the class registers, pinned by a Declares_Its_Parameters test when they can be read.
+        (List<AddTestSources.DeclaredParameter> Inputs, List<AddTestSources.DeclaredParameter> Outputs)? declared = AddTestSources.CustomApiParameters(api, classes, requestType, responseType);
         if (File.Exists(apiFullPath) && !force)
         {
-            // A Custom API test is the same set of tests whatever the API declares: an existing class already has them.
-            if (!TryReadTestClass(apiFullPath, apiTestClass, out _, out _, out _, out int readExit))
+            // An existing class keeps its tests; it is completed with the parameters test when it lacks one (a class
+            // generated before the test existed), and is otherwise left alone.
+            if (!TryReadTestClass(apiFullPath, apiTestClass, out string apiSource, out System.Text.Encoding apiEncoding, out TestClassAppender.ClassSpan apiSpan, out int readExit))
             {
                 return readExit;
             }
 
-            return ReportNothingToAdd(apiFullPath, $"{apiTestClass} already tests {api.Name}", json);
+            if (declared is not { } pins || TestClassAppender.DeclaresMethod(apiSource, apiSpan, "Declares_Its_Parameters"))
+            {
+                return ReportNothingToAdd(apiFullPath, $"{apiTestClass} already tests {api.Name}", json);
+            }
+
+            string member = DeclaresItsParametersTest(api.Name, pins.Inputs, pins.Outputs, withPinHelper: !TestClassAppender.DeclaresMethod(apiSource, apiSpan, "Pin"));
+            File.WriteAllText(apiFullPath, TestClassAppender.Insert(apiSource, apiSpan, member.Trim('\n'), ["System", "System.Linq", "Vela.CustomApi", api.Namespace]), apiEncoding);
+            string added = $"test Declares_Its_Parameters to {apiTestClass} (for {api.Name})";
+            if (json)
+            {
+                Console.WriteLine(BuildAddReport($"Custom API {added}", [apiFullPath]));
+            }
+            else
+            {
+                ConsoleTheme.WriteSuccessLine($"Added {added}");
+                Console.WriteLine($"  {apiFullPath}");
+            }
+
+            return ExitSuccess;
         }
 
-        string apiContent = AddCustomApiTestFile(apiTestNs, api.Namespace, apiTestClass, api.Name, uniqueName, requestType, responseType);
+        string apiContent = AddCustomApiTestFile(apiTestNs, api.Namespace, apiTestClass, api.Name, uniqueName, requestType, responseType, declared);
         return WriteFile(projectDir, apiRelativePath, apiContent, force, $"Custom API test {apiTestClass} (for {api.Name})", json);
     }
 
@@ -1099,21 +1122,37 @@ internal static class AddCommand
             return prefixExit;
         }
 
-        string uniqueName = $"{apiPrefix}_{name}";
+        // vela#778: one name gives the Dataverse message (prefix_Stem), the class (StemCustomApi, its file) and the
+        // typed request/response (StemRequest / StemResponse), as in the vela init samples; a name already ending in
+        // CustomApi is not doubled.
+        string stem = CustomApiScaffold.Stem(name);
+        string className = CustomApiScaffold.ClassName(name);
+        string uniqueName = $"{apiPrefix}_{stem}";
+        string displayName = TryReadOption(args, "--display-name") is { } display && !string.IsNullOrWhiteSpace(display) ? display.Trim() : CustomApiScaffold.DisplayName(stem);
+        string? description = TryReadOption(args, "--description") is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
+        if (!CustomApiScaffold.TryCheckLabels(displayName, description, out string labelError))
+        {
+            return Fail(labelError, ExitInvalidArguments, includeUsage: false);
+        }
+
+        if (!CustomApiScaffold.TryParseAll(ReadMultiOption(args, "--in"), ReadMultiOption(args, "--out"), stem, bound: !generateGlobal, out List<CustomApiScaffoldParameter> inputs, out List<CustomApiScaffoldParameter> outputs, out string parameterError))
+        {
+            return Fail(parameterError, ExitInvalidArguments, includeUsage: false);
+        }
 
         if (generateGlobal)
         {
             string ns = $"{rootNamespace}.GlobalCustomApis";
-            string relativePath = Path.Combine("GlobalCustomApis", $"{name}.cs");
-            string content = AddGlobalCustomApiFile(ns, name, uniqueName, operation);
-            return WriteFile(projectDir, relativePath, content, force, $"global Custom API {name} ({uniqueName})", HasFlag(args, "--json"));
+            string relativePath = Path.Combine("GlobalCustomApis", $"{className}.cs");
+            string content = AddGlobalCustomApiFile(ns, className, uniqueName, operation, displayName, description, inputs, outputs);
+            return WriteFile(projectDir, relativePath, content, force, $"global Custom API {className} ({uniqueName})", HasFlag(args, "--json"));
         }
         else
         {
             string ns = $"{rootNamespace}.{entity}.CustomApis";
-            string relativePath = Path.Combine(entity!, "CustomApis", $"{name}.cs");
-            string content = AddBoundCustomApiFile(ns, name, uniqueName, entity!, modelsNamespace, operation);
-            return WriteFile(projectDir, relativePath, content, force, $"Custom API {name} bound to {entity} ({uniqueName})", HasFlag(args, "--json"));
+            string relativePath = Path.Combine(entity!, "CustomApis", $"{className}.cs");
+            string content = AddBoundCustomApiFile(ns, className, stem, uniqueName, entity!, modelsNamespace, operation, displayName, description, inputs, outputs);
+            return WriteFile(projectDir, relativePath, content, force, $"Custom API {className} bound to {entity} ({uniqueName})", HasFlag(args, "--json"));
         }
     }
 
@@ -1174,7 +1213,7 @@ internal static class AddCommand
     {
         ["plugin"] = With("--force", "--entity", "-e", "--message", "--handler", "--stage", "--mode", "--filtering-attributes", "--filter"),
         ["service"] = With("--force", "--entity", "-e"),
-        ["customapi"] = With("--force", "--entity", "-e", "--bound", "--global", "--function", "--action", "--prefix"),
+        ["customapi"] = With("--force", "--entity", "-e", "--bound", "--global", "--function", "--action", "--prefix", "--description", "--display-name", "--in", "--out"),
         ["test"] = With("--force", "--entity", "-e", "--kind", "--message", "--prefix"),
         // step edits an existing file in place, so it has no --force.
         ["step"] = With("--entity", "-e", "--message", "--handler", "--stage", "--mode", "--filtering-attributes", "--filter"),
@@ -1600,7 +1639,7 @@ internal static class AddCommand
     // Options that consume the next token as their value; everything else may be a positional. Also the
     // value-option half of the unknown-option allowlist (union over all add kinds). Keep in sync with the kinds.
     internal static readonly HashSet<string> ValueOptions = new(StringComparer.OrdinalIgnoreCase)
-        { "--entity", "-e", "--project", "-p", "--message", "--kind", "--handler", "--filtering-attributes", "--filter", "--prefix", "--stage", "--mode" };
+        { "--entity", "-e", "--project", "-p", "--message", "--kind", "--handler", "--filtering-attributes", "--filter", "--prefix", "--stage", "--mode", "--description", "--display-name", "--in", "--out" };
 
     // Boolean flags across all add kinds (customapi binding/operation, --force/--json, interactive, help).
     internal static readonly HashSet<string> FlagOptions = new(StringComparer.OrdinalIgnoreCase)
