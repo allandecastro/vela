@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Vela.Cli;
@@ -114,6 +115,58 @@ public sealed class PackageHashApplyTests : IDisposable
         }
     }
 
+    // Copilot review of #784: two builds with the same id and version are told apart by their path (ordinal), as
+    // before the snapshot, whatever order they are given in.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Of_two_builds_with_the_same_version_the_first_path_in_ordinal_order_is_deployed(bool reversed)
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"vela-tie-{Guid.NewGuid():N}");
+        string first = Path.Combine(root, "a", Path.GetFileName(_nupkg));
+        string second = Path.Combine(root, "z", Path.GetFileName(_nupkg));
+        Directory.CreateDirectory(Path.GetDirectoryName(first)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(second)!);
+        File.Copy(_nupkg, first);
+        File.Copy(_nupkg, second);
+        using (System.IO.Compression.ZipArchive zip = System.IO.Compression.ZipFile.Open(second, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            using StreamWriter extra = new(zip.CreateEntry("extra.txt").Open());
+            extra.Write("another build");
+        }
+
+        try
+        {
+            Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null, packages: reversed ? [second, first] : [first, second]));
+            Assert.Equal(Sha256(File.ReadAllBytes(first)), PublishedSha256());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // Copilot review of #784: the copies of a private checkout's packages are not readable by other local users.
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void The_package_snapshot_is_readable_by_the_user_only()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        UnixFileMode? mode = null;
+        Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null, onConnect: () =>
+        {
+            string snapshot = Directory.GetDirectories(Path.GetTempPath(), "vela-packages-*")
+                .OrderByDescending(Directory.GetCreationTimeUtc).First();
+            mode = File.GetUnixFileMode(snapshot);
+        }));
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, mode);
+    }
+
     [Fact]
     public void The_package_snapshot_is_removed_after_the_run()
     {
@@ -140,9 +193,9 @@ public sealed class PackageHashApplyTests : IDisposable
 
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    private int Run(bool autoApprove, bool terminal, Func<string?> readLine, Action? onConnect = null)
+    private int Run(bool autoApprove, bool terminal, Func<string?> readLine, Action? onConnect = null, string[]? packages = null)
     {
-        SharedOptions options = ContractFixturePackage.Options([_nupkg]) with
+        SharedOptions options = ContractFixturePackage.Options(packages ?? [_nupkg]) with
         {
             SecureConfigs = ["ContractErpKey=s3cret"],
             AutoApprove = autoApprove,

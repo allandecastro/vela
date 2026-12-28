@@ -229,32 +229,35 @@ internal static class PlanApplyCommand
 
     // vela#768: the run reads its packages from copies taken before anything else, so the scan, the hash and the publish
     // all see the same bytes: a package rebuilt while the run connects or waits for the confirmation changes nothing.
-    // A missing path is left as given, so the scan reports it as before.
+    // The copies go to a user-only directory. Each copy's folder is the ordinal rank of the path it came from, so the
+    // copies sort as the given paths do (SelectLatestPackageVersions breaks a version tie on the path). A missing path
+    // is left as given, so the scan reports it as before.
     internal static SharedOptions SnapshotPackages(SharedOptions options, List<string> tempDirectories)
     {
-        if (options.PackagePaths.Length == 0)
+        string[] existing = options.PackagePaths.Where(File.Exists).Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+        if (existing.Length == 0)
         {
             return options;
         }
 
-        string root = Path.Combine(Path.GetTempPath(), $"vela-packages-{Guid.NewGuid():N}");
+        string root = PackageScanner.CreatePrivateTempDirectory("vela-packages-");
         tempDirectories.Add(root);
-        Dictionary<string, string> sources = new(StringComparer.Ordinal);
-        string[] paths = options.PackagePaths.Select((path, i) =>
+        Dictionary<string, string> snapshots = new(StringComparer.Ordinal);
+        for (int rank = 0; rank < existing.Length; rank++)
         {
-            if (!File.Exists(path))
-            {
-                return path;
-            }
-
-            string folder = Path.Combine(root, i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            string folder = Path.Combine(root, rank.ToString("D6", System.Globalization.CultureInfo.InvariantCulture));
             Directory.CreateDirectory(folder);
-            string snapshot = Path.Combine(folder, Path.GetFileName(path));
-            File.Copy(path, snapshot);
-            sources[snapshot] = path;
-            return snapshot;
-        }).ToArray();
-        return options with { PackagePaths = paths, PackageSources = sources };
+            string snapshot = Path.Combine(folder, Path.GetFileName(existing[rank]));
+            File.Copy(existing[rank], snapshot);
+            snapshots[existing[rank]] = snapshot;
+        }
+
+        string[] paths = options.PackagePaths.Select(path => snapshots.TryGetValue(path, out string? snapshot) ? snapshot : path).ToArray();
+        return options with
+        {
+            PackagePaths = paths,
+            PackageSources = snapshots.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal),
+        };
     }
 
     // 4. Managed identity link (--managed-identity only): each published package's pluginpackage.managedidentityid.
