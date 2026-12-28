@@ -56,6 +56,9 @@ namespace Vela.Testing
                     $"InMemoryOrganizationService does not support the '{query.DataSource}' data source (long-term retained data).");
             }
 
+            RefuseEmptyInConditions(query.Criteria);
+            RefuseEmptyInConditions(query.LinkEntities);
+
             // Native QueryExpression aggregation via ColumnSet.AttributeExpressions (AggregateType / HasGroupBy) on
             // the root or on any link-entity.
             if (HasAggregation(query))
@@ -65,6 +68,45 @@ namespace Vela.Testing
 
             List<Entity> filtered = JoinedRows(query);
             return BuildCollection(query.EntityName, filtered, query.ColumnSet, CollectOrders(query), query.TopCount, query.Distinct, query.PageInfo);
+        }
+
+        // vela#701, verified live (QueryExpression and FetchXML, 2026-12-28): an In or NotIn condition with no values
+        // fails the whole query with 0x80040203, before any row is read, wherever the condition sits.
+        private static void RefuseEmptyInConditions(FilterExpression? filter)
+        {
+            if (filter == null)
+            {
+                return;
+            }
+
+            foreach (ConditionExpression condition in filter.Conditions)
+            {
+                if ((condition.Operator == ConditionOperator.In || condition.Operator == ConditionOperator.NotIn) && condition.Values.Count == 0)
+                {
+                    throw PlatformFault.Create(PlatformFault.InvalidArgument,
+                        $"The value passed for ConditionOperator.{condition.Operator} is empty. Attribute Name: {condition.AttributeName}");
+                }
+            }
+
+            foreach (FilterExpression nested in filter.Filters)
+            {
+                RefuseEmptyInConditions(nested);
+            }
+
+            // An any / all link sits in its filter (verified live for an empty In inside a "not any" link).
+            if (filter.AnyAllFilterLinkEntity != null)
+            {
+                RefuseEmptyInConditions(new[] { filter.AnyAllFilterLinkEntity });
+            }
+        }
+
+        private static void RefuseEmptyInConditions(IEnumerable<LinkEntity> links)
+        {
+            foreach (LinkEntity link in links)
+            {
+                RefuseEmptyInConditions(link.LinkCriteria);
+                RefuseEmptyInConditions(link.LinkEntities);
+            }
         }
 
         // The readable primary rows expanded through every link-entity, then filtered by Criteria. Criteria is
@@ -909,7 +951,7 @@ namespace Vela.Testing
             {
                 case JoinOperator.NotAny: return !anySatisfies;
                 case JoinOperator.All: return linked.Count > 0 && !anySatisfies;
-                default: return anySatisfies; // Any, and NotAll (equivalent to Any per the SDK docs)
+                default: return anySatisfies; // Any, and NotAll (equivalent to Any: SDK docs, verified live for vela#701)
             }
         }
 

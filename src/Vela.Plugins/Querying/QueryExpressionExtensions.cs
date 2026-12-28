@@ -181,14 +181,14 @@ public sealed class TypedFilterBuilder<TEntity>(FilterExpression filter)
     /// <summary>Adds an <c>In</c> condition whose values come from a sequence (for example a <c>Guid[]</c>).</summary>
     public TypedFilterBuilder<TEntity> ConditionIn<TValue>(Expression<Func<TEntity, object?>> column, IEnumerable<TValue> values)
     {
-        _filter.AddCondition(new ConditionExpression(TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.In, TypedQueryValues.Materialize(values)));
+        TypedQueryValues.AddIn(_filter, TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.In, values);
         return this;
     }
 
     /// <summary>Adds a <c>NotIn</c> condition whose values come from a sequence.</summary>
     public TypedFilterBuilder<TEntity> ConditionNotIn<TValue>(Expression<Func<TEntity, object?>> column, IEnumerable<TValue> values)
     {
-        _filter.AddCondition(new ConditionExpression(TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.NotIn, TypedQueryValues.Materialize(values)));
+        TypedQueryValues.AddIn(_filter, TypedQueryNames.GetAttributeLogicalName(column), ConditionOperator.NotIn, values);
         return this;
     }
 
