@@ -27,6 +27,9 @@ internal sealed class StatefulOrgService : IOrganizationService
     private readonly Dictionary<string, Dictionary<Guid, Entity>> _tables = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string AssemblyName, string[] TypeNames)> _packageContents = new(StringComparer.OrdinalIgnoreCase);
     private readonly PackageFileStore _packageFiles = new();
+
+    /// <summary>The package file stored for a pluginpackage row (its `content` reads back empty, as on the platform).</summary>
+    public byte[] StoredPackage(Guid packageId) => _packageFiles.Stored(packageId);
     private DateTime _clock = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>Every write in order, as "create:entity", "update:entity", "delete:entity" or "setstate:entity".</summary>

@@ -46,6 +46,10 @@ public sealed class DataverseConnectionException : Exception
 }
 public sealed record SharedOptions(string[] PackagePaths, string? PackageAssembly, string? ConnectionString, string? OAuthUrl, DataverseTokenProvider? OAuthToken, string? SolutionUniqueName, string? Environment, string? OutPath, bool AutoApprove, bool Interactive, bool Strict, bool Verbose, string? WebResourcesRoot = null, bool Json = false, int? TimeoutMinutes = null, int? BatchChunkSize = null, string[]? SecureConfigs = null, bool DetailedExitCode = false, Guid? ManagedIdentityId = null)
 {
+    /// <summary>vela#768: the path each package snapshot was copied from (snapshot path to the path given), so the
+    /// output names the user's file while the run reads only the snapshot.</summary>
+    public IReadOnlyDictionary<string, string>? PackageSources { get; init; }
+
     // The compiler-generated record ToString prints every member, including the connection string (which can embed a
     // client secret), the token provider and inline --secure-config values. Any interpolation or log of the options
     // would leak them, so the secret-bearing members print only whether they are set.
@@ -70,6 +74,10 @@ public sealed record AssemblyPayload(string AssemblyName, string AssemblyPath);
 // assemblies when the package is created and never changes that set on update (verified live), so plan/apply compare it
 // with the deployed package's assemblies (DataverseRegistration.FindPackageAssemblySetChanges). Null when unknown (a
 // payload built by hand), which skips the added-assembly half of that check.
+/// <summary>A local plugin package the run read: its name and version from the .nuspec, the path it was read from and
+/// the SHA-256 of the file (lowercase hex), so a later step can check that it deploys the package that was previewed.</summary>
+public sealed record PackageDigest(string Package, string Version, string Path, string Sha256);
+
 public sealed record PluginPackagePayload(string PackageName, string Version, string PackagePath, bool HasRegistrations = true, string? AssemblyName = null);
 public sealed record RegistrationItem(string Kind, string Type, JsonElement Definition)
 {
@@ -102,7 +110,7 @@ public sealed record DiffSummary(int Added, int Removed, int Changed);
 /// serialized first; it changes only when an existing field changes meaning or shape, never for an added field.
 /// <c>diagnostics</c> are warnings (<c>--strict</c> fails on them); <c>info</c> and <c>unmanaged</c> are information.
 /// </summary>
-public sealed record PlanPreview(string Mode, string? Environment, bool HasChanges, DiffSummary Summary, ApplyOperation[] Operations, RegistrationDiff Diff, string[] Diagnostics, string[] Notes, ExecutedCounts? Executed = null, string[]? Unmanaged = null, string[]? Info = null, ManagedIdentityPlan? ManagedIdentity = null, ApplyFailure? Failure = null)
+public sealed record PlanPreview(string Mode, string? Environment, bool HasChanges, DiffSummary Summary, ApplyOperation[] Operations, RegistrationDiff Diff, string[] Diagnostics, string[] Notes, ExecutedCounts? Executed = null, string[]? Unmanaged = null, string[]? Info = null, ManagedIdentityPlan? ManagedIdentity = null, ApplyFailure? Failure = null, PackageDigest[]? Packages = null)
 {
     [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
     public int SchemaVersion { get; init; } = MachineOutput.SchemaVersion;
