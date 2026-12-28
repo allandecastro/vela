@@ -127,7 +127,7 @@ internal static class OutputWriter
     }
 
     // vela#768: each plugin package read, with the SHA-256 of the file.
-    private static void WritePackages(PackageDigest[]? packages, TextWriter writer, bool color)
+    internal static void WritePackages(PackageDigest[]? packages, TextWriter writer, bool color)
     {
         if (packages is not { Length: > 0 })
         {

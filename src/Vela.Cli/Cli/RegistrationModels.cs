@@ -74,7 +74,9 @@ public sealed record AssemblyPayload(string AssemblyName, string AssemblyPath);
 /// the SHA-256 of the file (lowercase hex), so a later step can check that it deploys the package that was previewed.</summary>
 public sealed record PackageDigest(string Package, string Version, string Path, string Sha256);
 
-public sealed record PluginPackagePayload(string PackageName, string Version, string PackagePath, bool HasRegistrations = true, string? AssemblyName = null);
+/// <remarks><see cref="Sha256"/> is set on apply to the hash its preview reported: the publish reads the file once
+/// and refuses it when it no longer has that hash (vela#768), so the reported hash is the one of the bytes published.</remarks>
+public sealed record PluginPackagePayload(string PackageName, string Version, string PackagePath, bool HasRegistrations = true, string? AssemblyName = null, string? Sha256 = null);
 public sealed record RegistrationItem(string Kind, string Type, JsonElement Definition)
 {
     /// <summary>The row id of a live step (the live read sets it). Apply deletes a removed step by this id, never by a

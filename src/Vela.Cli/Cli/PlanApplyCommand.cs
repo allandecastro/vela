@@ -210,14 +210,15 @@ internal static class PlanApplyCommand
     // rebuild (a .NET rebuild is not byte-identical).
     internal static PackageDigest[] PackageDigests(RegistrationState local) =>
         local.PackagePayloads
-            .Select(payload => new PackageDigest(payload.PackageName, payload.Version, payload.PackagePath, Sha256Of(payload.PackagePath)))
+            .Select(payload => new PackageDigest(payload.PackageName, payload.Version, payload.PackagePath, Sha256Of(File.ReadAllBytes(payload.PackagePath))))
             .ToArray();
 
-    internal static string Sha256Of(string path)
-    {
-        using FileStream stream = File.OpenRead(path);
-        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
-    }
+    internal static string Sha256Of(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+
+    // Apply publishes the package its preview reported: each payload carries the previewed hash, checked when the file
+    // is read for the publish (a rebuild while the confirmation prompt waits is refused, not published).
+    private static PluginPackagePayload[] WithPreviewedHashes(PluginPackagePayload[] payloads, PackageDigest[]? digests) =>
+        payloads.Select((payload, i) => payload with { Sha256 = digests?[i].Sha256 }).ToArray();
 
     // 4. Managed identity link (--managed-identity only): each published package's pluginpackage.managedidentityid.
     //    Without the option the link is neither read nor written. The record is validated before the plan (validate);
@@ -357,7 +358,7 @@ internal static class PlanApplyCommand
         ApplyRun run = new();
         try
         {
-            DataverseRegistration.ApplyDiff(service, diff, local.PackagePayloads, options.SolutionUniqueName, options.Verbose, local.SecureConfigByStepKey, options.BatchChunkSize ?? DataverseRegistration.DefaultBatchChunkSize, preview.ManagedIdentity, run);
+            DataverseRegistration.ApplyDiff(service, diff, WithPreviewedHashes(local.PackagePayloads, preview.Packages), options.SolutionUniqueName, options.Verbose, local.SecureConfigByStepKey, options.BatchChunkSize ?? DataverseRegistration.DefaultBatchChunkSize, preview.ManagedIdentity, run);
 
             // Recomputed after the writes: what apply created or updated is already in the solution, a deleted
             // component is gone, and what remains is the unchanged components to add.
@@ -456,6 +457,7 @@ internal static class PlanApplyCommand
             else
             {
                 // Rank collisions are not resolved by applying, so still surface diagnostics and the info notices.
+                WritePackages(result.Packages, writer, color);
                 WriteManagedIdentity(result.ManagedIdentity, writer, color);
                 WriteDiagnostics(result.Diagnostics, writer, color);
                 WriteUnmanaged(result.Unmanaged, writer, color);

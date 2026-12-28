@@ -56,7 +56,17 @@ internal static partial class DataverseRegistration
         }
 
         string name = NormalizePackageNameWithPrefix(package.PackageName, solutionPrefix);
-        byte[] bytes = ReadPackageBytesForImport(package.PackagePath, package.PackageName, name);
+        // The file is read once: on apply its hash must still be the one the preview reported, and these same bytes
+        // are what is published.
+        byte[] file = File.ReadAllBytes(package.PackagePath);
+        if (package.Sha256 is { } previewed && PlanApplyCommand.Sha256Of(file) is var current && current != previewed)
+        {
+            throw new InvalidOperationException(
+                $"Plugin package '{package.PackagePath}' changed after the preview (sha256 {previewed}, now {current}). " +
+                "Nothing was published; run vela plan again on the package you want to deploy.");
+        }
+
+        byte[] bytes = ReadPackageBytesForImport(file, package.PackagePath, package.PackageName, name);
         Entity? existing = GetPluginPackage(service, name);
         PackagePublishDecision decision = existing == null
             // Nothing to register yet (an empty scaffolded project): creating the package would only add an empty
@@ -196,11 +206,14 @@ internal static partial class DataverseRegistration
     return $"{solutionPrefix}_{packageName}";
 }
 
-    internal static byte[] ReadPackageBytesForImport(string packagePath, string originalPackageName, string desiredPackageName)
+    internal static byte[] ReadPackageBytesForImport(string packagePath, string originalPackageName, string desiredPackageName) =>
+        ReadPackageBytesForImport(File.ReadAllBytes(packagePath), packagePath, originalPackageName, desiredPackageName);
+
+    internal static byte[] ReadPackageBytesForImport(byte[] file, string packagePath, string originalPackageName, string desiredPackageName)
 {
     if (string.Equals(originalPackageName, desiredPackageName, StringComparison.OrdinalIgnoreCase))
     {
-        return File.ReadAllBytes(packagePath);
+        return file;
     }
 
     // Applying with --solution injects the publisher prefix by rewriting the package id in the .nuspec and
@@ -208,7 +221,7 @@ internal static partial class DataverseRegistration
     // then rejects the upload with 0x80040265 "the package is signed but its signature does not cover the package
     // content". Detect a signed package up front and fail with an actionable message instead of a cryptic
     // platform error. (The package must be named with the prefix BEFORE signing.)
-    if (IsPackageSigned(packagePath))
+    if (IsPackageSigned(file))
     {
         throw new InvalidOperationException(
             $"Plugin package '{originalPackageName}' is signed, but applying it with a solution requires renaming it " +
@@ -217,7 +230,7 @@ internal static partial class DataverseRegistration
             $"prefix ('{desiredPackageName}').");
     }
 
-    return RepackWithPackageId(File.ReadAllBytes(packagePath), packagePath, desiredPackageName);
+    return RepackWithPackageId(file, packagePath, desiredPackageName);
 }
 
     // Rewrites the package id deterministically, in memory: every entry is copied in its original order with its
@@ -281,9 +294,11 @@ internal static partial class DataverseRegistration
 
     // A NuGet-signed package carries a top-level '.signature.p7s' entry (the PKCS#7 signature). Its presence means
     // any modification to the archive (e.g. the prefix-rename repack) invalidates the signature.
-    internal static bool IsPackageSigned(string packagePath)
+    internal static bool IsPackageSigned(string packagePath) => IsPackageSigned(File.ReadAllBytes(packagePath));
+
+    internal static bool IsPackageSigned(byte[] package)
 {
-    using ZipArchive archive = ZipFile.OpenRead(packagePath);
+    using ZipArchive archive = new(new MemoryStream(package), ZipArchiveMode.Read);
     return archive.GetEntry(".signature.p7s") != null;
 }
 

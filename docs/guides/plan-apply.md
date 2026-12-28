@@ -145,7 +145,9 @@ changes (plus web resources on a `--webresources` run), so it can be zero while 
 **Package hashes.** `plan` and `apply` list each plugin package they read with its version, its path and the SHA-256
 of the file: `packages` in the JSON document, a `packages:` section on the terminal. A .NET rebuild is not
 byte-identical, so the hash tells the package you previewed from a rebuild of it: compare the hash `apply` reports, or
-the file's hash before you run it, with the one of the reviewed `plan`.
+the file's hash before you run it, with the one of the reviewed `plan`. `apply` publishes the bytes it hashed: when the
+file changes between its preview and the publish (a rebuild while the confirmation prompt waits), it stops before
+publishing and asks you to run `plan` again.
 
 **Empty packages.** A package with no plugin and no Custom API yet (a freshly scaffolded project) that is not in
 Dataverse gets no `package` operation: `plan` names it under `info` and `apply` skips it. Once the package is in

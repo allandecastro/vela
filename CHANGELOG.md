@@ -34,8 +34,8 @@ All notable changes to Vela are documented here. The format is based on
 
 - `vela plan` and `vela apply` report each plugin package they read with its version, path and SHA-256: `packages[]` in
   the JSON document, a `packages:` section on the terminal. A rebuild is not byte-identical, so the hash tells the
-  previewed package from a rebuild. See [What the plan contains](docs/guides/plan-apply.md#what-the-plan-contains)
-  (#768).
+  previewed package from a rebuild. `apply` publishes the bytes it hashed, and stops before publishing when the file
+  changed after its preview. See [What the plan contains](docs/guides/plan-apply.md#what-the-plan-contains) (#768).
 
 ### Fixed (CLI)
 
