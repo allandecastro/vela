@@ -19,7 +19,7 @@ _disableBreadcrumb: true
 
 > [!NOTE]
 > **Public preview.** Vela is pre-1.0: until 1.0, a minor version (`0.y`) may contain breaking changes, and the
-> [changelog](https://github.com/allandecastro/vela/blob/main/CHANGELOG.md) gives the migration for each. A patch version (`0.y.z`) only fixes, without breaking.
+> [changelog](reference/changelog.md) gives the migration for each. A patch version (`0.y.z`) only fixes, without breaking.
 
 ## See it
 

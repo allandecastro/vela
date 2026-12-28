@@ -60,6 +60,7 @@ Key facts: plugin classes are `sealed partial` with a primary constructor `(stri
 - [Analyzers and generators](https://allandecastro.github.io/vela/reference/analyzers.md): VELA001 to VELA028, their code fixes, and the source generator
 - [Limitations](https://allandecastro.github.io/vela/reference/limitations.md): What is out of scope, and where the harness differs from Dataverse
 - [FAQ](https://allandecastro.github.io/vela/reference/faq.md): Short answers to common questions
+- [Changelog](https://allandecastro.github.io/vela/reference/changelog.md): Where to read what changed in each release, and how the two release lines are versioned
 
 ## AI layer: Get started
 
