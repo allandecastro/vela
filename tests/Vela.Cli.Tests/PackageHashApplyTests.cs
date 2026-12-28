@@ -11,8 +11,8 @@ using static Vela.Cli.CliExitCodes;
 namespace Vela.Cli.Tests;
 
 /// <summary>
-/// vela#768, Copilot review of #784: apply publishes the package whose hash it reports (a snapshot taken before the
-/// run reads it), and a terminal run shows the hashes. End to end over the contract fixture package and StatefulOrgService.
+/// vela#768, Copilot review of #784: the hash plan and apply report is the one of the bytes they scan and publish (a
+/// snapshot taken before the run reads the package), and a terminal run shows the hashes. End to end over the contract fixture package and StatefulOrgService.
 /// </summary>
 [Collection("ConsoleRedirect")]
 public sealed class PackageHashApplyTests : IDisposable
@@ -28,6 +28,7 @@ public sealed class PackageHashApplyTests : IDisposable
     private readonly StringWriter _stderr = new();
     private readonly string _nupkg = ContractFixturePackage.Build();
     private readonly StatefulOrgService _org = NewEnvironment();
+    private string[] _scanned = [];
 
     public PackageHashApplyTests()
     {
@@ -157,12 +158,7 @@ public sealed class PackageHashApplyTests : IDisposable
         }
 
         UnixFileMode? mode = null;
-        Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null, onConnect: () =>
-        {
-            string snapshot = Directory.GetDirectories(Path.GetTempPath(), "vela-packages-*")
-                .OrderByDescending(Directory.GetCreationTimeUtc).First();
-            mode = File.GetUnixFileMode(snapshot);
-        }));
+        Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null, onConnect: () => mode = File.GetUnixFileMode(SnapshotRoot())));
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, mode);
     }
@@ -193,11 +189,16 @@ public sealed class PackageHashApplyTests : IDisposable
     [Fact]
     public void The_package_snapshot_is_removed_after_the_run()
     {
-        string temp = Path.GetTempPath();
-        int before = Directory.GetDirectories(temp, "vela-packages-*").Length;
         Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null));
-        Assert.Equal(before, Directory.GetDirectories(temp, "vela-packages-*").Length);
+
+        string root = SnapshotRoot();
+        Assert.StartsWith("vela-packages-", Path.GetFileName(root), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(root));
     }
+
+    // The snapshot root of this test's run, from the path the scan was given (root/<rank>/<file>.nupkg): no glob over
+    // the shared temp folder, where other tests' runs create and delete their own snapshots in parallel.
+    private string SnapshotRoot() => Path.GetDirectoryName(Path.GetDirectoryName(Assert.Single(_scanned))!)!;
 
     [Fact]
     public void A_successful_auto_approved_apply_on_a_terminal_lists_the_package_hash()
@@ -225,7 +226,11 @@ public sealed class PackageHashApplyTests : IDisposable
         };
         PlanApplyHost host = new()
         {
-            ScanLocal = PackageScanner.BuildLocalStateFromPackages,
+            ScanLocal = (scanOptions, json, temps) =>
+            {
+                _scanned = scanOptions.PackagePaths;
+                return PackageScanner.BuildLocalStateFromPackages(scanOptions, json, temps);
+            },
             Connect = _ =>
             {
                 onConnect?.Invoke();

@@ -59,7 +59,7 @@ shape, or is removed. A new field is added without a version change, so read the
   "unmanaged": [],
   "info": [],
   "packages": [
-    { "package": "zava_Zava.Plugins", "version": "1.0.0", "path": "./artifacts/zava_Zava.Plugins.1.0.0.nupkg", "sha256": "9f2c...e41a" }
+    { "package": "zava_Zava.Plugins", "version": "1.0.0", "path": "/home/dev/zava/artifacts/zava_Zava.Plugins.1.0.0.nupkg", "sha256": "9f2c...e41a" }
   ]
 }
 ```
