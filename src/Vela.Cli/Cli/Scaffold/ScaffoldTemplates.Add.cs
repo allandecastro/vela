@@ -336,7 +336,7 @@ namespace {{ns}}
 
     // The test that pins the parameters callers see (vela#778): each input with its optionality and type, each output
     // with its type, in registration order. A change to the contract then fails a test instead of reaching callers.
-    private static string DeclaresItsParametersTest(string apiType, List<AddTestSources.DeclaredParameter> inputs, List<AddTestSources.DeclaredParameter> outputs)
+    internal static string DeclaresItsParametersTest(string apiType, List<AddTestSources.DeclaredParameter> inputs, List<AddTestSources.DeclaredParameter> outputs, bool withPinHelper = true)
     {
         static string Expected(List<AddTestSources.DeclaredParameter> parameters) =>
             parameters.Count == 0 ? "Array.Empty<string>()" : "new[] { " + string.Join(", ", parameters.Select(p => CustomApiScaffold.Literal(p.Pin))) + " }";
@@ -353,12 +353,15 @@ $$"""
             Assert.Equal({{Expected(inputs)}}, definition.InputParameters.Select(Pin));
             Assert.Equal({{Expected(outputs)}}, definition.OutputParameters.Select(Pin));
         }
+{{(withPinHelper ? PinHelper : string.Empty)}}
+""";
+    }
+
+    private const string PinHelper = """
 
         private static string Pin(CustomApiParameterDefinition p) =>
             $"{p.Name}{(p.IsOptional ? "?" : string.Empty)}: {p.ParameterTypeName}{(p.IsCollection ? "[]" : string.Empty)}";
-
 """;
-    }
 
     // A function must return at least one response property (Dataverse does not expose one that returns nothing, and
     // Build() rejects it), so a generated function gets a placeholder "Result" property to rename or replace.
@@ -383,23 +386,26 @@ $$"""
         return string.Concat(usings.Select(u => $"    using {u};\n"));
     }
 
-    // A local variable for an input of the lightweight handler: camelCase, escaped when it is a keyword or ctx.
-    private static string InputLocal(string name)
+    // A local variable for each input of the lightweight handler: camelCase, escaped when it is a keyword, and unique
+    // (ctx is the handler's parameter; two names can give the same local).
+    private static List<string> InputLocals(IEnumerable<CustomApiScaffoldParameter> inputs)
     {
-        string local = char.ToLowerInvariant(name[0]) + name.Substring(1);
-        return local == "ctx" ? "ctxInput" : CSharpKeywords.Contains(local) ? "@" + local : local;
-    }
+        HashSet<string> used = new(StringComparer.Ordinal) { "ctx" };
+        List<string> locals = [];
+        foreach (CustomApiScaffoldParameter input in inputs)
+        {
+            string local = char.ToLowerInvariant(input.Name[0]) + input.Name.Substring(1);
+            string unique = local;
+            for (int n = 2; !used.Add(unique); n++)
+            {
+                unique = local + n;
+            }
 
-    private static readonly HashSet<string> CSharpKeywords = new(StringComparer.Ordinal)
-    {
-        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
-        "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
-        "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
-        "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
-        "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
-        "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
-        "using", "virtual", "void", "volatile", "while",
-    };
+            locals.Add(CustomApiScaffold.Identifier(unique));
+        }
+
+        return locals;
+    }
 
     /// <summary>
     /// A global (unbound), lightweight Custom API (vela#778): its unique name as a constant, a readable display name,
@@ -429,9 +435,10 @@ $$"""
         }
 
         StringBuilder body = new();
-        foreach (CustomApiScaffoldParameter input in inputs)
+        List<string> locals = InputLocals(inputs);
+        for (int i = 0; i < inputs.Count; i++)
         {
-            body.Append($"            var {InputLocal(input.Name)} = ctx.GetInputParameter<{input.PropertyType}>({CustomApiScaffold.Literal(input.Name)});\n");
+            body.Append($"            var {locals[i]} = ctx.GetInputParameter<{inputs[i].PropertyType}>({CustomApiScaffold.Literal(inputs[i].Name)});\n");
         }
 
         body.Append(inputs.Count > 0 || outputs.Count > 0
@@ -491,8 +498,8 @@ namespace {{ns}}
 $$"""
 
 
-        /// <summary>{{System.Security.SecurityElement.Escape(parameter.DescriptionText(output))}}</summary>
-        public {{parameter.PropertyType}} {{parameter.Name}}
+        /// <summary>{{CustomApiScaffold.DocText(parameter.DescriptionText(output))}}</summary>
+        public {{parameter.PropertyType}} {{CustomApiScaffold.Identifier(parameter.Name)}}
         {
             get => Get<{{parameter.PropertyType}}>();
             set => Set(value);
@@ -504,7 +511,7 @@ $$"""
         parameters.Count == 0
             ? string.Empty
             : $"\n                .{method}(r => r" + string.Concat(parameters.Select(p =>
-                $"\n                    .Add(x => x.{p.Name}, optional: {(p.Optional ? "true" : "false")}, description: {CustomApiScaffold.Literal(p.DescriptionText(output))})")) + ")";
+                $"\n                    .Add(x => x.{CustomApiScaffold.Identifier(p.Name)}, optional: {(p.Optional ? "true" : "false")}, description: {CustomApiScaffold.Literal(p.DescriptionText(output))})")) + ")";
 
     /// <summary>
     /// A typed Custom API bound to a table (vela#778): its unique name as a constant, a readable display name, the
@@ -518,15 +525,17 @@ $$"""
         string response = typeStem + "Response";
         List<string> initializers = outputs
             .Where(o => CustomApiScaffold.PlaceholderValue(o.Type) is not null)
-            .Select(o => $"{o.Name} = {CustomApiScaffold.PlaceholderValue(o.Type)}")
+            .Select(o => $"{CustomApiScaffold.Identifier(o.Name)} = {CustomApiScaffold.PlaceholderValue(o.Type)}")
             .ToList();
         if (placeholder)
         {
             initializers.Add("Result = string.Empty");
         }
 
-        string todo = inputs.Count > 0 || outputs.Count > 0
-            ? "// TODO: implement your logic: read the inputs from request (e.g. request." + (inputs.FirstOrDefault()?.Name ?? "Target") + ") and set the results."
+        string todo = inputs.Count > 0
+            ? "// TODO: implement your logic: read the inputs from request (e.g. request." + CustomApiScaffold.Identifier(inputs[0].Name) + ") and set the results."
+            : outputs.Count > 0
+                ? "// TODO: implement your logic and set the results."
             : "// TODO: implement your logic. Add typed properties (over Parameters/Results) to the request/response\n            // classes below and map them with .Request(r => r.Add(x => x.Foo)) / .Response(r => r.Add(x => x.Bar)).";
 
         return

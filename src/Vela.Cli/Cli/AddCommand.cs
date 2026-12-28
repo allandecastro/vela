@@ -687,22 +687,24 @@ internal static class AddCommand
 
         // A Custom API: the class named <name> or <name>CustomApi, else the one registering "<prefix>_<name>".
         List<AddTestSources.SourceClass> apis = classes.Where(c => AddTestSources.IsCustomApi(c, out _)).ToList();
+        // The stem: a name passed with its CustomApi suffix matches the same class and unique name.
+        string apiStem = CustomApiScaffold.Stem(name);
         List<AddTestSources.SourceClass> matches = apis.Where(c => c.Name == name).ToList();
         if (matches.Count == 0)
         {
-            matches = apis.Where(c => c.Name == name + "CustomApi").ToList();
+            matches = apis.Where(c => c.Name == apiStem + "CustomApi").ToList();
         }
 
         if (matches.Count == 0)
         {
             matches = apis.Where(c => AddTestSources.CustomApiUniqueName(c) is { } unique
-                && unique.EndsWith("_" + name, StringComparison.OrdinalIgnoreCase)
-                && unique.IndexOf('_') == unique.Length - name.Length - 1).ToList();
+                && unique.EndsWith("_" + apiStem, StringComparison.OrdinalIgnoreCase)
+                && unique.IndexOf('_') == unique.Length - apiStem.Length - 1).ToList();
         }
 
         if (matches.Count == 0)
         {
-            return Fail($"No Custom API '{name}' was found in the projects this test project references (a class {name} or {name}CustomApi deriving from CustomApiBase, or one registering '<prefix>_{name}'). Create it first with 'vela add customapi {name}', or pass the Custom API's class name.", ExitInvalidArguments, includeUsage: false);
+            return Fail($"No Custom API '{name}' was found in the projects this test project references (a class {(name == apiStem + "CustomApi" ? name : $"{name} or {apiStem}CustomApi")} deriving from CustomApiBase, or one registering '<prefix>_{apiStem}'). Create it first with 'vela add customapi {apiStem}', or pass the Custom API's class name.", ExitInvalidArguments, includeUsage: false);
         }
 
         if (matches.Count > 1)
@@ -730,19 +732,39 @@ internal static class AddCommand
         (string apiTestNs, string apiFolder) = TestPlacement(api.Namespace, pluginsRoot, rootNamespace, fallbackFolder);
         string apiRelativePath = Path.Combine(apiFolder, $"{apiTestClass}.cs");
         string apiFullPath = Path.Combine(projectDir, apiRelativePath);
+        // vela#778: the parameters the class registers, pinned by a Declares_Its_Parameters test when they can be read.
+        (List<AddTestSources.DeclaredParameter> Inputs, List<AddTestSources.DeclaredParameter> Outputs)? declared = AddTestSources.CustomApiParameters(api, classes, requestType, responseType);
         if (File.Exists(apiFullPath) && !force)
         {
-            // A Custom API test is the same set of tests whatever the API declares: an existing class already has them.
-            if (!TryReadTestClass(apiFullPath, apiTestClass, out _, out _, out _, out int readExit))
+            // An existing class keeps its tests; it is completed with the parameters test when it lacks one (a class
+            // generated before the test existed), and is otherwise left alone.
+            if (!TryReadTestClass(apiFullPath, apiTestClass, out string apiSource, out System.Text.Encoding apiEncoding, out TestClassAppender.ClassSpan apiSpan, out int readExit))
             {
                 return readExit;
             }
 
-            return ReportNothingToAdd(apiFullPath, $"{apiTestClass} already tests {api.Name}", json);
+            if (declared is not { } pins || TestClassAppender.DeclaresMethod(apiSource, apiSpan, "Declares_Its_Parameters"))
+            {
+                return ReportNothingToAdd(apiFullPath, $"{apiTestClass} already tests {api.Name}", json);
+            }
+
+            string member = DeclaresItsParametersTest(api.Name, pins.Inputs, pins.Outputs, withPinHelper: !TestClassAppender.DeclaresMethod(apiSource, apiSpan, "Pin"));
+            File.WriteAllText(apiFullPath, TestClassAppender.Insert(apiSource, apiSpan, member.Trim('\n'), ["System", "System.Linq", "Vela.CustomApi", api.Namespace]), apiEncoding);
+            string added = $"test Declares_Its_Parameters to {apiTestClass} (for {api.Name})";
+            if (json)
+            {
+                Console.WriteLine(BuildAddReport($"Custom API {added}", [apiFullPath]));
+            }
+            else
+            {
+                ConsoleTheme.WriteSuccessLine($"Added {added}");
+                Console.WriteLine($"  {apiFullPath}");
+            }
+
+            return ExitSuccess;
         }
 
-        // vela#778: the parameters the class registers, pinned by a Declares_Its_Parameters test when they can be read.
-        string apiContent = AddCustomApiTestFile(apiTestNs, api.Namespace, apiTestClass, api.Name, uniqueName, requestType, responseType, AddTestSources.CustomApiParameters(api, classes, requestType, responseType));
+        string apiContent = AddCustomApiTestFile(apiTestNs, api.Namespace, apiTestClass, api.Name, uniqueName, requestType, responseType, declared);
         return WriteFile(projectDir, apiRelativePath, apiContent, force, $"Custom API test {apiTestClass} (for {api.Name})", json);
     }
 
@@ -1108,7 +1130,12 @@ internal static class AddCommand
         string uniqueName = $"{apiPrefix}_{stem}";
         string displayName = TryReadOption(args, "--display-name") is { } display && !string.IsNullOrWhiteSpace(display) ? display.Trim() : CustomApiScaffold.DisplayName(stem);
         string? description = TryReadOption(args, "--description") is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
-        if (!CustomApiScaffold.TryParseAll(ReadMultiOption(args, "--in"), ReadMultiOption(args, "--out"), out List<CustomApiScaffoldParameter> inputs, out List<CustomApiScaffoldParameter> outputs, out string parameterError))
+        if (!CustomApiScaffold.TryCheckLabels(displayName, description, out string labelError))
+        {
+            return Fail(labelError, ExitInvalidArguments, includeUsage: false);
+        }
+
+        if (!CustomApiScaffold.TryParseAll(ReadMultiOption(args, "--in"), ReadMultiOption(args, "--out"), stem, bound: !generateGlobal, out List<CustomApiScaffoldParameter> inputs, out List<CustomApiScaffoldParameter> outputs, out string parameterError))
         {
             return Fail(parameterError, ExitInvalidArguments, includeUsage: false);
         }

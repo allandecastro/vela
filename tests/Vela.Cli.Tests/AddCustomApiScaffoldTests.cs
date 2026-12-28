@@ -27,7 +27,9 @@ public class AddCustomApiScaffoldTests
     [InlineData("GetMyThings", "Get my things")]
     [InlineData("ExportCRMData", "Export CRM data")]
     [InlineData("Ping", "Ping")]
-    [InlineData("Sync2Erp", "Sync 2 erp")]
+    [InlineData("Sync2Erp", "Sync2 erp")]
+    [InlineData("ExportV2", "Export V2")]   // review of #802: a digit stays with its word
+    [InlineData("D1", "D1")]
     [InlineData("get_items", "Get items")]
     [InlineData("ABC", "ABC")]
     public void The_display_name_splits_the_words_of_the_name(string stem, string displayName)
@@ -66,11 +68,97 @@ public class AddCustomApiScaffoldTests
 
     [Theory]
     [InlineData(new[] { "Id:guid", "id:string" }, new string[0], "declared twice")]
-    [InlineData(new string[0], new[] { "Results:string" }, "member of the generated request/response")]
-    public void A_duplicate_or_reserved_parameter_name_is_refused(string[] inputs, string[] outputs, string reason)
+    [InlineData(new string[0], new[] { "Results:string" }, "cannot be a property of the generated ScoreResponse")]
+    // Review of #802: a bound API's request/response class cannot hold these (CS0542, CS0108), and Dataverse creates
+    // the Target input of a bound API itself (Learn, Custom APIs, "Select a binding type").
+    [InlineData(new[] { "ScoreRequest:string" }, new string[0], "cannot be a property of the generated ScoreRequest")]
+    [InlineData(new string[0], new[] { "ScoreResponse:string" }, "cannot be a property of the generated ScoreResponse")]
+    [InlineData(new[] { "Equals:string" }, new string[0], "cannot be a property")]
+    [InlineData(new[] { "target:entityreference" }, new string[0], "Dataverse creates that request parameter itself")]
+    public void A_duplicate_or_reserved_parameter_name_of_a_bound_api_is_refused(string[] inputs, string[] outputs, string reason)
     {
-        Assert.False(CustomApiScaffold.TryParseAll(inputs, outputs, out _, out _, out string error));
+        Assert.False(CustomApiScaffold.TryParseAll(inputs, outputs, "Score", bound: true, out _, out _, out string error));
         Assert.Contains(reason, error);
+    }
+
+    // A global API has no request/response class: those names are fine there.
+    [Fact]
+    public void A_global_api_takes_names_a_bound_one_cannot()
+    {
+        Assert.True(CustomApiScaffold.TryParseAll(["Target:entityreference", "Item:int", "ScoreRequest:string"], ["Results:string"], "Score", bound: false, out _, out _, out string error), error);
+    }
+
+    // Review of #802: Dataverse stores at most 100 characters for a response property description and the display
+    // name, 300 for a request parameter and the API description; VELA028 then failed the build. Refused up front.
+    [Theory]
+    [InlineData("--out", "R:string=", 101)]
+    [InlineData("--in", "P:string=", 301)]
+    [InlineData("--description", "", 301)]
+    [InlineData("--display-name", "", 101)]
+    public void A_label_longer_than_dataverse_stores_is_refused(string option, string prefix, int length)
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["customapi", "Ping", "--global", "--prefix", "acme", option, prefix + new string('x', length), "--project", project]));
+            Assert.False(Directory.Exists(Path.Combine(dir, "GlobalCustomApis")));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Ping", "--global", "--prefix", "acme", option, prefix + new string('x', length - 1), "--project", project]));
+        });
+    }
+
+    // Review of #802: a line break in a description or display name ended the string literal (CS1010) and the doc
+    // comment line.
+    [Fact]
+    public void A_line_break_in_a_label_is_escaped_in_literals_and_flattened_in_doc_comments()
+    {
+        Assert.Equal("\"a\\nb \\\"q\\\" c\\\\d\\te\"", CustomApiScaffold.Literal("a\nb \"q\" c\\d\te"));
+        Assert.Equal("a b &lt;x&gt; &amp;", CustomApiScaffold.DocText("a\r\nb <x> &").Replace("  ", " "));
+    }
+
+    // Review of #802: a C# keyword as a parameter name broke the bound API (x => x.class); it is escaped (@class) and
+    // keeps its name in Dataverse.
+    [Fact]
+    public void A_keyword_parameter_name_is_escaped_in_the_typed_code()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Classify", "--entity", "Account", "--prefix", "acme", "--in", "class:string", "--out", "event:int", "--project", project]));
+
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "CustomApis", "ClassifyCustomApi.cs"));
+            Assert.Contains(".Add(x => x.@class, optional: false,", content);
+            Assert.Contains("public string @class", content);
+            Assert.Contains("public int @event", content);
+            Assert.Contains("{ @event = 0 }", content);
+            Assert.Contains("(e.g. request.@class)", content);
+        });
+    }
+
+    // Review of #802: two inputs could give the same handler local (CS0128): ctx is the handler's parameter.
+    [Fact]
+    public void Each_input_of_a_global_api_gets_its_own_local()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Ping", "--global", "--prefix", "acme", "--in", "ctx:string", "--in", "ctx2:string", "--in", "Class:string", "--project", project]));
+
+            string content = File.ReadAllText(Path.Combine(dir, "GlobalCustomApis", "PingCustomApi.cs"));
+            Assert.Contains("var ctx2 = ctx.GetInputParameter<string>(\"ctx\");", content);
+            Assert.Contains("var ctx22 = ctx.GetInputParameter<string>(\"ctx2\");", content);
+            Assert.Contains("var @class = ctx.GetInputParameter<string>(\"Class\");", content);
+        });
+    }
+
+    // Review of #802: with only outputs, the TODO pointed at a request.Target the request class does not have.
+    [Fact]
+    public void A_bound_api_with_only_outputs_does_not_point_at_a_missing_input()
+    {
+        RunInProject((project, dir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Score", "--entity", "Account", "--prefix", "acme", "--out", "Score:decimal", "--project", project]));
+
+            string content = File.ReadAllText(Path.Combine(dir, "Account", "CustomApis", "ScoreCustomApi.cs"));
+            Assert.Contains("// TODO: implement your logic and set the results.", content);
+            Assert.DoesNotContain("request.Target", content);
+        });
     }
 
     [Fact]
@@ -195,17 +283,93 @@ public class AddCustomApiScaffoldTests
         });
     }
 
-    // Hand-written registrations the reader cannot type (an early-bound or unknown type, a computed name) give no pin
-    // rather than a wrong one.
+    // Hand-written registrations the reader cannot read exactly give no pin rather than a wrong one. Review of #802: a
+    // computed name, a non-generic overload or a non-literal optional flag was skipped and the others pinned, so the
+    // generated test failed at once.
     [Theory]
     [InlineData(".RequestParameter<string>(\"Note\").RequestParameter<Contact>(\"Who\")")]
     [InlineData(".RequestParameter<string>(NoteName)")]
+    [InlineData(".RequestParameter<string>(Note, optional: true).RequestParameter<int>(\"Count\")")]
+    [InlineData(".RequestParameter(\"Id\", typeof(Guid)).RequestParameter<int>(\"Count\")")]
+    [InlineData(".RequestParameter<Nullable<int>>(\"Count\")")]
+    [InlineData(".RequestParameter<int>(\"A\", optional: Opt)")]
+    [InlineData(".RequestParameter<int>(\"A\", IsOptional)")]
     public void A_parameter_the_reader_cannot_type_gives_no_pin(string registration)
     {
         string source = "namespace N { public sealed class Api : CustomApiBase { protected override void RegisterCustomApi() { RegisterCustomApi(\"a_b\", h)" + registration + "; } } }";
         AddTestSources.SourceClass api = new("Api", "N", ": CustomApiBase", source.Substring(source.IndexOf("class", StringComparison.Ordinal)), source, "Api.cs");
 
         Assert.Null(AddTestSources.CustomApiParameters(api, [api], null, null));
+    }
+
+    // Review of #802: a typed API with .Response(...) but no .Request(...) has its inputs inferred by the framework
+    // (each property, optional unless [Required]), which the reader does not follow.
+    [Fact]
+    public void A_typed_api_without_its_request_mapping_gives_no_pin()
+    {
+        string source = "class Api : CustomApiBase<ApiRequest, ApiResponse> { void R() { RegisterCustomApi(\"a_b\").Response(r => r.Add(x => x.Score)); } }\n"
+            + "class ApiRequest : CustomApiRequest { public Guid ItemId { get => Get<Guid>(); set => Set(value); } }\n"
+            + "class ApiResponse : CustomApiResponse { public decimal Score { get => Get<decimal>(); set => Set(value); } }";
+        List<AddTestSources.SourceClass> classes = Classes(source);
+
+        Assert.Null(AddTestSources.CustomApiParameters(classes[0], classes, "ApiRequest", "ApiResponse"));
+    }
+
+    // Review of #802: (x) => x.P was skipped; an optional: true nested in another argument was taken for the flag.
+    [Fact]
+    public void A_parenthesized_lambda_is_read_and_a_nested_optional_is_not_the_flag()
+    {
+        string source = "class Api : CustomApiBase<ApiRequest, ApiResponse> { void R() { RegisterCustomApi(\"a_b\")"
+            + ".Request(r => r.Add((x) => x.ItemId, description: Describe(\"x\", optional: true)).Add(x => x.Note, true))"
+            + ".Response(r => r.Add(x => x.Score, optional: false)); } }\n"
+            + "class ApiRequest : CustomApiRequest { public Guid ItemId { get => Get<Guid>(); set => Set(value); } public string Note { get => Get<string>(); set => Set(value); } }\n"
+            + "class ApiResponse : CustomApiResponse { public decimal Score { get => Get<decimal>(); set => Set(value); } }";
+        List<AddTestSources.SourceClass> classes = Classes(source);
+
+        (List<AddTestSources.DeclaredParameter> inputs, List<AddTestSources.DeclaredParameter> outputs) = AddTestSources.CustomApiParameters(classes[0], classes, "ApiRequest", "ApiResponse")!.Value;
+
+        Assert.Equal(new[] { "ItemId: System.Guid", "Note?: System.String" }, inputs.ConvertAll(p => p.Pin));
+        Assert.Equal(new[] { "Score: System.Decimal" }, outputs.ConvertAll(p => p.Pin));
+    }
+
+    // Review of #802: a test class written before the parameters test existed never got it; it is completed now, once.
+    [Fact]
+    public void An_existing_test_class_is_completed_with_the_parameters_test()
+    {
+        RunInSolution((plugins, tests, testsDir) =>
+        {
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Lookup", "--global", "--prefix", "acme", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Lookup", "--kind", "customapi", "--project", tests]));
+            string file = Path.Combine(testsDir, "GlobalCustomApis", "LookupCustomApiTests.cs");
+            Assert.DoesNotContain("Declares_Its_Parameters", File.ReadAllText(file));
+
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Lookup", "--global", "--prefix", "acme", "--in", "Key:string", "--force", "--project", plugins]));
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Lookup", "--kind", "customapi", "--project", tests]));
+            string completed = File.ReadAllText(file);
+            Assert.Contains("public void Declares_Its_Parameters()", completed);
+            Assert.Contains("new[] { \"Key: System.String\" }", completed);
+            Assert.Contains("private static string Pin(", completed);
+            Assert.Contains("using System.Linq;", completed);
+            Assert.Contains("public void Registers_Under_Its_Unique_Name()", completed); // the existing tests are kept
+
+            Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Lookup", "--kind", "customapi", "--project", tests]));
+            Assert.Equal(completed, File.ReadAllText(file)); // nothing to add the second time
+        });
+    }
+
+    private static List<AddTestSources.SourceClass> Classes(string source)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "vela-reader-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "Api.cs"), "namespace N {\n" + source + "\n}");
+            return AddTestSources.FindClasses([root]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -257,5 +421,42 @@ public class AddCustomApiScaffoldTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+}
+
+// Review of #802: `vela add test SampleCustomApi --kind customapi` named "a class SampleCustomApi or
+// SampleCustomApiCustomApi" when nothing matched; the name passed with its suffix is matched on its stem.
+[Collection("ConsoleRedirect")]
+public class AddCustomApiTestLookupMessageTests
+{
+    [Fact]
+    public void The_not_found_message_does_not_double_the_suffix()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "vela-addapimsg-" + Guid.NewGuid().ToString("N"));
+        TextWriter err = Console.Error;
+        StringWriter stderr = new();
+        try
+        {
+            string pluginsDir = Path.Combine(root, "src", "Acme.Plugins");
+            string testsDir = Path.Combine(root, "tests", "Acme.Plugins.Tests");
+            Directory.CreateDirectory(pluginsDir);
+            Directory.CreateDirectory(testsDir);
+            File.WriteAllText(Path.Combine(root, "Acme.slnx"), "<Solution />");
+            File.WriteAllText(Path.Combine(pluginsDir, "Acme.Plugins.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><RootNamespace>Acme.Plugins</RootNamespace></PropertyGroup></Project>");
+            string tests = Path.Combine(testsDir, "Acme.Plugins.Tests.csproj");
+            File.WriteAllText(tests, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><RootNamespace>Acme.Plugins.Tests</RootNamespace></PropertyGroup><ItemGroup><ProjectReference Include=\"..\\..\\src\\Acme.Plugins\\Acme.Plugins.csproj\" /></ItemGroup></Project>");
+            Console.SetError(stderr);
+
+            Assert.Equal(ExitInvalidArguments, AddCommand.Run(["test", "SampleCustomApi", "--kind", "customapi", "--project", tests]));
+        }
+        finally
+        {
+            Console.SetError(err);
+            Directory.Delete(root, recursive: true);
+        }
+
+        Assert.Contains("(a class SampleCustomApi deriving from CustomApiBase, or one registering '<prefix>_Sample')", stderr.ToString());
+        Assert.Contains("'vela add customapi Sample'", stderr.ToString());
+        Assert.DoesNotContain("SampleCustomApiCustomApi", stderr.ToString());
     }
 }

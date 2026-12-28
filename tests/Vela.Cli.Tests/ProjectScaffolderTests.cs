@@ -1055,11 +1055,11 @@ public class ProjectScaffolderTests
             // Also compile both `vela add customapi --function` forms (typed bound, lightweight global), with --in / --out
             // parameters of every shape (vela#778): required, optional value and reference types, string[], SDK types.
             string pluginsProject = Path.Combine(root, "src", "Zava.Plugins", "Zava.Plugins.csproj");
-            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "GetScore", "--entity", "Account", "--function", "--prefix", "zava", "--description", "Scores the account.",
-                "--in", "Threshold:int?=Send it to override the default threshold.", "--in", "Since:datetime?", "--in", "Tags:string[]", "--in", "Region:string",
+            Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "GetScore", "--entity", "Account", "--function", "--prefix", "zava", "--description", "Scores the account.\nLine two, with \"quotes\" and a \\ backslash.",
+                "--in", "Threshold:int?=Send it to override the default threshold.", "--in", "class:string=A <keyword> & a name.", "--in", "Since:datetime?", "--in", "Tags:string[]", "--in", "Region:string",
                 "--out", "Score:decimal=The score.", "--out", "Owner:entityreference", "--project", pluginsProject]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Lookup", "--global", "--function", "--prefix", "zava",
-                "--in", "Key:string", "--in", "Count:int?", "--in", "Record:entityreference?", "--in", "Id:guid",
+                "--in", "Key:string", "--in", "Count:int?", "--in", "Record:entityreference?", "--in", "Id:guid", "--in", "ctx:string", "--in", "ctx2:string", "--in", "event:string",
                 "--out", "Found:bool", "--out", "Ref:entityreference", "--project", pluginsProject]));
             Assert.Equal(ExitSuccess, AddCommand.Run(["customapi", "Touch", "--global", "--prefix", "zava", "--project", pluginsProject]));
 

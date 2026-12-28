@@ -104,7 +104,8 @@ All notable changes to Vela are documented here. The format is based on
   input is required unless its type ends with `?`). A global Custom API registers and reads them in its handler; a
   bound one gets typed request and response properties mapped with `.Request(...)` / `.Response(...)`. `vela add
   test --kind customapi` then adds `Declares_Its_Parameters`, which pins each input with its optionality and type
-  and each output with its type. (#765, #767)
+  and each output with its type, and completes an existing test class that lacks it. A label longer than Dataverse
+  stores is refused, and so, for a bound Custom API, is an input named `Target` (Dataverse creates it). (#765, #767)
 - `vela plan` and `vela apply` report each plugin package they read with its version, path and SHA-256: `packages[]` in
   the JSON document, a `packages:` section on the terminal. A rebuild is not byte-identical, so the hash tells the
   previewed package from a rebuild. A run copies each package when it starts, so its preview, its hash and the package

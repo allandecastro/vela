@@ -93,8 +93,7 @@ internal static class CustomApiScaffold
 
             bool boundary = current.Length > 0 && (
                 (char.IsUpper(c) && (char.IsLower(current[^1]) || char.IsDigit(current[^1])))
-                || (char.IsUpper(c) && char.IsUpper(current[^1]) && i + 1 < stem.Length && char.IsLower(stem[i + 1]))
-                || (char.IsDigit(c) && char.IsLetter(current[^1])));
+                || (char.IsUpper(c) && char.IsUpper(current[^1]) && i + 1 < stem.Length && char.IsLower(stem[i + 1])));
             if (boundary)
             {
                 Flush();
@@ -116,7 +115,8 @@ internal static class CustomApiScaffold
         }
     }
 
-    private static bool IsAcronym(string word) => word.Length > 1 && word.All(c => char.IsUpper(c) || char.IsDigit(c));
+    // A word kept as written: an acronym (CRM) or a word with a digit (V2, Sync2).
+    private static bool IsAcronym(string word) => word.Length > 1 && (word.All(c => char.IsUpper(c) || char.IsDigit(c)) || word.Any(char.IsDigit));
 
     /// <summary>
     /// Parses one <c>--in</c> / <c>--out</c> value, <c>Name:type[?][=description]</c>: an input is required unless its
@@ -177,14 +177,17 @@ internal static class CustomApiScaffold
 
     /// <summary>
     /// Parses every <c>--in</c> and <c>--out</c>, refusing a name used twice on one side (the framework refuses it too,
-    /// case-insensitive) or a name a typed request/response already has (<c>Parameters</c>, <c>Results</c>...).
+    /// case-insensitive), a description longer than Dataverse stores, and, for a bound (typed) Custom API, a name its
+    /// request/response class cannot take: a member of the base class (<c>Parameters</c>, <c>Equals</c>...), the class's
+    /// own name (CS0542), or the <c>Target</c> input Dataverse creates for a bound API.
     /// </summary>
-    internal static bool TryParseAll(IEnumerable<string> inputs, IEnumerable<string> outputs, out List<CustomApiScaffoldParameter> requestParameters, out List<CustomApiScaffoldParameter> responseParameters, out string error)
+    internal static bool TryParseAll(IEnumerable<string> inputs, IEnumerable<string> outputs, string stem, bool bound, out List<CustomApiScaffoldParameter> requestParameters, out List<CustomApiScaffoldParameter> responseParameters, out string error)
     {
         requestParameters = [];
         responseParameters = [];
         foreach ((IEnumerable<string> specs, bool output, List<CustomApiScaffoldParameter> target) in new[] { (inputs, false, requestParameters), (outputs, true, responseParameters) })
         {
+            string option = output ? "--out" : "--in";
             foreach (string spec in specs)
             {
                 CustomApiScaffoldParameter? parameter = Parse(spec, output, out error);
@@ -195,14 +198,33 @@ internal static class CustomApiScaffold
 
                 if (target.Any(p => string.Equals(p.Name, parameter.Name, StringComparison.OrdinalIgnoreCase)))
                 {
-                    error = $"{(output ? "--out" : "--in")} '{parameter.Name}' is declared twice.";
+                    error = $"{option} '{parameter.Name}' is declared twice.";
                     return false;
                 }
 
-                if (ReservedMembers.Contains(parameter.Name))
+                int max = output ? DataverseRegistration.CustomApiResponsePropertyDescriptionMaxLength : DataverseRegistration.CustomApiRequestParameterDescriptionMaxLength;
+                if (parameter.Description is { } description && description.Length > max)
                 {
-                    error = $"{(output ? "--out" : "--in")} '{parameter.Name}' is a member of the generated request/response class. Use another name.";
+                    error = $"The description of {option} '{parameter.Name}' has {description.Length} characters; Dataverse stores at most {max}.";
                     return false;
+                }
+
+                if (bound)
+                {
+                    string modelClass = stem + (output ? "Response" : "Request");
+                    if (ReservedMembers.Contains(parameter.Name) || string.Equals(parameter.Name, modelClass, StringComparison.Ordinal))
+                    {
+                        error = $"{option} '{parameter.Name}' cannot be a property of the generated {modelClass} class (a member of its base class, or the class's own name). Use another name.";
+                        return false;
+                    }
+
+                    // Learn, Custom APIs, "Select a binding type": for a bound API Dataverse creates the Target request
+                    // parameter itself.
+                    if (!output && string.Equals(parameter.Name, "Target", StringComparison.OrdinalIgnoreCase))
+                    {
+                        error = "--in 'Target' is the record a bound Custom API runs on: Dataverse creates that request parameter itself. Read it from the request's Target.";
+                        return false;
+                    }
                 }
 
                 target.Add(parameter);
@@ -213,11 +235,37 @@ internal static class CustomApiScaffold
         return true;
     }
 
-    // Members of OrganizationRequest / OrganizationResponse (and the typed request/response bases) that a property of
-    // the same name would hide.
+    /// <summary>The display name and description of the Custom API, refused when longer than Dataverse stores.</summary>
+    internal static bool TryCheckLabels(string displayName, string? description, out string error)
+    {
+        error = displayName.Length > DataverseRegistration.CustomApiDisplayNameMaxLength
+            ? $"--display-name has {displayName.Length} characters; Dataverse stores at most {DataverseRegistration.CustomApiDisplayNameMaxLength}."
+            : description is not null && description.Length > DataverseRegistration.CustomApiDescriptionMaxLength
+                ? $"--description has {description.Length} characters; Dataverse stores at most {DataverseRegistration.CustomApiDescriptionMaxLength}."
+                : string.Empty;
+        return error.Length == 0;
+    }
+
+    // Members of OrganizationRequest / OrganizationResponse (and object) that a typed property of the same name would
+    // hide (CS0108) or that the framework reserves.
     private static readonly HashSet<string> ReservedMembers = new(StringComparer.OrdinalIgnoreCase)
     {
         "Parameters", "Results", "RequestName", "ResponseName", "RequestId", "ExtensionData", "Item",
+        "Equals", "GetHashCode", "GetType", "ToString",
+    };
+
+    /// <summary>A name usable as a C# identifier: a keyword gets the <c>@</c> prefix (<c>@class</c>).</summary>
+    internal static string Identifier(string name) => CSharpKeywords.Contains(name) ? "@" + name : name;
+
+    internal static readonly HashSet<string> CSharpKeywords = new(StringComparer.Ordinal)
+    {
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const", "continue",
+        "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern", "false", "finally",
+        "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+        "long", "namespace", "new", "null", "object", "operator", "out", "override", "params", "private", "protected",
+        "public", "readonly", "ref", "return", "sbyte", "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort",
+        "using", "virtual", "void", "volatile", "while",
     };
 
     private static bool IsIdentifier(string name) =>
@@ -229,8 +277,30 @@ internal static class CustomApiScaffold
     /// <inheritdoc cref="NeedsSystem"/>
     internal static bool NeedsSdk(IEnumerable<CustomApiScaffoldParameter> parameters) => parameters.Any(p => p.Type is "Money" or "OptionSetValue" or "EntityReference" or "Entity" or "EntityCollection");
 
-    /// <summary>A C# literal for a string (quotes and backslashes escaped).</summary>
-    internal static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    /// <summary>A C# string literal: quotes, backslashes and control characters (a newline...) escaped.</summary>
+    internal static string Literal(string value)
+    {
+        StringBuilder literal = new("\"");
+        foreach (char c in value)
+        {
+            literal.Append(c switch
+            {
+                '\\' => "\\\\",
+                '"' => "\\\"",
+                '\n' => "\\n",
+                '\r' => "\\r",
+                '\t' => "\\t",
+                _ when char.IsControl(c) => $"\\u{(int)c:x4}",
+                _ => c.ToString(),
+            });
+        }
+
+        return literal.Append('"').ToString();
+    }
+
+    /// <summary>Text for a one-line XML doc comment: XML-escaped, every line break and control character a space.</summary>
+    internal static string DocText(string value) =>
+        System.Security.SecurityElement.Escape(new string(value.Select(c => char.IsControl(c) ? ' ' : c).ToArray())) ?? string.Empty;
 
     /// <summary>
     /// The value a generated handler writes for a response property until the logic is written, or null when the type

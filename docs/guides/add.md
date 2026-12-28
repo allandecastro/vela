@@ -164,8 +164,14 @@ vela add customapi GetOpenItems --global --function --prefix zava \
   `optionsetvalue`, `entityreference`, `entity` and `entitycollection`. A global Custom API registers them with
   `RequestParameter<T>` / `ResponseParameter<T>` and reads them in the handler; a bound one declares typed properties
   on its request and response, mapped with `.Request(...)` / `.Response(...)`. An optional value-type input is
-  `T?` (`int?`), so an input that was not sent reads as `null`. A parameter name used twice, an unsupported type or
-  an optional output exits `2` and writes nothing.
+  `T?` (`int?`), so an input that was not sent reads as `null`. A name that is a C# keyword is written `@class` in the
+  code and keeps its name in Dataverse.
+- **Refused** (exit `2`, nothing written): a parameter name used twice, an unsupported type, an optional output, and
+  a label longer than Dataverse stores (display name and response property description 100 characters, Custom API
+  and request parameter description 300). For a bound Custom API also a name its request or response class cannot
+  take (a member of its base class such as `Parameters` or `Equals`, or the class's own name), and an input named
+  `Target`: Dataverse creates that parameter for a bound Custom API (see
+  [Select a binding type](https://learn.microsoft.com/power-apps/developer/data-platform/custom-api#select-a-binding-type)).
 
 - **Prefix.** The unique name is `<prefix>_<Name>`, where `<prefix>` must match the publisher prefix of your target
   solution, or `apply --solution` rejects it. `--prefix` is **required** (`--prefix dv` renders `dv_<Name>`): `add`
@@ -213,10 +219,14 @@ See [Testing with Vela.Testing](testing.md).
   source. It checks the registered unique name and that every declared output parameter is set, with an example for
   the inputs. When it can read the parameters the class registers (the `RequestParameter<T>` / `ResponseParameter<T>`
   calls, or the `.Request(...)` / `.Response(...)` properties), it adds `Declares_Its_Parameters`, which pins each input
-  with its optionality and type and each output with its type, so a change to what callers see fails a test. For a typed Custom API (`CustomApiBase<TRequest, TResponse>`) it builds the typed request and reads
+  with its optionality and type and each output with its type, so a change to what callers see fails a test. When a
+  declaration cannot be read exactly (a name or optional flag that is not a literal, a type it cannot tell, a typed
+  Custom API without its `.Request(...)` or `.Response(...)` call, whose parameters the framework infers), it writes
+  no such test rather than a wrong one. For a typed Custom API (`CustomApiBase<TRequest, TResponse>`) it builds the typed request and reads
   the typed response (`.ToResponse<TResponse>()`). `--prefix` is needed only when the unique name cannot be read from the source: the test
-  then asserts `<prefix>_<Name>`, and without `--prefix` the command exits `2`. When the test class exists already
-  it has these tests, so there is nothing to add: the command says so and exits `0` (`2` when the file has no such
+  then asserts `<prefix>_<Name>`, and without `--prefix` the command exits `2`. When the test class exists already,
+  it is completed with `Declares_Its_Parameters` if it lacks it and the parameters can be read (the rest of the file
+  is kept); otherwise there is nothing to add: the command says so and exits `0` (`2` when the file has no such
   class).
 
 ## Client-side scripts (preview)
