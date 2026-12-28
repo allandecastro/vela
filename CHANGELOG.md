@@ -27,6 +27,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (Framework)
 
+- The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
+  A nested operation that changes the amount afterwards (a deep-inserted child's handler, the state change of an
+  Update) no longer leaks into them: the Target no longer pairs the amount sent with a base computed from another
+  amount. See [System columns](docs/guides/testing.md#system-columns).
 - Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
   hierarchy models) use ASCII punctuation instead of an em dash (#769).
 
