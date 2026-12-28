@@ -50,6 +50,11 @@ namespace Vela.Testing
 
         private int _depth;
 
+        // A platform operation run under another operation's main operation (a deep insert's child Create and the
+        // Update that links it): the next operation takes it as its ParentContext, one level deeper, and is not
+        // FromSandbox. Read and cleared when that operation starts.
+        private FakePluginExecutionContext? _nestUnder;
+
         // One correlation id per top-level operation, shared by everything it cascades into, including the async
         // steps it queues (each restores the id captured when it was queued). Verified live: an ExecuteTransaction
         // batch shares one id, each child of an ExecuteMultiple gets its own.
