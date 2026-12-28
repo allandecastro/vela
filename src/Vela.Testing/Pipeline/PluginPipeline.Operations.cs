@@ -363,14 +363,10 @@ namespace Vela.Testing
                 throw new ArgumentNullException(nameof(entities));
             }
 
-            // vela#790: Dataverse runs the related records of an Update as a deep update (a child with an id is updated,
-            // one without faults; verified live through an Upsert, 2026-12-28). The harness does not model it, so it
-            // refuses the request before any step fires rather than dropping the related records.
-            if (entities.Any(entity => entity != null && entity.RelatedEntities.Count > 0))
+            // vela#790: refused before any step fires (see InMemoryOrganizationService.RefuseDeepUpdate).
+            foreach (Entity entity in entities)
             {
-                throw new NotSupportedException(
-                    "The test harness does not run a deep update: an Update (or an Upsert that matches a record) whose Target carries RelatedEntities. " +
-                    "Update the related records with their own requests.");
+                InMemoryOrganizationService.RefuseDeepUpdate(entity);
             }
 
             // A target addressed by alternate key is resolved to the record's id before any step fires, as Dataverse

@@ -78,9 +78,50 @@ namespace Vela.Testing.Tests
             pipeline.Service.Create(new FakeAccount { Id = id, Name = "Before" });
 
             Entity account = AccountWithTask(id, new FakeTask { Subject = "Call" });
+            account["name"] = "After";
             Assert.Throws<NotSupportedException>(() => pipeline.Service.Update(account));
+            Assert.Throws<NotSupportedException>(() => pipeline.Service.Execute(new UpdateMultipleRequest { Targets = new EntityCollection { EntityName = "account", Entities = { account } } }));
 
+            Assert.Equal("Before", Assert.Single(pipeline.GetAll("account")).GetAttributeValue<string>("name"));
             Assert.Empty(pipeline.GetAll("task"));
+        }
+
+        // #798 review: a retrieved record whose related query found nothing carries an empty collection. Its Update
+        // changes no related row, so it runs.
+        [Fact]
+        public void An_update_with_an_empty_related_collection_runs()
+        {
+            PluginPipeline pipeline = Pipeline();
+            Guid id = Guid.NewGuid();
+            pipeline.Service.Create(new FakeAccount { Id = id, Name = "Before" });
+
+            Entity account = new FakeAccount { Id = id, Name = "After" };
+            account.RelatedEntities[new Relationship("account_tasks")] = new EntityCollection();
+            pipeline.Service.Update(account);
+            pipeline.Service.Execute(new UpsertRequest { Target = account });
+
+            Assert.Equal("After", Assert.Single(pipeline.GetAll("account")).GetAttributeValue<string>("name"));
+        }
+
+        // #798 review: the store without a pipeline (and an elastic table's Upsert, which runs there) behaves the same.
+        [Fact]
+        public void The_store_alone_runs_the_related_records_of_an_upsert_that_creates_and_refuses_a_deep_update()
+        {
+            InMemoryOrganizationService store = new InMemoryOrganizationService()
+                .WithReferentialRelationship("account", "task", "regardingobjectid");
+            Guid id = Guid.NewGuid();
+
+            UpsertResponse created = (UpsertResponse)store.Execute(new UpsertRequest { Target = AccountWithTask(id, new FakeTask { Subject = "Call" }) });
+
+            Assert.True(created.RecordCreated);
+            Assert.Equal(new EntityReference("account", id), Assert.Single(store.GetAll("task")).GetAttributeValue<EntityReference>("regardingobjectid"));
+
+            Entity again = AccountWithTask(id, new FakeTask { Subject = "Again" });
+            again["name"] = "After";
+            Assert.Throws<NotSupportedException>(() => store.Execute(new UpsertRequest { Target = again }));
+            Assert.Throws<NotSupportedException>(() => store.Update(again));
+            Assert.Equal("Zava", Assert.Single(store.GetAll("account")).GetAttributeValue<string>("name"));
+            Assert.Single(store.GetAll("task"));
         }
     }
 }

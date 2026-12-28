@@ -211,7 +211,8 @@ and `As*` methods.
   written. An elastic `Upsert` that updates a row merges the new values into it, as on a standard table; whether
   Dataverse replaces the whole row was not verified.
 - **No deep update.** An `Update`, `UpdateMultiple`, or `Upsert` that matches a record throws `NotSupportedException`
-  before any step fires when its `Target` carries `RelatedEntities`
+  before any step fires when its `Target` carries related rows in `RelatedEntities` (an empty collection is accepted),
+  through the pipeline or the in-memory service alone
   ([related rows in one operation](https://learn.microsoft.com/power-apps/developer/data-platform/org-service/entity-operations-update-delete#update-related-entities-in-one-operation)).
   Update the related records with their own requests. An `Upsert` that creates its record runs the related records
   as a deep insert, as a `Create` does.
