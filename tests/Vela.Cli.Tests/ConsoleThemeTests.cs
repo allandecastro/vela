@@ -62,6 +62,22 @@ public class ConsoleThemeTests
         Assert.DoesNotContain("\x1b[", output); // no ANSI when color is off
     }
 
+    // vela#768: the human summary lists each package read, with its SHA-256; no packages, no section.
+    [Fact]
+    public void WritePlanSummary_lists_each_package_with_its_sha256()
+    {
+        var diff = new RegistrationDiff([], [], [], [], [], [], []);
+        PlanPreview preview = OutputWriter.BuildPlanPreview("plan", "https://zava.crm.dynamics.com", diff, [], []);
+
+        var none = new StringWriter();
+        OutputWriter.WritePlanSummary(preview, none, color: false);
+        Assert.DoesNotContain("packages:", none.ToString());
+
+        var sw = new StringWriter();
+        OutputWriter.WritePlanSummary(preview with { Packages = [new PackageDigest("zava_Zava.Plugins", "1.2.0", "artifacts/zava_Zava.Plugins.1.2.0.nupkg", "ab12")] }, sw, color: false);
+        Assert.Contains("packages:\n  - zava_Zava.Plugins 1.2.0 sha256 ab12 (artifacts/zava_Zava.Plugins.1.2.0.nupkg)\n", sw.ToString().Replace("\r\n", "\n"));
+    }
+
     [Fact]
     public void BuildPlanPreview_surfaces_a_package_republish_when_the_step_diff_is_empty()
     {

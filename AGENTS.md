@@ -76,6 +76,8 @@ A new typed message touches more files: [docs/contributing/extending-plugins.md]
   smoke test, then each test project once, with its branch-coverage gate on that same run: diff engine 90, harness
   87, runtime 83 (merged from `Vela.Tests` and `Vela.Testing.Tests`), analyzers 80, code fixes 82. A guard fails the
   job when a project referencing `Microsoft.NET.Test.Sdk` (including `docs/samples/Vela.DocSamples`) is not run.
+  A second job, `cli-tests-linux` (`ubuntu-latest`), runs `Vela.Cli.Tests` on Linux for the CLI's non-Windows
+  branches (token cache, file permissions, signing temp files).
 - `mutation.yml` (GitHub-hosted `windows-latest`, one job per area, Stryker pinned in `.config/dotnet-tools.json`):
   one area per correctness core, configured in `tests/stryker/<area>.yml` and listed in `tests/stryker/areas.json`.
   Weekly on every file; on a pull request that touches `src/`, only the changed files of the affected areas

@@ -167,6 +167,41 @@ public sealed class PlanApplyRoundTripTests : IDisposable
         AssertSummary(Output(), added: 0, changed: 0, removed: 0);
     }
 
+    // vela#768: plan and apply report the SHA-256 of each package they read, through the in-process and the isolated
+    // scan, so the package a plan previewed can be told apart from a rebuild.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plan_and_apply_report_the_sha256_of_the_package_they_read(bool isolatedScan)
+    {
+        string expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(_nupkg))).ToLowerInvariant();
+
+        Assert.Equal(ExitChangesPending, Run("plan", detailedExitCode: true, isolatedScan));
+        AssertPackage(Output(), "1.0.0", expected);
+
+        // Apply in process: with this test's JSON options (nulls kept), the isolated scan's definitions (nulls omitted)
+        // never converge, as in Removing_every_plugin_from_the_package_unregisters_the_deployed_steps_and_custom_apis.
+        Assert.Equal(ExitSuccess, Run("apply"));
+        AssertPackage(Output(), "1.0.0", expected);
+
+        // A rebuild is another file: the next plan reports its own hash.
+        File.Delete(_nupkg);
+        _nupkg = ContractFixturePackage.Build(version: "1.0.1");
+        string rebuilt = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(_nupkg))).ToLowerInvariant();
+        Assert.NotEqual(expected, rebuilt);
+        Assert.Equal(ExitChangesPending, Run("plan", detailedExitCode: true, isolatedScan));
+        AssertPackage(Output(), "1.0.1", rebuilt);
+    }
+
+    private void AssertPackage(JsonElement output, string version, string sha256)
+    {
+        JsonElement package = Assert.Single(output.GetProperty("packages").EnumerateArray());
+        Assert.Equal(ContractFixturePackage.PackageId, package.GetProperty("package").GetString());
+        Assert.Equal(version, package.GetProperty("version").GetString());
+        Assert.Equal(Path.GetFullPath(_nupkg), Path.GetFullPath(package.GetProperty("path").GetString()!));
+        Assert.Equal(sha256, package.GetProperty("sha256").GetString());
+    }
+
     private static StatefulOrgService NewEnvironment()
     {
         StatefulOrgService org = new();
