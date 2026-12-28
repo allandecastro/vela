@@ -167,6 +167,29 @@ public sealed class PackageHashApplyTests : IDisposable
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, mode);
     }
 
+    // Copilot review of #784: a path that cannot be copied fails the run before the scan, so no input is scanned from
+    // its original location (which a rebuild could replace before the publish).
+    [Fact]
+    public void A_package_that_cannot_be_copied_fails_the_run_before_the_scan()
+    {
+        string missing = Path.Combine(Path.GetTempPath(), $"vela-missing-{Guid.NewGuid():N}.nupkg");
+        bool scanned = false;
+        PlanApplyHost host = new()
+        {
+            ScanLocal = (options, json, temps) =>
+            {
+                scanned = true;
+                return PackageScanner.BuildLocalStateFromPackages(options, json, temps);
+            },
+            Connect = _ => new OrganizationConnection(_org),
+        };
+
+        Assert.Equal(ExitFileNotFound, PlanApplyCommand.Run("plan", ContractFixturePackage.Options([_nupkg, missing]), Web, host));
+
+        Assert.False(scanned);
+        Assert.Contains(missing, _stderr.ToString());
+    }
+
     [Fact]
     public void The_package_snapshot_is_removed_after_the_run()
     {

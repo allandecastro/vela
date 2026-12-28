@@ -230,11 +230,12 @@ internal static class PlanApplyCommand
     // vela#768: the run reads its packages from copies taken before anything else, so the scan, the hash and the publish
     // all see the same bytes: a package rebuilt while the run connects or waits for the confirmation changes nothing.
     // The copies go to a user-only directory. Each copy's folder is the ordinal rank of the path it came from, so the
-    // copies sort as the given paths do (SelectLatestPackageVersions breaks a version tie on the path). A missing path
-    // is left as given, so the scan reports it as before.
+    // copies sort as the given paths do (SelectLatestPackageVersions breaks a version tie on the path). Every path is
+    // copied: one that cannot be read fails the run here (file not found), before any scan, so no input is ever read
+    // from its original location.
     internal static SharedOptions SnapshotPackages(SharedOptions options, List<string> tempDirectories)
     {
-        string[] existing = options.PackagePaths.Where(File.Exists).Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.Ordinal).ToArray();
+        string[] existing = options.PackagePaths.Distinct(StringComparer.Ordinal).OrderBy(path => path, StringComparer.Ordinal).ToArray();
         if (existing.Length == 0)
         {
             return options;
