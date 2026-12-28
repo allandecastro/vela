@@ -23,8 +23,9 @@ internal static class RankCollisionDetector
 {
     /// <summary>
     /// Returns one warning per colliding (coordinate, rank) group, ordered stably (by message, entity, stage,
-    /// mode, then rank) so output is deterministic. Steps identical in every coordinate <em>and</em> label are
-    /// treated as the same registration and collapsed, so supplying a step twice never fabricates a collision.
+    /// mode, then rank) so output is deterministic. Steps identical in every coordinate, label and ownership are
+    /// treated as the same registration and collapsed, so supplying a step twice never fabricates a collision. A
+    /// deployment step and a live step of another plugin type stay two steps even with the same name: both run.
     /// Callers are expected to have already excluded disabled steps, which never execute.
     /// </summary>
     /// <remarks>With <paramref name="oursOnly"/>, a group is reported only when one of its steps is the deployment's:
@@ -51,7 +52,7 @@ internal static class RankCollisionDetector
                 }
 
                 string[] labels = rankGroup
-                    .Select(s => s.EveryTable ? $"{s.Label} (every table: registered with no table filter)" : s.Label)
+                    .Select(s => s.EveryTable ? $"{s.Label} (every table: no table filter)" : s.Label)
                     .OrderBy(x => x, StringComparer.Ordinal)
                     .ToArray();
                 // Only the deployment's own steps are its to move: name them when the group also holds others.

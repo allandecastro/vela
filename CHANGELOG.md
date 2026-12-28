@@ -37,7 +37,7 @@ All notable changes to Vela are documented here. The format is based on
 ### Fixed (CLI)
 
 - A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
-  `(every table: registered with no table filter)`, since its name can mention another table. When the collision
+  `(every table: no table filter)`, since its name can mention another table. When the collision
   involves steps the package does not own, the warning names the package's own (`Yours: ...`). A collision only
   between steps the package does not own is no longer reported. See
   [Warnings and `--strict`](docs/guides/plan-apply.md#warnings-and---strict) (#720).

@@ -320,7 +320,7 @@ public sealed class RankCollisionTests
         Assert.Equal(
             "Execution-order collision: 2 steps share rank 1 on Create of account at PreValSync. Their execution order is " +
             "undefined. Steps: AccountPlugin - PreValSync; Microsoft.Validation: Create of solutioncomponent (every table: " +
-            "registered with no table filter). Yours: AccountPlugin - PreValSync. If its order relative to the other steps " +
+            "no table filter). Yours: AccountPlugin - PreValSync. If its order relative to the other steps " +
             "matters, give it a WithExecutionOrder(...) value no other step uses here.",
             Assert.Single(warnings));
     }
@@ -338,6 +338,47 @@ public sealed class RankCollisionTests
             "Execution-order collision: 2 steps share rank 1 on Update of account at PostOpSync. Their execution order is " +
             "undefined; give them distinct WithExecutionOrder(...) values. Steps: LocalA; LocalB.",
             Assert.Single(warnings));
+    }
+
+    // #720 review: several of the deployment's steps sharing the rank with a step from elsewhere.
+    [Fact]
+    public void Several_of_your_steps_colliding_with_another_step_are_all_named()
+    {
+        Guid other = Guid.NewGuid();
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = _ => FakeOrgService.Collection(EnvStep(other, "Update", "account", 40, 0, 1, "ForeignStep")),
+        };
+
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(
+            service,
+            [Step("Update", "account", 40, 0, 1, "LocalA"), Step("Update", "account", 40, 0, 1, "LocalB")],
+            new HashSet<Guid>());
+
+        Assert.Equal(
+            "Execution-order collision: 3 steps share rank 1 on Update of account at PostOpSync. Their execution order is " +
+            "undefined. Steps: ForeignStep; LocalA; LocalB. Yours: LocalA; LocalB. If their order relative to the other " +
+            "steps matters, give them WithExecutionOrder(...) values no other step uses here.",
+            Assert.Single(warnings));
+    }
+
+    // #720 review: a live step of another plugin type with the same name as the deployment's is a second registration
+    // that runs too; it is not collapsed into the deployment's step.
+    [Fact]
+    public void A_live_step_of_another_plugin_type_with_the_same_name_is_still_a_collision()
+    {
+        Guid other = Guid.NewGuid();
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = _ => FakeOrgService.Collection(EnvStep(other, "Update", "account", 40, 0, 1, "X")),
+        };
+
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(
+            service,
+            [Step("Update", "account", 40, 0, 1, "X")],
+            new HashSet<Guid>());
+
+        Assert.Contains("2 steps share rank 1", Assert.Single(warnings));
     }
 
     // #720: two steps the deployment does not own sharing a rank on a coordinate it touches are not its to order.
