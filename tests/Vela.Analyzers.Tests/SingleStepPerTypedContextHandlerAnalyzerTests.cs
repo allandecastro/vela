@@ -65,6 +65,7 @@ namespace Demo
         private void Shared(IUpdatePostContext<Account> ctx) { }
         private void OnA(IUpdatePostContext<Account> ctx) { }
         private void OnB(IUpdatePostContext<Account> ctx) { }
+        private void Plain(ILocalPluginContext ctx) { }
     }
 }
 ";
@@ -81,6 +82,34 @@ namespace Demo
             RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.Name).WithPostImage(a => a.Name).Handle({|#1:Shared|});");
 
         await Verify.VerifyAnalyzerAsync(code, At(0), At(1));
+    }
+
+    // #742: a named handler gets a generated {Handler}Context whatever its parameter, so taking ILocalPluginContext
+    // does not let two image-capturing steps share it; the message must not suggest it.
+    [Fact]
+    public async Task Flags_a_shared_handler_even_when_it_takes_the_plain_context()
+    {
+        string code = InPlugin(@"
+            RegisterStep().OnUpdate().PostOperation().Sync().FilterOn(a => a.Name).WithPostImage(a => a.Name).Handle({|#0:Plain|});
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.Name).WithPostImage(a => a.Name).Handle({|#1:Plain|});");
+
+        DiagnosticResult At(int marker) =>
+            new DiagnosticResult(Vela.Analyzers.SingleStepPerTypedContextHandlerAnalyzer.DiagnosticId, DiagnosticSeverity.Error)
+                .WithLocation(marker)
+                .WithMessage("Handler 'Plain' is bound on more than one image-capturing step; its generated typed context needs one " +
+                    "step per handler: give each step its own handler, or a lambda (ctx => Plain(ctx)), and share the logic through a method or a service");
+        await Verify.VerifyAnalyzerAsync(code, At(0), At(1));
+    }
+
+    // #742: the fix the message suggests: a lambda per step calling the shared method.
+    [Fact]
+    public async Task Does_not_flag_a_lambda_per_step_calling_a_shared_method()
+    {
+        string code = InPlugin(@"
+            RegisterStep().OnUpdate().PostOperation().Sync().FilterOn(a => a.Name).WithPostImage(a => a.Name).Handle(ctx => Plain(ctx));
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.Name).WithPostImage(a => a.Name).Handle(ctx => Plain(ctx));");
+
+        await Verify.VerifyAnalyzerAsync(code);
     }
 
     [Fact]

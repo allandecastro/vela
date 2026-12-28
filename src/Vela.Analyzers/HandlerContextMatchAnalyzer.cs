@@ -29,7 +29,7 @@ namespace Vela.Analyzers
             id: DiagnosticId,
             helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Step handler context must match the step",
-            messageFormat: "Handler '{0}' takes a context that does not match this {1} step; expected '{2}' (or its generated typed context)",
+            messageFormat: "Handler '{0}' takes a context that does not match this {1} step; expected '{2}', its generated typed context, or ILocalPluginContext (the plain context any step can pass)",
             category: "Vela.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,

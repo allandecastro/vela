@@ -25,7 +25,7 @@ namespace Vela.Analyzers
             id: DiagnosticId,
             helpLinkUri: HelpLinks.For(DiagnosticId),
             title: "Typed-context handler must bind a single step",
-            messageFormat: "Handler '{0}' is bound on more than one image-capturing step; its generated typed context needs one step per handler",
+            messageFormat: "Handler '{0}' is bound on more than one image-capturing step; its generated typed context needs one step per handler: give each step its own handler, or a lambda (ctx => {0}(ctx)), and share the logic through a method or a service",
             category: "Vela.Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,

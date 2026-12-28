@@ -389,7 +389,8 @@ them at build. On `On<TRequest>()` and `OnMessage<TMarker>()` the registration c
 modelled message, a post-operation context at a pre-stage, or a `.Handle<TRequest>(...)` whose request belongs to
 another message is rejected there.
 
-**Fix.** Give the handler the step's context or its generated `{Handler}Context`. The code fix corrects the type,
+**Fix.** Give the handler the step's context, its generated `{Handler}Context`, or the plain `ILocalPluginContext`
+(which any step can pass, for a handler shared by steps of different messages). The code fix corrects the type,
 written as short as the file's `using` directives allow.
 
 ## VELA016
@@ -402,8 +403,10 @@ container class may each have a handler with the same name.
 **Why.** The generated typed step context is named after the handler (`{Handler}Context`), so two steps would need
 two contexts with the same name.
 
-**Fix.** Give each image-capturing step its own handler. To share a handler anyway, read the images through the
-plain context with `ctx.PostImageAs<T>()`.
+**Fix.** Give each image-capturing step its own handler, and share the logic through a method or a service the
+handlers call. A lambda per step works too: `.Handle(ctx => Shared(ctx))` generates no context. Taking the plain
+`ILocalPluginContext` in a named handler does not help: the context is generated after the handler's name, whatever
+its parameter.
 
 ## VELA017
 
