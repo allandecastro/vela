@@ -53,7 +53,7 @@ Make these changes in this order.
    `I<Message>Stages<TEntity>` stage selector, the stage, mode and configuration interfaces, their
    `StepBuilder<TEntity>` implementations (including the terminal `Handle(...)` and the registrar delegation) and the
    `TypedTriggers` table are generated into `src/Vela.Plugins/Steps/StepApi.cs`, `StepBuilder.Impl.cs` and
-   `TypedTriggers.cs` (all committed). Add one line to the generator's model,
+   `TypedTriggers.cs`, with its image errors in `src/Vela.Plugins/Plugin/StepImageGuards.cs` (all committed). Add one line to the generator's model,
    `tools/codegen/Vela.StepApiGen/MessageModel.cs`. It states:
    - whether the message supports `FilterOn(...)`;
    - which images it allows (`Images.Pre`, `Images.Post`, `Images.PreAndPost`). Pre-images are offered at every

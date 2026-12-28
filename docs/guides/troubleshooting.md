@@ -20,6 +20,14 @@ plugin class to be `partial` ([VELA014](../reference/analyzers.md#vela014)).
 
 It needs `FilterOn(...)` ([VELA020](../reference/analyzers.md#vela020)).
 
+## `WithPreImage` or `WithPostImage` does not compile
+
+The message or stage has no such image, and the error (CS0619) says why. Create and CreateMultiple have no pre-image:
+read the Target, or capture a post-image at PostOperation. A post-image is captured at PostOperation only. Delete has
+no post-image: capture a pre-image. The table is under [Images](plugins.md#images). A CS1061 instead means the file
+does not import `Vela.Plugin`, which holds these errors, the call comes before `Sync()` / `Async()`, or it is a
+subordinate image (`WithSubordinatePreImage` / `WithSubordinatePostImage`, Merge only).
+
 ## `Custom API '...' can only call RegisterCustomApi(uniqueName, handler) inside RegisterCustomApi()`
 
 Call `RegisterCustomApi("name", handler)` only from your `RegisterCustomApi()` override.
@@ -101,8 +109,10 @@ Check the `.nupkg` path or `--packages-dir`, the package version, and the enviro
 
 ## `apply` does nothing after a code change
 
-The `.nupkg` may be stale: an incremental build does not always re-run `GeneratePackageOnBuild`. Rebuild cleanly
-(`dotnet clean`, then `dotnet build -c Release`) and run `plan` again.
+The `.nupkg` may be stale: an incremental build does not always re-run `GeneratePackageOnBuild`. Vela.Plugins'
+build targets delete the package before each build of a plugin-package project, unless the project sets
+`VelaPluginPackageDefaults` to `false`. Otherwise, rebuild cleanly (`dotnet clean`, then `dotnet build -c Release`)
+and run `plan` again.
 
 ## `apply` fails with `Plugin type not found in Dataverse after the plugin package publish`
 
