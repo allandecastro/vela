@@ -363,6 +363,12 @@ crm.Associate("account", accountId, new Relationship("contact_customer_accounts"
     new EntityReferenceCollection { new EntityReference("contact", contactId) });
 ```
 
+A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
+all its stages first, and its Target does not carry the related records. Then, in the same transaction, each child's
+Create runs one level deeper, with the parent's main operation as its `ParentContext` and no parent lookup in its
+Target. An Update of the child then sets the lookup. So a child's Create handler that needs its parent finds it in
+its `ParentContext` chain, and a step that must react to the link filters on the lookup on Update.
+
 For N:N, declare the relationship once with `WithManyToMany(...)` and use `Associate`/`Disassociate`: they create
 and delete the intersect rows, so `RetrieveMultiple` joins through them as in Dataverse:
 
@@ -452,8 +458,8 @@ they do online:
   the rate, recomputed when the amount or the currency changes; a value written to it is replaced. As on Dataverse
   (verified live), the main operation computes them: they are not in the Target at PreValidation and PreOperation,
   the PostOperation Target gets them, the pre-images hold the old values and the post-image the new ones. The
-  harness computes the Target's values from the record's own write: a nested operation that changes the amount later
-  (a deep-inserted child's handler, the state change of an Update) shows in the post-image, not in the Target. So a
+  harness computes the Target's values from the record's own write: the state change of an Update runs nested after
+  that write, and an amount it changes shows in the post-image, not in the Target. So a
   plugin that compares a base value before and after reads it from a pre-image and a post-image on a PostOperation
   step ([Images](plugins.md#images)). Without a seeded currency, the record keeps the values it was given.
 - **Backdating:** a caller-supplied `overriddencreatedon` sets `createdon` on Create, as in a data migration, and

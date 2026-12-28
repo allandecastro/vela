@@ -62,6 +62,8 @@ namespace Vela.Testing
         private T RunOperation<T>(Func<List<Action>, T> body, ParameterCollection? sharedVariables = null, string? bulkMessage = null, FakePluginExecutionContext? innerOf = null)
         {
             bool inner = innerOf != null;
+            FakePluginExecutionContext? nestUnder = _nestUnder;
+            _nestUnder = null;
             OperationFrame? outer = inner ? _frames.Peek() : null;
             if (!inner)
             {
@@ -79,10 +81,10 @@ namespace Vela.Testing
             // observed to carry it).
             OperationFrame frame = new OperationFrame
             {
-                FromSandbox = inner ? outer!.FromSandbox : _contextStack.Count > 0,
+                FromSandbox = inner ? outer!.FromSandbox : nestUnder == null && _contextStack.Count > 0,
                 InitialShared = CopyParameters(_sharedVariables),
                 BulkMessage = bulkMessage,
-                ParentContext = innerOf,
+                ParentContext = innerOf ?? nestUnder,
             };
             if (_frames.Count == 0 && !_correlationPinned)
             {

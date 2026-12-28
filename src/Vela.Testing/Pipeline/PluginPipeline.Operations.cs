@@ -228,7 +228,15 @@ namespace Vela.Testing
             }
 
             // The pipeline works on copies: the caller's entities keep their state (no id is written back to them).
+            // A deep insert's related records are not in the Target the steps see (verified live, vela#785): they are
+            // set aside and created after the parent's PostOperation (CreateChildren).
+            Entity[] related = entities.Select(CloneRelated).ToArray();
             entities = entities.Select(EntityValues.CloneTarget).ToArray();
+            foreach (Entity entity in entities)
+            {
+                entity.RelatedEntities.Clear();
+            }
+
             return RunOperation(asyncQueue =>
             {
                 string entityName = entities.Length > 0 ? entities[0].LogicalName : string.Empty;
@@ -247,25 +255,66 @@ namespace Vela.Testing
                         Guid[] ids = new Guid[entities.Length];
                         for (int i = 0; i < entities.Length; i++)
                         {
-                            // Persist just this record (no deep-insert recursion in the store), then drive the deep insert's
-                            // children back through the pipeline so each child fires its own Create steps + images (and, via
-                            // the same callback, its grandchildren) - instead of the store persisting descendants with no
-                            // plugins. CreateRecordDirect avoids double-persisting the descendants the recursion creates.
+                            // Persist just this record; a deep insert's children run after the PostOperation stage.
                             ids[i] = _store.CreateRecordDirect(entities[i]);
                             entities[i].Id = ids[i]; // the post-operation Target carries the created id
-                            // The computed columns of the Target come from this record's own write, before the deep
-                            // insert's children run: a child's handler that changes the parent does not change them.
-                            Entity? written = Stored(entities[i]);
-                            _store.CreateRelatedEntities(entities[i], entities[i].LogicalName, ids[i], child => ExecuteCreate(child));
                             items[i].PostState = Stored(entities[i]);
-                            AddPlatformComputedColumns(entities[i], null, written);
+                            AddPlatformComputedColumns(entities[i], null, items[i].PostState);
                         }
 
                         return ids;
                     },
-                    _ => FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, PluginStages.PostOperation, entityName, items, asyncQueue),
+                    ids =>
+                    {
+                        FireBatchStage(PluginMessages.Create, PluginMessages.CreateMultiple, PluginStages.PostOperation, entityName, items, asyncQueue);
+                        CreateChildren(related, entities, ids);
+                    },
                     transactional: !_store.IsElastic(entityName));
             }, sharedVariables, bulkRequest ? PluginMessages.CreateMultiple : null, innerOf);
+        }
+
+        private static Entity CloneRelated(Entity entity)
+        {
+            Entity holder = new Entity(entity.LogicalName);
+            foreach (KeyValuePair<Relationship, EntityCollection> pair in entity.RelatedEntities)
+            {
+                holder.RelatedEntities[pair.Key] = pair.Value;
+            }
+
+            return holder;
+        }
+
+        // A deep insert as Dataverse runs it (verified live, Web API and SDK, vela#785): once the parent's Create has run
+        // its PostOperation, in the same transaction, each child's Create runs one level deeper with the parent's main
+        // operation as ParentContext and without the parent lookup in its Target; then an Update of the child, nested
+        // the same way, sets the lookup. Grandchildren run the same way under their own parent's Create.
+        private void CreateChildren(Entity[] related, Entity[] parents, Guid[] ids)
+        {
+            for (int i = 0; i < parents.Length; i++)
+            {
+                if (related[i].RelatedEntities.Count == 0)
+                {
+                    continue;
+                }
+
+                Entity parent = parents[i];
+                FakePluginExecutionContext main = MainStageContext(_frames.Peek(), PluginMessages.Create, parent.LogicalName, ids[i],
+                    () => new ParameterCollection { ["Target"] = parent });
+                _store.CreateRelatedEntities(
+                    related[i],
+                    parent.LogicalName,
+                    ids[i],
+                    child =>
+                    {
+                        _nestUnder = main;
+                        return ExecuteCreate(child);
+                    },
+                    link =>
+                    {
+                        _nestUnder = main;
+                        ExecuteUpdate(link);
+                    });
+            }
         }
 
         // UpdateMultiple as one transaction (see ExecuteCreateMultiple). Single Update steps fire per row only
