@@ -29,7 +29,8 @@ All notable changes to Vela are documented here. The format is based on
 
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
   A nested operation that changes the amount afterwards (the state change of an Update) no longer leaks into them:
-  the Target no longer pairs the amount sent with a base computed from another amount. See [System columns](docs/guides/testing.md#system-columns).
+  the Target no longer pairs the amount sent with a base computed from another amount. See
+  [System columns](docs/guides/testing.md#system-columns).
 - A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
   all its stages first, with the related records in its Target at PreValidation only. Then each child's Create runs
   one level deeper, under the parent's main operation, without the parent lookup in its Target, and an Update of the
