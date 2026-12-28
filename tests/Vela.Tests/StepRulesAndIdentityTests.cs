@@ -5,6 +5,7 @@ using ContractPluginFixture;
 using Microsoft.Xrm.Sdk;
 using Vela.Constants;
 using Vela.Context;
+using Vela.Manifest;
 using Vela.Plugin;
 using Vela.Steps;
 using Vela.Testing;
@@ -241,6 +242,54 @@ public sealed class StepRulesAndIdentityTests
         protected override void RegisterPluginSteps() => throw new InvalidOperationException("broken registration");
     }
 
+    private sealed class NoStepPlugin(string u, string s) : EntityPluginBase<TestAccount>(u, s)
+    {
+        protected override void RegisterPluginSteps()
+        {
+        }
+    }
+
+    // #793 mutation gate: a type that fails to load is reported once per distinct loader message, and the types that
+    // did load are still read.
+    [Fact]
+    public void A_type_that_fails_to_load_is_reported_and_the_others_are_kept()
+    {
+        Exception missing = new System.IO.FileNotFoundException("Could not load Missing.Dependency.");
+        System.Reflection.ReflectionTypeLoadException failure = new System.Reflection.ReflectionTypeLoadException(
+            new Type?[] { typeof(NoStepPlugin), null, typeof(ThrowingPlugin) }!,
+            new Exception?[] { null, missing, missing }!);
+        List<FrameworkManifestDiagnostic> diagnostics = new List<FrameworkManifestDiagnostic>();
+
+        Type[] types = StepDefinitionReader.GetLoadableTypes(typeof(NoStepPlugin).Assembly, diagnostics, () => throw failure).ToArray();
+
+        Assert.Equal(new[] { typeof(NoStepPlugin), typeof(ThrowingPlugin) }, types);
+        FrameworkManifestDiagnostic reported = Assert.Single(diagnostics);
+        Assert.Equal(FrameworkManifestDiagnosticSeverity.Error, reported.Severity);
+        Assert.Equal(typeof(NoStepPlugin).Assembly.GetName().Name, reported.TypeName);
+        Assert.Equal("A type could not be loaded: Could not load Missing.Dependency.", reported.Message);
+    }
+
+    // #793 mutation gate: a plugin that registers no step is reported, with the base's own message.
+    [Fact]
+    public void A_plugin_with_no_step_is_reported()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => StepDefinitionReader.GetStepDefinitionFromType(typeof(NoStepPlugin)));
+        Assert.Equal(
+            $"Failed to read step definitions from plugin '{typeof(NoStepPlugin).FullName}': Plugin '{typeof(NoStepPlugin).FullName}' must register at least one step.",
+            ex.Message);
+    }
+
+    // #793 mutation gate: the overload without diagnostics names the assembly, then one line per failing type.
+    [Fact]
+    public void The_reader_without_diagnostics_lists_every_failure_under_the_assembly_name()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => StepDefinitionReader.GetStepDefinitions(typeof(NoStepPlugin).Assembly).ToArray());
+
+        string[] lines = ex.Message.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+        Assert.Equal($"Failed to read the step definitions of '{typeof(NoStepPlugin).Assembly.GetName().Name}':", lines[0]);
+        Assert.Contains($"- {typeof(NoStandardConstructorPlugin).FullName}: Plugin step discovery failed (InvalidOperationException): Plugin '{typeof(NoStandardConstructorPlugin).FullName}' has no public (string unsecure, string secure) constructor, so its steps cannot be read.", lines);
+    }
+
     private sealed class NoStandardConstructorPlugin() : EntityPluginBase<TestAccount>(string.Empty, string.Empty)
     {
         protected override void RegisterPluginSteps() => RegisterStep().OnDelete().PreOperation().Sync().Handle(_ => { });
@@ -255,6 +304,20 @@ public sealed class StepRulesAndIdentityTests
         Assert.Equal(6, steps.Count(s => s.PluginTypeName == typeof(AccountContractPlugin).FullName));
     }
 
+    // #700: a plugin without the (string, string) constructor is an error, not a plugin silently left out.
+    [Fact]
+    public void A_plugin_without_the_standard_constructor_is_reported()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => StepDefinitionReader.GetStepDefinitionFromType(typeof(NoStandardConstructorPlugin)));
+        Assert.Equal($"Plugin '{typeof(NoStandardConstructorPlugin).FullName}' has no public (string unsecure, string secure) constructor, so its steps cannot be read.", ex.Message);
+
+        List<FrameworkManifestDiagnostic> diagnostics = new List<FrameworkManifestDiagnostic>();
+        StepDefinitionReader.GetStepDefinitions(typeof(NoStandardConstructorPlugin).Assembly, diagnostics);
+        FrameworkManifestDiagnostic reported = Assert.Single(diagnostics, d => d.TypeName == typeof(NoStandardConstructorPlugin).FullName);
+        Assert.Equal(FrameworkManifestDiagnosticSeverity.Error, reported.Severity);
+        Assert.Contains("no public (string unsecure, string secure) constructor", reported.Message);
+    }
+
     [Fact]
     public void The_reader_surfaces_a_failing_plugin_and_skips_what_is_not_readable()
     {
@@ -264,7 +327,6 @@ public sealed class StepRulesAndIdentityTests
         Assert.IsType<InvalidOperationException>(ex.InnerException);
         Assert.Equal("broken registration", ex.InnerException!.Message);
         Assert.Null(StepDefinitionReader.GetStepDefinitionFromType(typeof(string)));
-        Assert.Null(StepDefinitionReader.GetStepDefinitionFromType(typeof(NoStandardConstructorPlugin)));
         Assert.Equal("pluginType", Assert.Throws<ArgumentNullException>(() => StepDefinitionReader.GetStepDefinitionFromType(null!)).ParamName);
         Assert.Equal("assembly", Assert.Throws<ArgumentNullException>(() => StepDefinitionReader.GetStepDefinitions(null!).ToArray()).ParamName);
     }

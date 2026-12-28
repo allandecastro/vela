@@ -32,6 +32,10 @@ All notable changes to Vela are documented here. The format is based on
   time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
   between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
   execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
+- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
+  instead of leaving it out silently: `GetStepDefinitionFromType` throws instead of returning null, and
+  `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
+  rejected such a plugin (#700).
 
 ### Added (Framework)
 
@@ -87,6 +91,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (CLI)
 
+- When the CLI cannot restrict its config folder or token cache to the owner (macOS, Linux), it prints a warning on
+  stderr instead of continuing silently (#700).
 - The plan's reason for republishing a plugin package says its content differs, not "version or content": the version
   is not compared (#787).
 - A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
