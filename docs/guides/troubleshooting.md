@@ -109,8 +109,10 @@ Check the `.nupkg` path or `--packages-dir`, the package version, and the enviro
 
 ## `apply` does nothing after a code change
 
-The `.nupkg` may be stale: an incremental build does not always re-run `GeneratePackageOnBuild`. Rebuild cleanly
-(`dotnet clean`, then `dotnet build -c Release`) and run `plan` again.
+The `.nupkg` may be stale: an incremental build does not always re-run `GeneratePackageOnBuild`. Vela.Plugins'
+build targets delete the package before each build of a plugin-package project, unless the project sets
+`VelaPluginPackageDefaults` to `false`. Otherwise, rebuild cleanly (`dotnet clean`, then `dotnet build -c Release`)
+and run `plan` again.
 
 ## `apply` fails with `Plugin type not found in Dataverse after the plugin package publish`
 

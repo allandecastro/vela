@@ -1,0 +1,45 @@
+<Project>
+  <!--
+    Plugin-package defaults, imported into every project that references Vela.Plugins directly (NuGet build/ assets).
+    They apply only to a plugin-package project (one that references Microsoft.PowerApps.MSBuild.Plugin, which sets
+    PowerAppsComponentType=Plugin); any other project is left untouched. Opt out with
+    <VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>.
+
+    1. Auto-incremented assembly version (1.0.*). The plugin package version stays fixed (Dataverse keeps the version a
+       package was created with), so the assembly version is what changes on each build; Dataverse does not use it to
+       decide how to upgrade the package. The wildcard needs a non-deterministic build, and the compiler reports it
+       with CS7035, a note about the wildcard form that is silenced. Skipped when the project sets AssemblyVersion
+       itself (including the inline copy that projects scaffolded before this file still carry).
+    2. A fresh package on every build. The .nupkg file name never changes (fixed version), so Pack's incremental
+       check can keep a stale package after a code-only change and deploy an old assembly: delete it before the build
+       so GeneratePackageOnBuild always repacks it from the assembly just built.
+
+    The plugin SDK sets PowerAppsComponentType in its own .targets, and NuGet does not order the import of two
+    packages' .targets, so the checks run in targets (after evaluation), not in property conditions.
+  -->
+
+  <PropertyGroup>
+    <!-- Captured at evaluation, after the project body: an AssemblyVersion here was set by the project, since the
+         SDK only fills in its default in the GetAssemblyVersion target. -->
+    <_VelaProjectAssemblyVersion>$(AssemblyVersion)</_VelaProjectAssemblyVersion>
+  </PropertyGroup>
+
+  <Target Name="VelaPluginPackageAssemblyVersion"
+          BeforeTargets="GetAssemblyVersion;CoreCompile"
+          Condition=" '$(PowerAppsComponentType)' == 'Plugin' and '$(VelaPluginPackageDefaults)' != 'false' and '$(_VelaProjectAssemblyVersion)' == '' ">
+    <PropertyGroup>
+      <AssemblyVersion>1.0.*</AssemblyVersion>
+      <Deterministic>false</Deterministic>
+      <NoWarn>$(NoWarn);CS7035</NoWarn>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="VelaRefreshPluginPackage"
+          BeforeTargets="Build"
+          Condition=" '$(PowerAppsComponentType)' == 'Plugin' and '$(VelaPluginPackageDefaults)' != 'false' and '$(GeneratePackageOnBuild)' == 'true' ">
+    <PropertyGroup>
+      <_VelaPluginPackagePath>$([MSBuild]::EnsureTrailingSlash('$(PackageOutputPath)'))$(PackageId).$(PackageVersion).nupkg</_VelaPluginPackagePath>
+    </PropertyGroup>
+    <Delete Files="$(_VelaPluginPackagePath)" Condition="Exists('$(_VelaPluginPackagePath)')" />
+  </Target>
+</Project>

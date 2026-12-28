@@ -41,6 +41,11 @@ dotnet build src/Zava.Plugins -c Release
 Use `dotnet build`, not `dotnet pack`: the build runs `GeneratePackageOnBuild` and writes the `.nupkg` to
 `artifacts/`, while a `dotnet pack` without a prior build emits a package with no assembly.
 
+Each build repacks the `.nupkg` and gives the assembly a new `1.0.*` version, while the package version stays
+`1.0.0`. Vela.Plugins' build targets do this for every project that references the plugin SDK
+(`Microsoft.PowerApps.MSBuild.Plugin`); set `<VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>` in the
+project to turn it off.
+
 ## 4. Preview the changes
 
 ```bash
