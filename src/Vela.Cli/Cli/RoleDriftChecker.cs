@@ -115,7 +115,7 @@ internal static class RoleDriftChecker
             {
                 name = value;
             }
-            else if (TryReadMember(line, "public static readonly Guid ", out identifier, out rest)
+            else if (TryReadMember(line, "public static readonly global::System.Guid ", out identifier, out rest)
                 && ReadLiterals(rest) is [string guidText]
                 && Guid.TryParse(guidText, out Guid guid))
             {
@@ -153,7 +153,7 @@ internal static class RoleDriftChecker
     // the user regenerates.
     private static bool IsLegacyRolesClass(string source) =>
         !string.IsNullOrEmpty(source)
-        && source.IndexOf("public static class Roles", StringComparison.Ordinal) >= 0
+        && System.Text.RegularExpressions.Regex.IsMatch(source, @"public static class Roles\b")
         && source.IndexOf("public static partial class Roles", StringComparison.Ordinal) < 0;
 
     /// <summary>

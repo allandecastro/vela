@@ -1022,10 +1022,11 @@ internal static class ModelsCommand
     // machine-readable JSON report when --json is set (for scripts and agents).
     // The generated role files the new generation replaces (vela#751): a role file no longer in the selection, and the
     // single Roles.cs of earlier versions, which would declare the class twice. Only files carrying the generated header
-    // and a Roles class are taken, so a hand-written file is never removed.
+    // and a Roles class are taken, so a hand-written file is never removed. Compared on the exact name: a role renamed in
+    // case only (SalesRep -> Salesrep) replaces its old file, which WriteModels removes before writing the new one.
     internal static List<string> StaleRoleFiles(string outDir, IReadOnlyList<GeneratedModel> roleFiles)
     {
-        HashSet<string> keep = new(roleFiles.Select(f => Path.GetFullPath(Path.Combine(outDir, f.FileName))), StringComparer.OrdinalIgnoreCase);
+        HashSet<string> keep = new(roleFiles.Select(f => Path.GetFullPath(Path.Combine(outDir, f.FileName))), StringComparer.Ordinal);
         List<string> candidates = [];
         string legacy = Path.Combine(outDir, "Roles.cs");
         if (File.Exists(legacy))
@@ -1102,6 +1103,23 @@ internal static class ModelsCommand
             }
         }
 
+        // The stale files go first, so a file that cannot be removed (locked, read-only) fails the run before anything is
+        // written, and a role renamed in case only lands under its new name on a case-insensitive file system. A path the
+        // run also writes (a table model named like the legacy Roles.cs) is replaced, not removed.
+        HashSet<string> targets = new(models.Select(model => Path.GetFullPath(Path.Combine(outDir, model.FileName))), StringComparer.Ordinal);
+        remove = remove.Where(file => !targets.Contains(Path.GetFullPath(file))).ToList();
+        foreach (string file in remove)
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return Fail($"Could not remove the stale role file {file}: {ex.Message}. Nothing was written.", ExitError, includeUsage: false);
+            }
+        }
+
         int written = 0;
         foreach (GeneratedModel model in models)
         {
@@ -1110,11 +1128,6 @@ internal static class ModelsCommand
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.WriteAllText(target, OutputWriter.NormalizeNewlines(model.Code));
             written++;
-        }
-
-        foreach (string file in remove)
-        {
-            File.Delete(file);
         }
 
         if (json)

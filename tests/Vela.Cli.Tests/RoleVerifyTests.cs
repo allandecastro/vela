@@ -157,6 +157,8 @@ public sealed class RoleVerifyTests
         Assert.True(report.LegacyLayout);
         Assert.True(Serialize(ModelsCommand.BuildDriftReport(null, Ns, null, report)).GetProperty("legacyRolesLayout").GetBoolean());
         Assert.False(ModelsCommand.VerifyRoles(org, ["Sales Rep"], null, Ns, ["public sealed class Account { }"]).LegacyLayout);
+        // Review of #801: a hand-written class whose name starts with Roles is not the legacy layout.
+        Assert.False(ModelsCommand.VerifyRoles(org, ["Sales Rep"], null, Ns, ["namespace Zava { public static class RolesHelper { } }"]).LegacyLayout);
     }
 
     [Fact]
@@ -209,7 +211,7 @@ public sealed class RoleVerifyTests
 
         IReadOnlyList<RoleDriftChecker.ExtractedRole> roles = RoleDriftChecker.Extract(source)!;
 
-        Assert.Contains($"public static readonly Guid TemplateId = new Guid(\"{template:D}\");", source);
+        Assert.Contains($"public static readonly global::System.Guid TemplateId = new global::System.Guid(\"{template:D}\");", source);
         RoleDriftChecker.ExtractedRole admin = roles.Single(r => r.Name == "System Administrator");
         Assert.Equal(adminId, admin.Id);
         Assert.Equal(template, admin.TemplateId);
@@ -230,7 +232,7 @@ public sealed class RoleVerifyTests
         org.SetTemplate(admin, Guid.NewGuid());
         string local = RolesClass(RoleReader.ReadRoles(org, ["System Administrator"], null));
 
-        Assert.Contains("public static readonly Guid TemplateId", local);
+        Assert.Contains("public static readonly global::System.Guid TemplateId", local);
         Assert.False(ModelsCommand.VerifyRoles(org, ["System Administrator"], null, Ns, [local]).HasDrift);
     }
 
