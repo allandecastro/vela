@@ -44,6 +44,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- **Reference, Changelog:** a page in the navigation that points to the changelog and the GitHub Releases, and explains
+  the two release lines and how a section reads. See [Changelog](docs/reference/changelog.md).
 - **Scaffold, PROJECT.md:** who owns what (Vela the front matter, the team and its tools the body), and how to write
   the file by hand in an existing project that has none. See [PROJECT.md](docs/guides/scaffold.md#projectmd) (#774).
 - The **AI layer** section follows vela-agentic v0.14.3: see its
