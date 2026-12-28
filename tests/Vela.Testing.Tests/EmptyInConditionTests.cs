@@ -60,6 +60,24 @@ namespace Vela.Testing.Tests
             Assert.Equal(unchecked((int)0x80040203), ex.Detail.ErrorCode);
         }
 
+        // #799 review, verified live: inside an any / not any / all / not all link (a link-entity within a filter) too.
+        [Theory]
+        [InlineData("any")]
+        [InlineData("not any")]
+        [InlineData("all")]
+        [InlineData("not all")]
+        public void A_condition_with_no_values_is_refused_inside_an_any_all_link(string linkType)
+        {
+            FetchExpression fetch = new FetchExpression(
+                "<fetch><entity name='account'><attribute name='name'/><filter>" +
+                $"<link-entity name='contact' from='parentcustomerid' to='accountid' link-type='{linkType}'>" +
+                "<filter><condition attribute='contactid' operator='in'/></filter></link-entity></filter></entity></fetch>");
+
+            FaultException<OrganizationServiceFault> ex = Assert.Throws<FaultException<OrganizationServiceFault>>(() => Service().RetrieveMultiple(fetch));
+
+            Assert.Equal(unchecked((int)0x80040203), ex.Detail.ErrorCode);
+        }
+
         [Fact]
         public void A_condition_with_values_still_runs()
         {

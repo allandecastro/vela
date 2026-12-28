@@ -92,6 +92,12 @@ namespace Vela.Testing
             {
                 RefuseEmptyInConditions(nested);
             }
+
+            // An any / all link sits in its filter (verified live for an empty In inside a "not any" link).
+            if (filter.AnyAllFilterLinkEntity != null)
+            {
+                RefuseEmptyInConditions(new[] { filter.AnyAllFilterLinkEntity });
+            }
         }
 
         private static void RefuseEmptyInConditions(IEnumerable<LinkEntity> links)
