@@ -242,6 +242,54 @@ public sealed class StepRulesAndIdentityTests
         protected override void RegisterPluginSteps() => throw new InvalidOperationException("broken registration");
     }
 
+    private sealed class NoStepPlugin(string u, string s) : EntityPluginBase<TestAccount>(u, s)
+    {
+        protected override void RegisterPluginSteps()
+        {
+        }
+    }
+
+    // #793 mutation gate: a type that fails to load is reported once per distinct loader message, and the types that
+    // did load are still read.
+    [Fact]
+    public void A_type_that_fails_to_load_is_reported_and_the_others_are_kept()
+    {
+        Exception missing = new System.IO.FileNotFoundException("Could not load Missing.Dependency.");
+        System.Reflection.ReflectionTypeLoadException failure = new System.Reflection.ReflectionTypeLoadException(
+            new Type?[] { typeof(NoStepPlugin), null, typeof(ThrowingPlugin) }!,
+            new Exception?[] { null, missing, missing }!);
+        List<FrameworkManifestDiagnostic> diagnostics = new List<FrameworkManifestDiagnostic>();
+
+        Type[] types = StepDefinitionReader.GetLoadableTypes(typeof(NoStepPlugin).Assembly, diagnostics, () => throw failure).ToArray();
+
+        Assert.Equal(new[] { typeof(NoStepPlugin), typeof(ThrowingPlugin) }, types);
+        FrameworkManifestDiagnostic reported = Assert.Single(diagnostics);
+        Assert.Equal(FrameworkManifestDiagnosticSeverity.Error, reported.Severity);
+        Assert.Equal(typeof(NoStepPlugin).Assembly.GetName().Name, reported.TypeName);
+        Assert.Equal("A type could not be loaded: Could not load Missing.Dependency.", reported.Message);
+    }
+
+    // #793 mutation gate: a plugin that registers no step is reported, with the base's own message.
+    [Fact]
+    public void A_plugin_with_no_step_is_reported()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => StepDefinitionReader.GetStepDefinitionFromType(typeof(NoStepPlugin)));
+        Assert.Equal(
+            $"Failed to read step definitions from plugin '{typeof(NoStepPlugin).FullName}': Plugin '{typeof(NoStepPlugin).FullName}' must register at least one step.",
+            ex.Message);
+    }
+
+    // #793 mutation gate: the overload without diagnostics names the assembly, then one line per failing type.
+    [Fact]
+    public void The_reader_without_diagnostics_lists_every_failure_under_the_assembly_name()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => StepDefinitionReader.GetStepDefinitions(typeof(NoStepPlugin).Assembly).ToArray());
+
+        string[] lines = ex.Message.Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+        Assert.Equal($"Failed to read the step definitions of '{typeof(NoStepPlugin).Assembly.GetName().Name}':", lines[0]);
+        Assert.Contains($"- {typeof(NoStandardConstructorPlugin).FullName}: Plugin step discovery failed (InvalidOperationException): Plugin '{typeof(NoStandardConstructorPlugin).FullName}' has no public (string unsecure, string secure) constructor, so its steps cannot be read.", lines);
+    }
+
     private sealed class NoStandardConstructorPlugin() : EntityPluginBase<TestAccount>(string.Empty, string.Empty)
     {
         protected override void RegisterPluginSteps() => RegisterStep().OnDelete().PreOperation().Sync().Handle(_ => { });
