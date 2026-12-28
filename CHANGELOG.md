@@ -25,6 +25,13 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed (Framework)
+
+- The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
+  among the contexts a handler may take. VELA016's says to give each image-capturing step its own handler and to
+  share the logic through a method or a service. Taking `ILocalPluginContext` does not avoid VELA016, and
+  [the rule's page](docs/reference/analyzers.md#vela016) no longer suggests it (#742).
+
 ### Fixed (Framework)
 
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
