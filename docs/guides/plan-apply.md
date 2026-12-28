@@ -146,7 +146,7 @@ with every problem on stderr, writes no JSON document, and writes nothing to Dat
 
 **Code-only rebuilds.** A rebuild that changes no step or Custom API still recompiles the assembly, so `apply`
 republishes the plugin package. `plan` shows this as a `package` operation (`create` for a new package, `update` when
-its version or content differs) and sets `hasChanges: true`. The numeric `summary` counts only the step and Custom API
+its content differs) and sets `hasChanges: true`. The numeric `summary` counts only the step and Custom API
 changes (plus web resources on a `--webresources` run), so it can be zero while `hasChanges` is `true`.
 
 **Package hashes.** `plan` and `apply` list each plugin package they read with its version, its path and the SHA-256

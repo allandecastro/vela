@@ -426,7 +426,7 @@ internal static class OutputWriter
             package.PackageName,
             package.IsCreate
                 ? "Plugin package is not in Dataverse; apply will create it."
-                : "Plugin package version or content differs from Dataverse; apply will republish it.")));
+                : "Plugin package content differs from Dataverse; apply will republish it.")));
 
         // Unchanged components that are not yet in --solution (SolutionMembershipAction): apply adds them.
         IReadOnlyList<SolutionMembershipAction> missingFromSolution = membership ?? [];

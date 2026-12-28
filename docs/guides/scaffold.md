@@ -176,6 +176,19 @@ adds usings inside, and `Directory.Build.props` sets `EnforceCodeStyleInBuild`, 
 placed outside as warning IDE0065. See
 [Microsoft's IDE0065 reference](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0065).
 
+## Versions
+
+The plugin project's `.csproj` sets two versions:
+
+- `<Version>1.0.0</Version>` is the package version, the `1.0.0` in `artifacts/<package id>.1.0.0.nupkg`. Leave it as
+  it is: Dataverse keeps the version a plugin package was created with (see
+  [Update a plug-in package](https://learn.microsoft.com/power-platform/developer/howto/cli-create-package#update-a-plug-in-package)),
+  and the fixed version keeps the path that `vela plan` and `vela apply` read stable.
+- `<AssemblyVersion>1.0.*</AssemblyVersion>` changes with every build. It is informational.
+
+To ship a new build, rebuild and run `vela apply`: it republishes the package when its content differs from the one in
+Dataverse, whatever the versions.
+
 ## Flags
 
 - `--name <SolutionName>` (or the first positional argument): the solution name, and the folder it is created in.
