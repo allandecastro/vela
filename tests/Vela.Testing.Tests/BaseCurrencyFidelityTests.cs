@@ -1,3 +1,4 @@
+using Microsoft.Crm.Sdk.Messages;
 using System;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -124,6 +125,54 @@ namespace Vela.Testing.Tests
             null => "null",
             _ => value.ToString(),
         };
+    }
+
+    // A deep-inserted task whose Create handler changes the parent account's credit limit, inside the account's main
+    // operation (before the account's PostOperation runs): subject "raise" sets it to 999, "clear" clears it.
+    public sealed class ParentCreditLimitChanger : EntityPluginBase<FakeTask>
+    {
+        public ParentCreditLimitChanger(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps() =>
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(t => t.Subject).Handle(Change);
+
+        private void Change(ILocalPluginContext ctx)
+        {
+            Entity task = (Entity)ctx.PluginExecutionContext.InputParameters["Target"];
+            EntityReference parent = task.GetAttributeValue<EntityReference>("regardingobjectid");
+            ctx.Service.Update(new Entity("account", parent.Id)
+            {
+                ["creditlimit"] = task.GetAttributeValue<string>("subject") == "clear" ? null : new Money(999m),
+            });
+        }
+    }
+
+    // The state change nested in an Update of statecode: its SetStateDynamicEntity handler sets the credit limit to 999,
+    // before the outer Update's PostOperation runs.
+    public sealed class CreditLimitOnStateChange : EntityPluginBase<FakeCreditAccount>
+    {
+        public CreditLimitOnStateChange(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps() =>
+            RegisterStep().OnMessage<SetStateRequest>().PostOperation().Sync().Handle(ctx =>
+                ctx.Service.Update(new Entity("account", ctx.PluginExecutionContext.PrimaryEntityId) { ["creditlimit"] = new Money(999m) }));
+    }
+
+    // Records the account's PostOperation Create and Update Targets that carry the credit limit, in firing order.
+    public sealed class AccountTargetRecorder : EntityPluginBase<FakeCreditAccount>
+    {
+        public static readonly ConcurrentQueue<string> Seen = new ConcurrentQueue<string>();
+
+        public AccountTargetRecorder(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps()
+        {
+            RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.CreditLimit).Handle(Record);
+            RegisterStep().OnUpdate().PostOperation().Sync().FilterOn(a => a.CreditLimit).Handle(Record);
+        }
+
+        private void Record(ILocalPluginContext ctx) =>
+            Seen.Enqueue(BaseCurrencyRecorder.Dump((Entity)ctx.PluginExecutionContext.InputParameters["Target"]));
     }
 
     [Collection(nameof(BaseCurrencyRecorder))]
@@ -390,6 +439,80 @@ namespace Vela.Testing.Tests
             Assert.Equal(
                 "U40 target=creditlimit:1200,creditlimit_base:1200 pre=creditlimit:1500,creditlimit_base:1500,exchangerate:1 post=creditlimit:1200,creditlimit_base:1200,exchangerate:1",
                 BaseCurrencyRecorder.Seen.Last());
+        }
+
+        // Copilot review of #757: the platform computes the base columns in the record's own main operation, from the
+        // amount the request wrote. A deep-inserted child whose handler changes the parent's amount runs later, so the
+        // parent's PostOperation Target keeps 1000 and its base 2000 (not 999 / 1998, read from the final state).
+        [Fact]
+        public void A_nested_change_of_the_amount_leaves_the_target_as_the_request_wrote_it()
+        {
+            Assert.Equal("creditlimit:1000,creditlimit_base:2000,exchangerate:0.5", DeepInsertWithTask("raise"));
+        }
+
+        // Copilot review of #757: a child that clears the parent's amount does not drop the base from its Target.
+        [Fact]
+        public void A_nested_clear_of_the_amount_keeps_its_base_in_the_target()
+        {
+            Assert.Equal("creditlimit:1000,creditlimit_base:2000,exchangerate:0.5", DeepInsertWithTask("clear"));
+        }
+
+        // Copilot review of #757: an Update that also changes the state runs the state change nested, after its own
+        // write; a SetStateDynamicEntity handler changing the amount there does not change the outer Update's Target.
+        [Fact]
+        public void A_handler_of_the_nested_state_change_does_not_change_the_update_target()
+        {
+            ClearRecorded();
+            Guid id = Guid.NewGuid();
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .Seed(Currency(Euro, 0.5m))
+                .Seed(new Entity("account", id)
+                {
+                    ["creditlimit"] = new Money(100m),
+                    ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+                    ["statecode"] = new OptionSetValue(0),
+                    ["statuscode"] = new OptionSetValue(1),
+                })
+                .Register<CreditLimitOnStateChange>()
+                .Register<AccountTargetRecorder>();
+
+            pipeline.Service.Update(new Entity("account", id) { ["creditlimit"] = new Money(1000m), ["statecode"] = new OptionSetValue(1) });
+
+            // The nested handler's own Update fires first (depth 2); the outer Update's PostOperation fires last.
+            Assert.Equal(
+                new[] { "creditlimit:999,creditlimit_base:1998", "creditlimit:1000,creditlimit_base:2000" },
+                AccountTargetRecorder.Seen.ToArray());
+        }
+
+        private static void ClearRecorded()
+        {
+            while (AccountTargetRecorder.Seen.TryDequeue(out _))
+            {
+            }
+        }
+
+        private static string DeepInsertWithTask(string subject)
+        {
+            ClearRecorded();
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .Seed(Currency(Euro, 0.5m))
+                .WithReferentialRelationship("account", "task", "regardingobjectid")
+                .Register<ParentCreditLimitChanger>()
+                .Register<AccountTargetRecorder>();
+            Entity account = new Entity("account")
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            };
+            EntityCollection tasks = new EntityCollection();
+            tasks.Entities.Add(new FakeTask { Subject = subject });
+            account.RelatedEntities[new Relationship("account_tasks")] = tasks;
+
+            pipeline.Service.Create(account);
+
+            // The child's handler Update of the account fires first; the account's own Create PostOperation fires last.
+            Assert.Equal(2, AccountTargetRecorder.Seen.Count);
+            return AccountTargetRecorder.Seen.Last();
         }
     }
 }

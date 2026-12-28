@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Vela.Cli.Tests;
@@ -20,26 +22,44 @@ public sealed class AsciiPunctuationTests
         List<string> offenders = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 && !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .SelectMany(path => File.ReadLines(path).Select((line, index) => (path, line, index)))
-            .Where(entry => entry.line.IndexOfAny(Forbidden) >= 0 && !IsComment(entry.line))
-            .Select(entry => $"{Path.GetRelativePath(src, entry.path)}:{entry.index + 1}: {entry.line.Trim()}")
+            .SelectMany(path => Offenders(File.ReadAllText(path)).Select(o => $"{Path.GetRelativePath(src, path)}:{o}"))
             .ToList();
 
-        Assert.True(offenders.Count == 0, "Non-ASCII punctuation outside comments:\n" + string.Join("\n", offenders));
+        Assert.True(offenders.Count == 0, "Non-ASCII punctuation in string literals:\n" + string.Join("\n", offenders));
     }
 
-    // A line whose forbidden character sits in a comment: a whole-line comment, or a trailing one.
-    private static bool IsComment(string line)
+    // Copilot review of #770: the check is on string contents, found by the C# lexer, not on lines. A raw string that
+    // holds a line starting with "//" is emitted text; a comment that contains quotes is still a comment.
+    [Theory]
+    [InlineData("string s = \"\"\"\n    // Generated models — do not edit.\n    \"\"\";", 1)]
+    [InlineData("object M() { return null; // None — \"skipped\"\n}", 0)]
+    [InlineData("string s = $\"Reading {x}…\";", 1)]
+    [InlineData("string s = @\"a — b\";", 1)]
+    [InlineData("char c = '…';", 1)]
+    [InlineData("/// <summary>A — B</summary>\nclass C { }", 0)]
+    [InlineData("var s = \"a — b\"u8;", 1)]
+    [InlineData("var s = \"\"\"a — b\"\"\"u8;", 1)]
+    [InlineData("var s = \"\"\"\n    a — b\n    \"\"\"u8;", 1)]
+    public void Only_string_and_character_literals_are_checked(string source, int expected)
     {
-        string trimmed = line.TrimStart();
-        if (trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith("*", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        int comment = line.IndexOf("//", StringComparison.Ordinal);
-        return comment >= 0 && line.IndexOfAny(Forbidden) > comment && line.IndexOf('"', comment) < 0;
+        Assert.Equal(expected, Offenders(source).Count);
     }
+
+    // "line: text" for each string or character literal (raw, verbatim and interpolated included) that holds a
+    // forbidden character. Comments and documentation comments are trivia, so never checked.
+    private static List<string> Offenders(string source) =>
+        CSharpSyntaxTree.ParseText(source).GetRoot().DescendantTokens()
+            .Where(token => token.IsKind(SyntaxKind.StringLiteralToken)
+                || token.IsKind(SyntaxKind.CharacterLiteralToken)
+                || token.IsKind(SyntaxKind.InterpolatedStringTextToken)
+                || token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken)
+                || token.IsKind(SyntaxKind.MultiLineRawStringLiteralToken)
+                || token.IsKind(SyntaxKind.Utf8StringLiteralToken)
+                || token.IsKind(SyntaxKind.Utf8SingleLineRawStringLiteralToken)
+                || token.IsKind(SyntaxKind.Utf8MultiLineRawStringLiteralToken))
+            .Where(token => token.Text.IndexOfAny(Forbidden) >= 0)
+            .Select(token => $"{token.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: {token.Text.Trim()}")
+            .ToList();
 
     private static string RepoRoot()
     {

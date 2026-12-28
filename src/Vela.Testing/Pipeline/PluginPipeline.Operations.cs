@@ -157,18 +157,20 @@ namespace Vela.Testing
         // does (verified live): the standard fields are written first, then the state, inside a nested
         // SetStateDynamicEntity operation (its steps at depth + 1, Status -1 when the row sets no statuscode), then
         // the owner. A platform-generated Update (inside Assign / SetState) is a plain write.
-        private void WriteUpdateRow(Entity row, bool platformUpdate, List<Action> asyncQueue)
+        // Returns the record as the row's own write left it, before the nested state change runs: the columns the
+        // platform computes for the PostOperation Target come from it, not from what a nested handler wrote later.
+        private Entity? WriteUpdateRow(Entity row, bool platformUpdate, List<Action> asyncQueue)
         {
             if (platformUpdate)
             {
                 _store.PlatformUpdate(row);
-                return;
+                return Stored(row);
             }
 
             if (row.GetAttributeValue<OptionSetValue>("statecode") is not OptionSetValue state)
             {
                 _store.Update(row);
-                return;
+                return Stored(row);
             }
 
             Entity standard = new Entity(row.LogicalName, row.Id);
@@ -187,6 +189,8 @@ namespace Vela.Testing
                 _store.Update(standard);
             }
 
+            Entity? written = Stored(row);
+
             RunOperation<object?>(nestedQueue =>
             {
                 FireSetStateDynamicEntity(
@@ -202,6 +206,14 @@ namespace Vela.Testing
             {
                 _store.Update(owner);
             }
+
+            return written;
+        }
+
+        private Entity? Stored(Entity record)
+        {
+            _store.TryGet(record.LogicalName, record.Id, out Entity? stored);
+            return stored;
         }
 
         // CreateMultiple as one transaction: at each stage both the bulk CreateMultiple steps (once, with the
@@ -241,10 +253,12 @@ namespace Vela.Testing
                             // plugins. CreateRecordDirect avoids double-persisting the descendants the recursion creates.
                             ids[i] = _store.CreateRecordDirect(entities[i]);
                             entities[i].Id = ids[i]; // the post-operation Target carries the created id
+                            // The computed columns of the Target come from this record's own write, before the deep
+                            // insert's children run: a child's handler that changes the parent does not change them.
+                            Entity? written = Stored(entities[i]);
                             _store.CreateRelatedEntities(entities[i], entities[i].LogicalName, ids[i], child => ExecuteCreate(child));
-                            _store.TryGet(entities[i].LogicalName, ids[i], out Entity? post);
-                            items[i].PostState = post;
-                            AddPlatformComputedColumns(entities[i], null, post);
+                            items[i].PostState = Stored(entities[i]);
+                            AddPlatformComputedColumns(entities[i], null, written);
                         }
 
                         return ids;
@@ -320,16 +334,11 @@ namespace Vela.Testing
                 stage => FireBatchStage(PluginMessages.Update, PluginMessages.UpdateMultiple, stage, entityName, items, asyncQueue),
                 () =>
                 {
-                    foreach (Entity entity in entities)
+                    Entity?[] written = entities.Select(entity => WriteUpdateRow(entity, platformUpdate, asyncQueue)).ToArray();
+                    for (int i = 0; i < items.Count; i++)
                     {
-                        WriteUpdateRow(entity, platformUpdate, asyncQueue);
-                    }
-
-                    foreach (BatchItem item in items)
-                    {
-                        _store.TryGet(item.Target.LogicalName, item.Target.Id, out Entity? post);
-                        item.PostState = post;
-                        AddPlatformComputedColumns(item.Target, item.PreState, post);
+                        items[i].PostState = Stored(items[i].Target);
+                        AddPlatformComputedColumns(items[i].Target, items[i].PreState, written[i]);
                     }
 
                     return null;
