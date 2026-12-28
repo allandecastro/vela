@@ -46,6 +46,10 @@ public sealed class DataverseConnectionException : Exception
 }
 public sealed record SharedOptions(string[] PackagePaths, string? PackageAssembly, string? ConnectionString, string? OAuthUrl, DataverseTokenProvider? OAuthToken, string? SolutionUniqueName, string? Environment, string? OutPath, bool AutoApprove, bool Interactive, bool Strict, bool Verbose, string? WebResourcesRoot = null, bool Json = false, int? TimeoutMinutes = null, int? BatchChunkSize = null, string[]? SecureConfigs = null, bool DetailedExitCode = false, Guid? ManagedIdentityId = null)
 {
+    /// <summary>vela#768: the path each package snapshot was copied from (snapshot path to the path given), so the
+    /// output names the user's file while the run reads only the snapshot.</summary>
+    public IReadOnlyDictionary<string, string>? PackageSources { get; init; }
+
     // The compiler-generated record ToString prints every member, including the connection string (which can embed a
     // client secret), the token provider and inline --secure-config values. Any interpolation or log of the options
     // would leak them, so the secret-bearing members print only whether they are set.
@@ -74,9 +78,7 @@ public sealed record AssemblyPayload(string AssemblyName, string AssemblyPath);
 /// the SHA-256 of the file (lowercase hex), so a later step can check that it deploys the package that was previewed.</summary>
 public sealed record PackageDigest(string Package, string Version, string Path, string Sha256);
 
-/// <remarks><see cref="Sha256"/> is set on apply to the hash its preview reported: the publish reads the file once
-/// and refuses it when it no longer has that hash (vela#768), so the reported hash is the one of the bytes published.</remarks>
-public sealed record PluginPackagePayload(string PackageName, string Version, string PackagePath, bool HasRegistrations = true, string? AssemblyName = null, string? Sha256 = null);
+public sealed record PluginPackagePayload(string PackageName, string Version, string PackagePath, bool HasRegistrations = true, string? AssemblyName = null);
 public sealed record RegistrationItem(string Kind, string Type, JsonElement Definition)
 {
     /// <summary>The row id of a live step (the live read sets it). Apply deletes a removed step by this id, never by a

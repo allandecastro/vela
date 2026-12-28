@@ -84,6 +84,8 @@ internal static class PlanApplyCommand
         List<string> tempDirectories = [];
         try
         {
+            options = SnapshotPackages(options, tempDirectories);
+
             // The scan runs before any connection is opened.
             RegistrationState local = host.ScanLocal(options, jsonOptions, tempDirectories);
             using OrganizationConnection connection = ConsoleStatus.Run("Connecting to Dataverse...", () => host.Connect(options));
@@ -112,21 +114,27 @@ internal static class PlanApplyCommand
         }
         catch (Exception ex) when (DataverseConnectionException.IsConnectionFailure(ex))
         {
-            return FailWithException(ex, ExitConnectionFailure, options.Verbose);
+            return FailWithException(ex, ExitConnectionFailure, options.Verbose, text => WithSourcePaths(text, options));
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return FailWithException(ex, ExitFileNotFound, options.Verbose);
+            return FailWithException(ex, ExitFileNotFound, options.Verbose, text => WithSourcePaths(text, options));
         }
         catch (Exception ex)
         {
-            return FailWithException(ex, ExitError, options.Verbose);
+            return FailWithException(ex, ExitError, options.Verbose, text => WithSourcePaths(text, options));
         }
         finally
         {
             PackageScanner.CleanupTempDirectories(tempDirectories);
         }
     }
+
+    // An error names the package the user gave, not the snapshot the run read it from.
+    internal static string WithSourcePaths(string text, SharedOptions options) =>
+        options.PackageSources is not { } sources
+            ? text
+            : sources.Aggregate(text, (current, source) => current.Replace(source.Key, source.Value, StringComparison.Ordinal));
 
     // Reads the live state of the local assemblies and scopes it to what Vela owns (OwnershipScope).
     private static RegistrationState ReadCurrent(IOrganizationService service, RegistrationState local, SharedOptions options, JsonSerializerOptions jsonOptions, out string[] unmanaged)
@@ -203,22 +211,51 @@ internal static class PlanApplyCommand
 
         IReadOnlyList<SolutionMembershipAction> membership = OnlyUnwritten(MissingFromSolution(service, local, options, info), diff, packageActions.Count > 0);
         return BuildPlanPreview(mode, options.Environment, diff, local.Diagnostics, current.Diagnostics, packageActions, unmanaged, [.. info], membership,
-            ReadManagedIdentityLinks(service, local, options, validate: true)) with { Packages = PackageDigests(local) };
+            ReadManagedIdentityLinks(service, local, options, validate: true)) with { Packages = PackageDigests(local, options) };
     }
 
     // vela#768: the SHA-256 of each plugin package the run read, so the package a plan previewed can be told apart from a
     // rebuild (a .NET rebuild is not byte-identical).
-    internal static PackageDigest[] PackageDigests(RegistrationState local) =>
+    // The hash is the snapshot's (see SnapshotPackages), so it is the hash of the bytes the run scanned and publishes;
+    // the path is the one the user gave.
+    internal static PackageDigest[] PackageDigests(RegistrationState local, SharedOptions options) =>
         local.PackagePayloads
-            .Select(payload => new PackageDigest(payload.PackageName, payload.Version, payload.PackagePath, Sha256Of(File.ReadAllBytes(payload.PackagePath))))
+            .Select(payload => new PackageDigest(
+                payload.PackageName,
+                payload.Version,
+                options.PackageSources is { } sources && sources.TryGetValue(payload.PackagePath, out string? source) ? source : payload.PackagePath,
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(payload.PackagePath))).ToLowerInvariant()))
             .ToArray();
 
-    internal static string Sha256Of(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+    // vela#768: the run reads its packages from copies taken before anything else, so the scan, the hash and the publish
+    // all see the same bytes: a package rebuilt while the run connects or waits for the confirmation changes nothing.
+    // A missing path is left as given, so the scan reports it as before.
+    internal static SharedOptions SnapshotPackages(SharedOptions options, List<string> tempDirectories)
+    {
+        if (options.PackagePaths.Length == 0)
+        {
+            return options;
+        }
 
-    // Apply publishes the package its preview reported: each payload carries the previewed hash, checked when the file
-    // is read for the publish (a rebuild while the confirmation prompt waits is refused, not published).
-    private static PluginPackagePayload[] WithPreviewedHashes(PluginPackagePayload[] payloads, PackageDigest[]? digests) =>
-        payloads.Select((payload, i) => payload with { Sha256 = digests?[i].Sha256 }).ToArray();
+        string root = Path.Combine(Path.GetTempPath(), $"vela-packages-{Guid.NewGuid():N}");
+        tempDirectories.Add(root);
+        Dictionary<string, string> sources = new(StringComparer.Ordinal);
+        string[] paths = options.PackagePaths.Select((path, i) =>
+        {
+            if (!File.Exists(path))
+            {
+                return path;
+            }
+
+            string folder = Path.Combine(root, i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Directory.CreateDirectory(folder);
+            string snapshot = Path.Combine(folder, Path.GetFileName(path));
+            File.Copy(path, snapshot);
+            sources[snapshot] = path;
+            return snapshot;
+        }).ToArray();
+        return options with { PackagePaths = paths, PackageSources = sources };
+    }
 
     // 4. Managed identity link (--managed-identity only): each published package's pluginpackage.managedidentityid.
     //    Without the option the link is neither read nor written. The record is validated before the plan (validate);
@@ -358,7 +395,7 @@ internal static class PlanApplyCommand
         ApplyRun run = new();
         try
         {
-            DataverseRegistration.ApplyDiff(service, diff, WithPreviewedHashes(local.PackagePayloads, preview.Packages), options.SolutionUniqueName, options.Verbose, local.SecureConfigByStepKey, options.BatchChunkSize ?? DataverseRegistration.DefaultBatchChunkSize, preview.ManagedIdentity, run);
+            DataverseRegistration.ApplyDiff(service, diff, local.PackagePayloads, options.SolutionUniqueName, options.Verbose, local.SecureConfigByStepKey, options.BatchChunkSize ?? DataverseRegistration.DefaultBatchChunkSize, preview.ManagedIdentity, run);
 
             // Recomputed after the writes: what apply created or updated is already in the solution, a deleted
             // component is gone, and what remains is the unchanged components to add.

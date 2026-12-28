@@ -530,14 +530,15 @@ internal static class OutputWriter
 
     // Fails with just the exception message on stderr, but prints the full exception (type + stack
     // trace) when --verbose is set, so failures are diagnosable without changing the default output.
-    public static int FailWithException(Exception ex, int exitCode, bool verbose)
+    public static int FailWithException(Exception ex, int exitCode, bool verbose, Func<string, string>? rewrite = null)
     {
+        rewrite ??= text => text;
         if (verbose)
         {
-            Console.Error.WriteLine(RedactSecrets(ex.ToString()));
+            Console.Error.WriteLine(RedactSecrets(rewrite(ex.ToString())));
         }
 
-        return Fail(ex.Message, exitCode, includeUsage: false);
+        return Fail(rewrite(ex.Message), exitCode, includeUsage: false);
     }
 
     public static string? Prompt(string label, bool allowEmpty = false, bool secret = false, string? defaultValue = null)

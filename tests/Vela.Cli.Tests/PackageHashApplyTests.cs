@@ -10,8 +10,8 @@ using static Vela.Cli.CliExitCodes;
 namespace Vela.Cli.Tests;
 
 /// <summary>
-/// vela#768, Copilot review of #784: apply publishes the package whose hash it reports, and a terminal run shows the
-/// hashes. End to end over the contract fixture package and StatefulOrgService.
+/// vela#768, Copilot review of #784: apply publishes the package whose hash it reports (a snapshot taken before the
+/// run reads it), and a terminal run shows the hashes. End to end over the contract fixture package and StatefulOrgService.
 /// </summary>
 [Collection("ConsoleRedirect")]
 public sealed class PackageHashApplyTests : IDisposable
@@ -41,23 +41,23 @@ public sealed class PackageHashApplyTests : IDisposable
         File.Delete(_nupkg);
     }
 
+    // The run reads a snapshot of the package taken before anything else: a rebuild landing on the same path while
+    // the confirmation prompt waits is not what apply publishes, and the hash it reports is the published bytes'.
     [Fact]
-    public void A_package_rebuilt_while_the_confirmation_waits_is_refused_not_published()
+    public void A_package_rebuilt_while_the_confirmation_waits_does_not_replace_the_previewed_one()
     {
+        string previewed = Sha256(File.ReadAllBytes(_nupkg));
         string rebuilt = ContractFixturePackage.Build(version: "1.0.1");
         try
         {
-            int exit = Run(autoApprove: false, terminal: true, readLine: () =>
+            Assert.Equal(ExitSuccess, Run(autoApprove: false, terminal: true, readLine: () =>
             {
-                // The rebuild lands on the path the preview read, between the preview and the publish.
                 File.Copy(rebuilt, _nupkg, overwrite: true);
                 return "yes";
-            });
+            }));
 
-            Assert.NotEqual(ExitSuccess, exit);
-            Assert.Contains("changed after the preview", _stderr.ToString());
-            Assert.Empty(_org.Rows("pluginpackage"));
-            Assert.Empty(_org.Rows("sdkmessageprocessingstep"));
+            Assert.Equal(previewed, PublishedSha256());
+            Assert.Contains($"sha256 {previewed} (", _stdout.ToString());
         }
         finally
         {
@@ -65,11 +65,62 @@ public sealed class PackageHashApplyTests : IDisposable
         }
     }
 
+    // A rebuild while the run connects (after the scan) is not paired with the scanned registrations either.
     [Fact]
-    public void An_unchanged_package_is_published_after_the_confirmation()
+    public void A_package_rebuilt_while_the_run_connects_is_not_the_one_hashed_or_published()
     {
-        Assert.Equal(ExitSuccess, Run(autoApprove: false, terminal: true, readLine: () => "yes"));
-        Assert.Single(_org.Rows("pluginpackage"));
+        string scanned = Sha256(File.ReadAllBytes(_nupkg));
+        string rebuilt = ContractFixturePackage.Build(version: "1.0.1");
+        try
+        {
+            Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null, onConnect: () => File.Copy(rebuilt, _nupkg, overwrite: true)));
+
+            Assert.Equal(scanned, PublishedSha256());
+            Assert.Contains($"{ContractFixturePackage.PackageId} 1.0.0 sha256 {scanned} ({_nupkg})", _stdout.ToString());
+        }
+        finally
+        {
+            File.Delete(rebuilt);
+        }
+    }
+
+    // The run reads a snapshot, but an error still names the package the user gave.
+    [Fact]
+    public void An_error_about_the_package_names_the_path_given_not_the_snapshot()
+    {
+        string broken = Path.Combine(Path.GetTempPath(), $"vela-broken-{Guid.NewGuid():N}.nupkg");
+        using (System.IO.Compression.ZipArchive zip = System.IO.Compression.ZipFile.Open(broken, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using StreamWriter nuspec = new(zip.CreateEntry("Broken.nuspec").Open());
+            nuspec.Write("<package><metadata><id>Broken</id><version>1.0.0</version></metadata></package>");
+        }
+
+        try
+        {
+            PlanApplyHost host = new()
+            {
+                ScanLocal = PackageScanner.BuildLocalStateFromPackages,
+                Connect = _ => new OrganizationConnection(_org),
+            };
+            Assert.NotEqual(ExitSuccess, PlanApplyCommand.Run("plan", ContractFixturePackage.Options([broken]), Web, host));
+
+            string error = _stderr.ToString();
+            Assert.Contains($"'{broken}'", error);
+            Assert.DoesNotContain("vela-packages-", error);
+        }
+        finally
+        {
+            File.Delete(broken);
+        }
+    }
+
+    [Fact]
+    public void The_package_snapshot_is_removed_after_the_run()
+    {
+        string temp = Path.GetTempPath();
+        int before = Directory.GetDirectories(temp, "vela-packages-*").Length;
+        Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => null));
+        Assert.Equal(before, Directory.GetDirectories(temp, "vela-packages-*").Length);
     }
 
     [Fact]
@@ -77,14 +128,19 @@ public sealed class PackageHashApplyTests : IDisposable
     {
         Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: true, readLine: () => throw new InvalidOperationException("no prompt")));
 
-        string sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(_nupkg))).ToLowerInvariant();
+        string sha256 = Sha256(File.ReadAllBytes(_nupkg));
         string output = _stdout.ToString();
         Assert.Contains("Apply complete.", output);
         Assert.Contains($"packages:", output);
         Assert.Contains($"  - {ContractFixturePackage.PackageId} 1.0.0 sha256 {sha256} (", output);
     }
 
-    private int Run(bool autoApprove, bool terminal, Func<string?> readLine)
+    private string PublishedSha256() =>
+        Sha256(_org.StoredPackage(Assert.Single(_org.Rows("pluginpackage")).Id));
+
+    private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+
+    private int Run(bool autoApprove, bool terminal, Func<string?> readLine, Action? onConnect = null)
     {
         SharedOptions options = ContractFixturePackage.Options([_nupkg]) with
         {
@@ -94,7 +150,11 @@ public sealed class PackageHashApplyTests : IDisposable
         PlanApplyHost host = new()
         {
             ScanLocal = PackageScanner.BuildLocalStateFromPackages,
-            Connect = _ => new OrganizationConnection(_org),
+            Connect = _ =>
+            {
+                onConnect?.Invoke();
+                return new OrganizationConnection(_org);
+            },
             IsInputRedirected = () => !terminal,
             IsOutputRedirected = () => !terminal,
             ReadLine = readLine,
