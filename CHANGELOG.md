@@ -25,6 +25,15 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added (Framework)
+
+- `Vela.Plugins` ships MSBuild targets for plugin-package projects (those that reference
+  `Microsoft.PowerApps.MSBuild.Plugin`): the assembly gets an auto-incremented `1.0.*` version, the build is
+  non-deterministic as the wildcard requires and CS7035 is silenced, and the `.nupkg` is deleted before each build so it
+  is always repacked from the new assembly. A project that sets its own `AssemblyVersion` keeps it, and
+  `<VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>` turns both off. Projects scaffolded earlier keep their
+  inline copy of these settings, which still works; it can be removed (#796).
+
 ### Changed (Framework)
 
 - The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
@@ -46,6 +55,13 @@ All notable changes to Vela are documented here. The format is based on
   [Relationships](docs/guides/testing.md#relationships) (#785).
 - Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
   hierarchy models) use ASCII punctuation instead of an em dash (#769).
+
+### Changed (CLI)
+
+- The plugin projects `vela init` and `vela add` write no longer carry about 20 lines of MSBuild (`Deterministic`,
+  `AssemblyVersion 1.0.*`, `NoWarn CS7035`, the `RefreshPluginPackage` target): `Vela.Plugins` now provides them. A
+  plugin project added to a solution that references an older `Vela.Plugins` builds with assembly version `1.0.0.0`
+  and no repack before each build until that reference is updated (#796).
 
 ### Fixed (CLI)
 
