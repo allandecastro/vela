@@ -19,9 +19,22 @@ namespace Vela.Testing.Tests
         private static readonly Guid SalesBu = new Guid("b0000000-0000-0000-0000-0000000009b1");
         private static readonly Guid SalesRoleId = new Guid("50100000-0000-0000-0000-000000000999");
 
-        // Mirrors the shape of a generated Roles.X.Grants property.
-        private static readonly (string Entity, string Level, string Privilege)[] SalespersonGrants =
-            new[] { ("account", "User", "Create"), ("account", "User", "Read") };
+        // The exact shape `vela models --roles Salesperson` generates (Roles/Salesperson.cs, vela#751): a nested class
+        // per role, Grants a property built on each read.
+        private static class Roles
+        {
+            public static class Salesperson
+            {
+                public const string Name = "Salesperson";
+                public static readonly Guid Id = new Guid("50100000-0000-0000-0000-000000000999");
+
+                public static (string Entity, string Level, string Privilege)[] Grants => new[]
+                {
+                    ("account", "User", "Create"),
+                    ("account", "User", "Read"),
+                };
+            }
+        }
 
         [Fact]
         public void Grant_data_enforces_privileges_like_a_hand_written_role()
@@ -30,11 +43,16 @@ namespace Vela.Testing.Tests
                 .WithCurrentUser(Alice)
                 .WithSecurity(s => s
                     .BusinessUnit(SalesBu)
-                    .Role("Salesperson", SalesRoleId, SalespersonGrants)
-                    .User(Alice, SalesBu, "Salesperson"));
+                    .Role(Roles.Salesperson.Name, Roles.Salesperson.Id, Roles.Salesperson.Grants)
+                    .User(Alice, SalesBu, Roles.Salesperson.Name));
 
             Guid id = svc.Create(new Entity("account"));                         // Create granted
             Assert.NotNull(svc.Retrieve("account", id, new ColumnSet(true)));    // Read granted (own record)
+            Assert.Throws<FaultException<OrganizationServiceFault>>(() => svc.Delete("account", id)); // not granted
+
+            // The membership row holds the generated root id.
+            Entity link = Assert.Single(svc.RetrieveMultiple(new QueryExpression("systemuserroles") { ColumnSet = new ColumnSet("roleid") }).Entities);
+            Assert.Equal(Roles.Salesperson.Id, link.GetAttributeValue<Guid>("roleid"));
         }
 
         [Fact]
@@ -59,7 +77,7 @@ namespace Vela.Testing.Tests
                 .WithCurrentUser(Alice)
                 .WithSecurity(s => s
                     .BusinessUnit(SalesBu)
-                    .Role("Salesperson", SalesRoleId, SalespersonGrants)
+                    .Role("Salesperson", SalesRoleId, Roles.Salesperson.Grants)
                     .User(Alice, SalesBu, "Salesperson"));
 
             Entity row = Assert.Single(svc.RetrieveMultiple(new QueryExpression("systemuserroles")
