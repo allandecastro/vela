@@ -46,9 +46,9 @@ public sealed class HandlerContextMatchAnalyzerEdgeTests
 
         await Verify.VerifyAnalyzerAsync(code,
             new DiagnosticResult(HandlerContextMatchAnalyzer.DiagnosticId, DiagnosticSeverity.Error).WithLocation(0)
-                .WithMessage("Handler 'OnWrong' takes a context that does not match this Update post-operation step; expected 'IUpdatePostContext' (or its generated typed context)"),
+                .WithMessage("Handler 'OnWrong' takes a context that does not match this Update post-operation step; expected 'IUpdatePostContext', its generated typed context, or ILocalPluginContext (the plain context any step can pass)"),
             new DiagnosticResult(HandlerContextMatchAnalyzer.DiagnosticId, DiagnosticSeverity.Error).WithLocation(1)
-                .WithMessage("Handler 'OnWrong' takes a context that does not match this Delete pre-operation step; expected 'IDeletePreContext' (or its generated typed context)"));
+                .WithMessage("Handler 'OnWrong' takes a context that does not match this Delete pre-operation step; expected 'IDeletePreContext', its generated typed context, or ILocalPluginContext (the plain context any step can pass)"));
     }
 
     [Theory]
