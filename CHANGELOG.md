@@ -25,6 +25,13 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added (Framework)
+
+- An image the message or stage does not support fails the build with the reason (CS0619), not a bare CS1061: for
+  example `Create has no pre-image: the record does not exist yet. Read the Target, or capture a post-image at
+  PostOperation.` The errors are generated from the same model as the step builder. See
+  [Troubleshooting](docs/guides/troubleshooting.md#withpreimage-or-withpostimage-does-not-compile) (#741).
+
 ### Fixed (Framework)
 
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.

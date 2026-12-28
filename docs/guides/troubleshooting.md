@@ -20,6 +20,13 @@ plugin class to be `partial` ([VELA014](../reference/analyzers.md#vela014)).
 
 It needs `FilterOn(...)` ([VELA020](../reference/analyzers.md#vela020)).
 
+## `WithPreImage` or `WithPostImage` does not compile
+
+The message or stage has no such image, and the error (CS0619) says why. Create and CreateMultiple have no pre-image:
+read the Target, or capture a post-image at PostOperation. A post-image is captured at PostOperation only. Delete has
+no post-image: capture a pre-image. The table is under [Images](plugins.md#images). A CS1061 instead means the file
+does not import `Vela.Plugin`, which holds these errors, or the call comes before `Sync()` / `Async()`.
+
 ## `Custom API '...' can only call RegisterCustomApi(uniqueName, handler) inside RegisterCustomApi()`
 
 Call `RegisterCustomApi("name", handler)` only from your `RegisterCustomApi()` override.

@@ -60,7 +60,8 @@ After adding, renaming or moving a docs page (give it a `_description` front mat
 
 ## Generated step API
 
-`StepApi.cs`, `StepBuilder.Impl.cs` and `TypedTriggers.cs` in `src/Vela.Plugins/Steps/` are generated from
+`StepApi.cs`, `StepBuilder.Impl.cs` and `TypedTriggers.cs` in `src/Vela.Plugins/Steps/`, and
+`src/Vela.Plugins/Plugin/StepImageGuards.cs` (the image errors), are generated from
 `tools/codegen/Vela.StepApiGen/MessageModel.cs` (one line per message). Never edit them by hand:
 
 ```bash
