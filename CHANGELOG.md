@@ -36,6 +36,11 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (CLI)
 
+- A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
+  `(every table: no table filter)`, since its name can mention another table. When the collision
+  involves steps the package does not own, the warning names the package's own (`Yours: ...`). A collision only
+  between steps the package does not own is no longer reported. See
+  [Warnings and `--strict`](docs/guides/plan-apply.md#warnings-and---strict) (#720).
 - The files `vela models` writes and the CLI's messages use ASCII punctuation: the doc comments of generated models
   separate the display name and the description with ` - ` and write a numeric range as `0 to 100`, the generated
   `Roles` class has no em dash, and progress messages end with `...`. Labels and descriptions read from the org are
