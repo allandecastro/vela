@@ -203,7 +203,20 @@ internal static class PlanApplyCommand
 
         IReadOnlyList<SolutionMembershipAction> membership = OnlyUnwritten(MissingFromSolution(service, local, options, info), diff, packageActions.Count > 0);
         return BuildPlanPreview(mode, options.Environment, diff, local.Diagnostics, current.Diagnostics, packageActions, unmanaged, [.. info], membership,
-            ReadManagedIdentityLinks(service, local, options, validate: true));
+            ReadManagedIdentityLinks(service, local, options, validate: true)) with { Packages = PackageDigests(local) };
+    }
+
+    // vela#768: the SHA-256 of each plugin package the run read, so the package a plan previewed can be told apart from a
+    // rebuild (a .NET rebuild is not byte-identical).
+    internal static PackageDigest[] PackageDigests(RegistrationState local) =>
+        local.PackagePayloads
+            .Select(payload => new PackageDigest(payload.PackageName, payload.Version, payload.PackagePath, Sha256Of(payload.PackagePath)))
+            .ToArray();
+
+    internal static string Sha256Of(string path)
+    {
+        using FileStream stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
     }
 
     // 4. Managed identity link (--managed-identity only): each published package's pluginpackage.managedidentityid.
@@ -417,6 +430,7 @@ internal static class PlanApplyCommand
             ],
             // What was DONE, from the pre-apply diff: Summary above is the post-apply remaining diff (0 on success).
             Executed = ExecutedCounts.FromDiff(diff, packageNeedsPublish) with { AddedToSolution = addedToSolution, LinkedToManagedIdentity = linksToWrite },
+            Packages = preview.Packages,
         };
 
         if (FailsStrict(options, result.Diagnostics, afterApply: true, out strictExit))

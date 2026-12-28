@@ -30,6 +30,13 @@ All notable changes to Vela are documented here. The format is based on
 - Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
   hierarchy models) use ASCII punctuation instead of an em dash (#769).
 
+### Added (CLI)
+
+- `vela plan` and `vela apply` report each plugin package they read with its version, path and SHA-256: `packages[]` in
+  the JSON document, a `packages:` section on the terminal. A rebuild is not byte-identical, so the hash tells the
+  previewed package from a rebuild. See [What the plan contains](docs/guides/plan-apply.md#what-the-plan-contains)
+  (#768).
+
 ### Fixed (CLI)
 
 - The files `vela models` writes and the CLI's messages use ASCII punctuation: the doc comments of generated models

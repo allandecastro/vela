@@ -60,6 +60,7 @@ internal static class OutputWriter
         string changed = ConsoleTheme.Changed($"~{preview.Summary.Changed}", color);
         writer.WriteLine($"{ConsoleTheme.Muted("summary:", color)} {added} {removed} {changed}");
 
+        WritePackages(preview.Packages, writer, color);
         WriteUnmanaged(preview.Unmanaged, writer, color);
         WriteInfo(preview.Info, writer, color);
 
@@ -123,6 +124,21 @@ internal static class OutputWriter
 
         WriteManagedIdentity(preview.ManagedIdentity, writer, color);
         WriteDiagnostics(preview.Diagnostics, writer, color);
+    }
+
+    // vela#768: each plugin package read, with the SHA-256 of the file.
+    private static void WritePackages(PackageDigest[]? packages, TextWriter writer, bool color)
+    {
+        if (packages is not { Length: > 0 })
+        {
+            return;
+        }
+
+        writer.WriteLine(ConsoleTheme.Muted("packages:", color));
+        foreach (PackageDigest package in packages)
+        {
+            writer.WriteLine($"  - {EscapeControl(package.Package)} {EscapeControl(package.Version)} sha256 {package.Sha256} ({EscapeControl(package.Path)})");
+        }
     }
 
     // --managed-identity: each published package's link, so an already linked package is visible too.

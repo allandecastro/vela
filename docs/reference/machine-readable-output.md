@@ -57,7 +57,10 @@ shape, or is removed. A new field is added without a version change, so read the
   "diagnostics": [],
   "notes": ["Compared local .nupkg plugin metadata with live Dataverse state.", "This is a preview; nothing was written to Dataverse."],
   "unmanaged": [],
-  "info": []
+  "info": [],
+  "packages": [
+    { "package": "zava_Zava.Plugins", "version": "1.0.0", "path": "./artifacts/zava_Zava.Plugins.1.0.0.nupkg", "sha256": "9f2c...e41a" }
+  ]
 }
 ```
 
@@ -74,6 +77,7 @@ shape, or is removed. A new field is added without a version change, so read the
 | `info[]` | Information that is not a problem, such as an assembly not yet in Dataverse on a first deployment. Never fails `--strict`. |
 | `unmanaged[]` | Plugin types in the deployed assembly that Vela does not own (classic `IPlugin` / `CodeActivity`); their registrations are left untouched. Information, not a warning. |
 | `notes[]` | Free text for humans. Do not parse it. |
+| `packages[]` | Each plugin package the run read: `package` (its id), `version`, `path` (as the run resolved it) and `sha256` (the file's SHA-256, lowercase hex). On `apply`, the packages it deployed. Compare `sha256` with the one of a reviewed `plan` to know that `apply` deploys the package that was previewed, not a rebuild. |
 | `executed` | `apply` only: what the run did, from the pre-apply diff. |
 | `managedIdentity` | Only with `--managed-identity`: `id` (the option) and `packages[]`, one per plugin package the run publishes, with `package` (its name in Dataverse), `status` (`linked`: already that managed identity; `link`: not linked yet, or created by this apply; `change`: linked to another one) and, for `change`, `currentManagedIdentityId`. A `link` or `change` package is also a `link` operation and counts in `hasChanges`. After an apply, it is the state read back (normally all `linked`). |
 
