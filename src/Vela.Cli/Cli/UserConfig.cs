@@ -52,12 +52,29 @@ internal static class UserConfig
             // umask (matching how the Azure CLI protects its plaintext token store). Best-effort.
             if (!OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(ConfigDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                RestrictToOwner(ConfigDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
         }
         catch
         {
             // Best-effort: the SDK also creates the path; a failure here surfaces later as a connection error.
+        }
+    }
+
+    /// <summary>
+    /// Best-effort: restricts <paramref name="path"/> to <paramref name="mode"/>. A failure does not stop the command,
+    /// but it is printed once on stderr, since the file may then be readable by other local users (#700).
+    /// </summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    internal static void RestrictToOwner(string path, UnixFileMode mode, Action<string, UnixFileMode>? setMode = null, TextWriter? warnings = null)
+    {
+        try
+        {
+            (setMode ?? File.SetUnixFileMode)(path, mode);
+        }
+        catch (Exception ex)
+        {
+            (warnings ?? Console.Error).WriteLine($"Warning: could not restrict '{path}' to its owner ({ex.Message}); other local users may be able to read it.");
         }
     }
 

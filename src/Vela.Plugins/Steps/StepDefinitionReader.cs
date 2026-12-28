@@ -116,7 +116,9 @@ namespace Vela.Steps
         /// Gets a step definition from a specific plugin type.
         /// </summary>
         /// <param name="pluginType">The plugin type.</param>
-        /// <returns>The step definition, or null if not applicable.</returns>
+        /// <returns>The step definition, or null when the type is not an entity plugin or declares no step.</returns>
+        /// <exception cref="InvalidOperationException">The plugin has no <c>(string, string)</c> constructor, or its
+        /// constructor or step build throws.</exception>
         public static StepDefinition[]? GetStepDefinitionFromType(Type pluginType)
         {
             if (pluginType == null)
@@ -135,7 +137,8 @@ namespace Vela.Steps
                 var constructor = PluginTypeDetector.GetStandardConstructor(pluginType);
                 if (constructor == null)
                 {
-                    return null;
+                    throw new InvalidOperationException(
+                        $"Plugin '{pluginType.FullName}' has no public (string unsecure, string secure) constructor, so its steps cannot be read.");
                 }
 
                 var instance = constructor.Invoke(new object?[] { null, null });

@@ -5,6 +5,7 @@ using ContractPluginFixture;
 using Microsoft.Xrm.Sdk;
 using Vela.Constants;
 using Vela.Context;
+using Vela.Manifest;
 using Vela.Plugin;
 using Vela.Steps;
 using Vela.Testing;
@@ -255,6 +256,20 @@ public sealed class StepRulesAndIdentityTests
         Assert.Equal(6, steps.Count(s => s.PluginTypeName == typeof(AccountContractPlugin).FullName));
     }
 
+    // #700: a plugin without the (string, string) constructor is an error, not a plugin silently left out.
+    [Fact]
+    public void A_plugin_without_the_standard_constructor_is_reported()
+    {
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => StepDefinitionReader.GetStepDefinitionFromType(typeof(NoStandardConstructorPlugin)));
+        Assert.Equal($"Plugin '{typeof(NoStandardConstructorPlugin).FullName}' has no public (string unsecure, string secure) constructor, so its steps cannot be read.", ex.Message);
+
+        List<FrameworkManifestDiagnostic> diagnostics = new List<FrameworkManifestDiagnostic>();
+        StepDefinitionReader.GetStepDefinitions(typeof(NoStandardConstructorPlugin).Assembly, diagnostics);
+        FrameworkManifestDiagnostic reported = Assert.Single(diagnostics, d => d.TypeName == typeof(NoStandardConstructorPlugin).FullName);
+        Assert.Equal(FrameworkManifestDiagnosticSeverity.Error, reported.Severity);
+        Assert.Contains("no public (string unsecure, string secure) constructor", reported.Message);
+    }
+
     [Fact]
     public void The_reader_surfaces_a_failing_plugin_and_skips_what_is_not_readable()
     {
@@ -264,7 +279,6 @@ public sealed class StepRulesAndIdentityTests
         Assert.IsType<InvalidOperationException>(ex.InnerException);
         Assert.Equal("broken registration", ex.InnerException!.Message);
         Assert.Null(StepDefinitionReader.GetStepDefinitionFromType(typeof(string)));
-        Assert.Null(StepDefinitionReader.GetStepDefinitionFromType(typeof(NoStandardConstructorPlugin)));
         Assert.Equal("pluginType", Assert.Throws<ArgumentNullException>(() => StepDefinitionReader.GetStepDefinitionFromType(null!)).ParamName);
         Assert.Equal("assembly", Assert.Throws<ArgumentNullException>(() => StepDefinitionReader.GetStepDefinitions(null!).ToArray()).ParamName);
     }

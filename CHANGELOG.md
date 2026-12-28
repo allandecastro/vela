@@ -27,6 +27,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (Framework)
 
+- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
+  instead of leaving it out silently: `GetStepDefinitionFromType` throws, and `GetStepDefinitions` adds the error to
+  its diagnostics (#700).
 - The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
   A nested operation that changes the amount afterwards (a deep-inserted child's handler, the state change of an
   Update) no longer leaks into them: the Target no longer pairs the amount sent with a base computed from another
@@ -36,6 +39,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (CLI)
 
+- When the CLI cannot restrict its config folder or token cache to the owner (macOS, Linux), it prints a warning on
+  stderr instead of continuing silently (#700).
 - A rank-collision warning no longer reads like a false positive. A step registered with no table filter is labelled
   `(every table: no table filter)`, since its name can mention another table. When the collision
   involves steps the package does not own, the warning names the package's own (`Yours: ...`). A collision only
