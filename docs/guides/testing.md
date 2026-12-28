@@ -451,7 +451,9 @@ they do online:
   (`Seed(new Entity("transactioncurrency", euroId) { ["exchangerate"] = 0.9m })`). The base is the value divided by
   the rate, recomputed when the amount or the currency changes; a value written to it is replaced. As on Dataverse
   (verified live), the main operation computes them: they are not in the Target at PreValidation and PreOperation,
-  the PostOperation Target gets them, the pre-images hold the old values and the post-image the new ones. So a
+  the PostOperation Target gets them, the pre-images hold the old values and the post-image the new ones. The
+  harness computes the Target's values from the record's own write: a nested operation that changes the amount later
+  (a deep-inserted child's handler, the state change of an Update) shows in the post-image, not in the Target. So a
   plugin that compares a base value before and after reads it from a pre-image and a post-image on a PostOperation
   step ([Images](plugins.md#images)). Without a seeded currency, the record keeps the values it was given.
 - **Backdating:** a caller-supplied `overriddencreatedon` sets `createdon` on Create, as in a data migration, and
