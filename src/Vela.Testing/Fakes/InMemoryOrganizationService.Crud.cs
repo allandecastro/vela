@@ -271,6 +271,7 @@ namespace Vela.Testing
                 EntityValues.CarryEarlyBoundType(target, toUpdate);
                 toUpdate.Id = existingId;
                 toUpdate.KeyAttributes.Clear();
+                RefuseDeepUpdate(target);
                 Update(toUpdate);
                 response.Results["RecordCreated"] = false;
                 response.Results["Target"] = new EntityReference(target.LogicalName, existingId);
@@ -289,6 +290,13 @@ namespace Vela.Testing
             }
 
             toCreate.KeyAttributes.Clear();
+
+            // vela#790: with no match the Create is a deep insert of the Target's related records (verified live).
+            foreach (KeyValuePair<Relationship, EntityCollection> pair in target.RelatedEntities)
+            {
+                toCreate.RelatedEntities[pair.Key] = pair.Value;
+            }
+
             Guid newId = Create(toCreate);
             response.Results["RecordCreated"] = true;
             response.Results["Target"] = new EntityReference(target.LogicalName, newId);
@@ -340,7 +348,25 @@ namespace Vela.Testing
             return projected;
         }
 
-        public void Update(Entity entity) => UpdateCore(entity, readCheck: true);
+        public void Update(Entity entity)
+        {
+            RefuseDeepUpdate(entity);
+            UpdateCore(entity, readCheck: true);
+        }
+
+        // vela#790: Dataverse runs the related records of an Update as a deep update (a child with an id is updated,
+        // one without faults; verified live through an Upsert, 2026-12-28). The harness does not model it, so an Update
+        // whose Target carries related rows is refused rather than run without them. An empty collection (a retrieved
+        // record whose related query found nothing) changes nothing and is accepted.
+        internal static void RefuseDeepUpdate(Entity? entity)
+        {
+            if (entity != null && entity.RelatedEntities.Any(pair => pair.Value != null && pair.Value.Entities.Count > 0))
+            {
+                throw new NotSupportedException(
+                    "The test harness does not run a deep update: an Update (or an Upsert that matches a record) whose Target carries related rows in RelatedEntities. " +
+                    "Update the related records with their own requests.");
+            }
+        }
 
         // A write the platform makes as part of another message (Associate's lookup, Merge, a file commit, the Update
         // inside Assign / SetState): no Update message, so no Update Read check on the row. SetState, Merge,
