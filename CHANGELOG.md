@@ -104,15 +104,18 @@ All notable changes to Vela are documented here. The format is based on
     filtering columns, handler, state and images;
   - the steps registered without a table on its messages and on Associate / Disassociate, marked as running on all
     tables;
-  - the classic workflows (mode, scope, triggers), business rules, classic actions and business process flows on it,
-    including those with a stage on it;
-  - the cloud flows that trigger on it (change type, scope, filtering columns) or act on it (the operations of
-    their Dataverse actions), read from their definitions;
-  - the Custom APIs bound to it, with their plugin;
   - the columns an update cannot set (not valid for update), and the computed ones (calculated, rollup, formula,
     prompt).
 
   Hidden platform steps are counted, not listed. `--json` writes the new `table` document.
+- `vela table show` also lists the logic outside plugin steps (#773):
+  - the classic workflows (mode, scope, triggers), business rules, classic actions and business process flows on
+    the table, including the business process flows with a stage on it;
+  - the cloud flows that trigger on it (change type, scope, filtering columns, or the message of "When an action is
+    performed") or act on it (the operations of their Dataverse actions), read from their definitions;
+  - the Custom APIs bound to it, with their plugin.
+
+  `--json` adds `workflows`, `flows` and `customApis` to the `table` document.
 - `vela add customapi` generates a Custom API ready to call (#778): `--description` sets its description (else a
   TODO), `--display-name` its display name (default: the words of the name, `GetMyThings` gives "Get my things"),
   and `--in Name:type[?][=description]` / `--out Name:type[=description]` declare its parameters (repeatable; an
