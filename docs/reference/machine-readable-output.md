@@ -154,6 +154,16 @@ for a service endpoint, the endpoint's name (`assembly` is then absent); an imag
 holds every column. `hiddenSteps` counts the hidden steps on the table, `hiddenAllTablesSteps` those registered
 without a table.
 
+`workflows[].kind` is `workflow` (classic), `businessRule`, `action` (classic) or `businessProcessFlow`;
+`primaryTable` differs from `table` for a business process flow with a stage on the table. `workflows[].state` is
+`draft`, `activated` or `suspended`; `flows[].state` is `off`, `on` or `suspended`. `mode` (`background` or
+`realtime`), `scope`, `onDemand` and `triggers` apply to a classic workflow, and a trigger's `stage` is set for a
+real-time one. `flows[].trigger` is absent when the flow only acts on the table; its `changeType` and `scope` are the
+names of the trigger's choices. For "When an action is performed", `changeType` is `Action performed`, `action`
+names the message and `scope` is absent. `flows[].actions` lists the operation ids of the flow's Dataverse actions on
+the table, followed by the action called in parentheses for a bound or unbound action
+(`PerformBoundAction(zava_Recalculate)`). `customApis[].binding` is `entity` (a row) or `entityCollection` (the table).
+
 ```json
 {
   "schemaVersion": 1,
@@ -171,6 +181,27 @@ without a table.
   ],
   "hiddenSteps": 50,
   "hiddenAllTablesSteps": 93,
+  "workflows": [
+    {
+      "name": "ManageContractState", "kind": "workflow", "primaryTable": "contract", "state": "activated",
+      "managed": true, "mode": "background", "scope": "Organization", "onDemand": true,
+      "triggers": [ { "message": "Create", "columns": [] }, { "message": "Update", "columns": ["statecode"] } ]
+    }
+  ],
+  "flows": [
+    {
+      "name": "Notify the account team", "state": "on", "managed": false,
+      "trigger": { "changeType": "Modified", "scope": "Organization", "filteringAttributes": ["statecode"] },
+      "actions": ["GetItem", "UpdateRecord"]
+    }
+  ],
+  "customApis": [
+    {
+      "uniqueName": "zava_Recalculate", "kind": "action", "binding": "entity",
+      "handler": "Zava.Plugins.RecalculateCustomApi", "assembly": "Zava.Plugins",
+      "private": false, "managed": false, "enabled": true
+    }
+  ],
   "columns": {
     "notValidForUpdate": ["createdon", "openrevenue"],
     "computed": [ { "name": "openrevenue", "kind": "rollup" } ]

@@ -15,13 +15,13 @@ namespace Vela.Cli;
 /// </summary>
 internal static class TableInventoryReader
 {
-    internal static TableDocument Read(IOrganizationService service, string table, string? environment)
+    internal static TableDocument Read(IOrganizationService service, string table, string? environment, string? organizationUrl = null)
     {
         // The metadata first: an unknown table fails here, before any step query.
         EntityMetadata metadata = ((RetrieveEntityResponse)service.Execute(new RetrieveEntityRequest
         {
             LogicalName = table,
-            EntityFilters = EntityFilters.Attributes,
+            EntityFilters = EntityFilters.Entity | EntityFilters.Attributes,
         })).EntityMetadata;
 
         List<(Entity Row, bool AllTables)> rows = service.RetrieveAll(StepQuery(table, filtered: true)).Select(r => (r, false)).ToList();
@@ -51,7 +51,16 @@ internal static class TableInventoryReader
             .ThenBy(s => s.Name, StringComparer.Ordinal)
             .ToArray();
 
-        return new TableDocument(table, environment, steps, rows.Count(r => !r.AllTables && Hidden(r.Row)), rows.Count(r => r.AllTables && Hidden(r.Row)), Columns(metadata));
+        return new TableDocument(
+            table,
+            environment,
+            steps,
+            rows.Count(r => !r.AllTables && Hidden(r.Row)),
+            rows.Count(r => r.AllTables && Hidden(r.Row)),
+            TableLogicReader.Workflows(service, table),
+            TableLogicReader.Flows(service, table, metadata.EntitySetName, organizationUrl),
+            TableLogicReader.CustomApis(service, table),
+            Columns(metadata));
     }
 
     private static readonly string[] RelationshipMessages = ["Associate", "Disassociate"];

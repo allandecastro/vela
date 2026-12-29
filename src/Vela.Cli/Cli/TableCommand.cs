@@ -88,7 +88,7 @@ internal static class TableCommand
         TableDocument document;
         try
         {
-            document = ReadWith(options, service => TableInventoryReader.Read(service, table!, environment));
+            document = ReadWith(options, service => TableInventoryReader.Read(service, table!, environment, url));
         }
         catch (Exception ex) when (DataverseConnectionException.IsConnectionFailure(ex))
         {
@@ -160,6 +160,106 @@ internal static class TableCommand
             foreach (TableStepImage image in step.Images)
             {
                 writer.WriteLine($"    image {image.Alias} ({image.Type}): {(image.Attributes.Length > 0 ? string.Join(", ", image.Attributes) : "all columns")}");
+            }
+        }
+
+        writer.WriteLine();
+        writer.WriteLine($"Workflows, business rules, classic actions, business process flows ({document.Workflows.Length}):");
+        if (document.Workflows.Length == 0)
+        {
+            writer.WriteLine("  (none)");
+        }
+
+        foreach (TableWorkflow workflow in document.Workflows)
+        {
+            List<string> notes = [workflow.Kind];
+            if (workflow.Mode is { } mode)
+            {
+                notes.Add(mode);
+            }
+
+            if (workflow.Scope is { } scope)
+            {
+                notes.Add($"scope {scope}");
+            }
+
+            notes.Add(workflow.State);
+            if (!string.Equals(workflow.PrimaryTable, document.Table, StringComparison.OrdinalIgnoreCase))
+            {
+                notes.Add($"starts on {workflow.PrimaryTable}");
+            }
+            if (workflow.OnDemand)
+            {
+                notes.Add("on demand");
+            }
+
+            if (workflow.Managed)
+            {
+                notes.Add("managed");
+            }
+
+            writer.WriteLine($"  {workflow.Name} ({string.Join(", ", notes)})");
+            foreach (TableTrigger trigger in workflow.Triggers)
+            {
+                string stage = trigger.Stage is { } s ? $" {s}" : string.Empty;
+                string columns = trigger.Columns.Length > 0 ? $" ({string.Join(", ", trigger.Columns)})" : string.Empty;
+                writer.WriteLine($"    on {trigger.Message}{stage}{columns}");
+            }
+        }
+
+        writer.WriteLine();
+        writer.WriteLine($"Cloud flows ({document.Flows.Length}):");
+        if (document.Flows.Length == 0)
+        {
+            writer.WriteLine("  (none)");
+        }
+
+        foreach (TableFlow flow in document.Flows)
+        {
+            writer.WriteLine($"  {flow.Name} ({flow.State}{(flow.Managed ? ", managed" : string.Empty)})");
+            if (flow.Trigger is { } trigger)
+            {
+                string what = trigger.Action is { } action ? $"{trigger.ChangeType}: {action}" : trigger.ChangeType;
+                string columns = trigger.FilteringAttributes.Length > 0 ? $" ({string.Join(", ", trigger.FilteringAttributes)})" : string.Empty;
+                string scope = trigger.Scope is { } s ? $", scope {s}" : string.Empty;
+                writer.WriteLine($"    trigger: {what}{columns}{scope}");
+            }
+
+            if (flow.Actions.Length > 0)
+            {
+                writer.WriteLine($"    actions: {string.Join(", ", flow.Actions)}");
+            }
+        }
+
+        writer.WriteLine();
+        writer.WriteLine($"Custom APIs bound to the table ({document.CustomApis.Length}):");
+        if (document.CustomApis.Length == 0)
+        {
+            writer.WriteLine("  (none)");
+        }
+
+        foreach (TableCustomApi api in document.CustomApis)
+        {
+            List<string> notes = [api.Kind, api.Binding == "entity" ? "bound to a row" : "bound to the table"];
+            if (!api.Enabled)
+            {
+                notes.Add("disabled");
+            }
+
+            if (api.Private)
+            {
+                notes.Add("private");
+            }
+
+            if (api.Managed)
+            {
+                notes.Add("managed");
+            }
+
+            writer.WriteLine($"  {api.UniqueName} ({string.Join(", ", notes)})");
+            if (api.Handler is { } handler)
+            {
+                writer.WriteLine($"    handler: {handler}{(api.Assembly is { } assembly ? $" [{assembly}]" : string.Empty)}");
             }
         }
 

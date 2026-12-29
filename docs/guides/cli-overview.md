@@ -135,15 +135,28 @@ from any assembly, not only yours:
   Each step shows its message, stage, mode, rank, filtering columns, handler (the endpoint's name for a service
   endpoint), assembly, state and images. Steps marked hidden (`ishidden`, the platform's own) are counted, not
   listed: those on the table and those on all tables apart.
+- **Workflows**: the classic workflows, business rules, classic actions and business process flows whose primary
+  table it is, and the business process flows with a stage on it (marked `starts on` their primary table). A
+  classic workflow shows its mode (background or real-time), its scope, whether it runs on demand, and its
+  triggers: create, delete, and update with its columns, with the stage (PreOperation or PostOperation) for a
+  real-time one.
+- **Cloud flows**: the flows that trigger on the table (the Dataverse "When a row is added, modified or deleted"
+  trigger, with its change type, scope and filtering columns, or "When an action is performed", with its message)
+  or act on it (the operations of their Dataverse actions on the table, with the action a bound or unbound
+  action calls). A cloud flow sets no primary table, so the command reads the flow definitions that name
+  the table. A flow that picks its table at run time is not found.
+- **Custom APIs** bound to the table (to a row or to the table itself), with their plugin. A Custom API's plugin is
+  set on the Custom API, not registered as a step.
 - **Columns**: those an update cannot set (not valid for update), and the computed ones (calculated, rollup,
   formula, prompt), which a step should not plan to write.
+
+Workflows, cloud flows and Custom APIs are read with the connected identity's privileges: a user without
+organization-wide read on processes or Custom APIs sees only those they can read.
 
 ```bash
 vela table show account -i
 vela table show account --url https://zava.crm.dynamics.com --json    # the "table" document
 ```
-
-Cloud flows, classic workflows and business rules are not listed yet.
 
 ## Reading execution logs (`vela logs`)
 
