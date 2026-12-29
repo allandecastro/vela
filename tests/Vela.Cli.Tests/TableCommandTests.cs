@@ -213,7 +213,7 @@ public class TableCommandTests
     [Fact]
     public void Show_prints_the_inventory_and_writes_the_json_document()
     {
-        (int exit, string stdout, _) = Run(["show", "Account", "--url", "https://x.crm.dynamics.com", "--json"]);
+        (int exit, string stdout, _) = Run(["show", "Account", "--connection-string", Connection, "--json"]);
 
         Assert.Equal(ExitSuccess, exit);
         using JsonDocument json = JsonDocument.Parse(stdout);
@@ -223,7 +223,7 @@ public class TableCommandTests
         Assert.Equal(1, json.RootElement.GetProperty("hiddenSteps").GetInt32());
         Assert.Equal(2, json.RootElement.GetProperty("hiddenAllTablesSteps").GetInt32());
 
-        (exit, stdout, _) = Run(["show", "account", "--url", "https://x.crm.dynamics.com"]);
+        (exit, stdout, _) = Run(["show", "account", "--connection-string", Connection]);
         Assert.Equal(ExitSuccess, exit);
         Assert.Contains("Steps (4; hidden platform steps not listed: 1 on the table, 2 on all tables):", stdout);
         Assert.Contains("Create PreValidation sync rank 2 (all tables, managed)", stdout);
@@ -241,7 +241,7 @@ public class TableCommandTests
         string file = Path.Combine(Path.GetTempPath(), "vela-table-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            (int exit, string stdout, _) = Run(["show", "account", "--url", "https://x.crm.dynamics.com", "--out", file]);
+            (int exit, string stdout, _) = Run(["show", "account", "--connection-string", Connection, "--out", file]);
 
             Assert.Equal(ExitSuccess, exit);
             Assert.Equal(string.Empty, stdout);
@@ -256,7 +256,7 @@ public class TableCommandTests
 
     [Theory]
     [InlineData(new[] { "list", "account" }, "Usage: vela table show")]
-    [InlineData(new[] { "show", "--url", "https://x.crm.dynamics.com" }, "Specify the table's logical name")]
+    [InlineData(new[] { "show", "--connection-string", Connection }, "Specify the table's logical name")]
     [InlineData(new[] { "show", "account", "--package", "a.nupkg" }, "--package")]
     public void Invalid_arguments_exit_2(string[] args, string message)
     {
@@ -269,11 +269,14 @@ public class TableCommandTests
     [Fact]
     public void An_unknown_table_exits_4_with_its_name()
     {
-        (int exit, _, string stderr) = Run(["show", "nosuchtable", "--url", "https://x.crm.dynamics.com"]);
+        (int exit, _, string stderr) = Run(["show", "nosuchtable", "--connection-string", Connection]);
 
         Assert.Equal(ExitError, exit);
         Assert.Contains("Could not read table 'nosuchtable'", stderr);
     }
+
+    // A connection string, so no credential is acquired (CI has no Azure login): the read is replaced anyway.
+    private const string Connection = "AuthType=ClientSecret;Url=https://x.crm.dynamics.com;ClientId=00000000-0000-0000-0000-000000000001;ClientSecret=s";
 
     private static (int Exit, string Stdout, string Stderr) Run(string[] args)
     {
