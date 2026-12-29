@@ -42,11 +42,25 @@ public class TableLogicReaderTests
     [InlineData("7", "Added or Modified or Deleted")]
     [InlineData("\"4\"", "Added or Modified")]
     [InlineData("9", "9")]
+    [InlineData("3.0", "Modified")] // review of #806: a whole number written as a decimal
+    [InlineData("\"x\"", "x")]
     public void Each_change_type_is_named(string message, string expected)
     {
         string trigger = AccountTrigger.Replace("\"subscriptionRequest/message\":3", $"\"subscriptionRequest/message\":{message}", StringComparison.Ordinal);
 
         Assert.Equal(expected, TableLogicReader.ParseFlow(Flow(trigger, string.Empty), "account", null)!.Value.Trigger!.ChangeType);
+    }
+
+    // Review of #806: "When an action is performed" names the message, and has no change type or scope.
+    [Fact]
+    public void A_business_event_trigger_names_its_message()
+    {
+        string trigger = "\"When_action\":{\"inputs\":{\"host\":{\"operationId\":\"BusinessEventsTrigger\"},\"parameters\":{\"subscriptionRequest/entityname\":\"lead\",\"subscriptionRequest/sdkmessagename\":\"zava_Qualify\",\"catalog\":\"all\"}}}";
+
+        TableFlowTrigger found = TableLogicReader.ParseFlow(Flow(trigger, string.Empty), "lead", "leads")!.Value.Trigger!;
+
+        Assert.Equal(("Action performed", "zava_Qualify"), (found.ChangeType, found.Action));
+        Assert.Null(found.Scope);
     }
 
     [Theory]
@@ -63,6 +77,30 @@ public class TableLogicReaderTests
 
     // Actions name the table by its entity set name, at any depth: a scope, a condition's branches, a switch's cases
     // and default. Another table, another connector or a dynamic table are not counted.
+    // Review of #806: an action names what it calls; one on another environment acts on another table; the connector
+    // is recognised by its apiId too.
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("current", true)]
+    [InlineData("https://zava.crm.dynamics.com/", true)]
+    [InlineData("https://other.crm.dynamics.com", false)]
+    public void An_action_on_another_environment_is_not_counted(string? organization, bool counted)
+    {
+        string parameters = "\"entityName\":\"accounts\",\"actionName\":\"zava_Recalculate\"" + (organization is null ? string.Empty : $",\"organization\":\"{organization}\"");
+        string action = "\"Run\":{\"inputs\":{\"host\":{\"apiId\":\"/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps\",\"operationId\":\"PerformBoundActionWithOrganization\"},\"parameters\":{" + parameters + "}}}";
+
+        (TableFlowTrigger? Trigger, string[] Actions)? parsed = TableLogicReader.ParseFlow(Flow(string.Empty, action), "account", "accounts", "https://zava.crm.dynamics.com");
+
+        if (counted)
+        {
+            Assert.Equal(new[] { "PerformBoundActionWithOrganization(zava_Recalculate)" }, parsed!.Value.Actions);
+        }
+        else
+        {
+            Assert.Null(parsed);
+        }
+    }
+
     [Fact]
     public void Dataverse_actions_on_the_table_are_found_at_any_depth()
     {
@@ -86,6 +124,13 @@ public class TableLogicReaderTests
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("{\"properties\":{}}")]
+    // Review of #806: shapes that made TryGetProperty throw and aborted the whole command.
+    [InlineData("[]")]
+    [InlineData("{\"properties\":null}")]
+    [InlineData("{\"properties\":{\"definition\":null}}")]
+    [InlineData("{\"properties\":{\"definition\":\"x\"}}")]
+    [InlineData("{\"properties\":{\"definition\":{\"triggers\":{\"t\":1},\"actions\":{\"a\":1,\"b\":{\"inputs\":[]},\"c\":{\"inputs\":{\"host\":\"x\"}}}}}}")]
+    [InlineData("{\"properties\":{\"definition\":{\"triggers\":[],\"actions\":\"x\"}}}")]
     public void A_definition_that_cannot_be_read_gives_nothing(string? clientData)
     {
         Assert.Null(TableLogicReader.ParseFlow(clientData, "account", "accounts"));
@@ -113,7 +158,7 @@ public class TableLogicReaderTests
 
         TableFlow[] flows = TableLogicReader.Flows(service, "account", "accounts");
 
-        Assert.Equal(new[] { "Acts on accounts:False", "On account:True" }, flows.Select(f => $"{f.Name}:{f.Enabled}"));
+        Assert.Equal(new[] { "Acts on accounts:off", "On account:on" }, flows.Select(f => $"{f.Name}:{f.State}"));
         QueryExpression query = Assert.Single(service.Queries);
         Assert.Equal("workflow", query.EntityName);
         Assert.Contains(query.Criteria.Conditions, c => c.AttributeName == "category" && (int)c.Values.Single() == 5);
@@ -125,9 +170,10 @@ public class TableLogicReaderTests
     {
         FakeOrgService service = new()
         {
-            OnRetrieveMultiple = _ => FakeOrgService.Collection(
+            OnRetrieveMultiple = q => q.LinkEntities.Any() ? new EntityCollection() : FakeOrgService.Collection(
                 Workflow("Stamp on create", category: 0, state: 1, mode: 1, create: true, updateColumns: "statecode,name", createStage: 20, updateStage: 40),
-                Workflow("Notify", category: 0, state: 0, mode: 0, delete: true, onDemand: true),
+                Workflow("Notify", category: 0, state: 0, mode: 0, delete: true, onDemand: true, scope: 1),
+                Workflow("Clean up", category: 0, state: 2, mode: 1, delete: true, deleteStage: 30),
                 Workflow("Lock fields", category: 2, state: 1),
                 Workflow("Recalculate", category: 3, state: 1),
                 Workflow("Sales process", category: 4, state: 1)),
@@ -135,25 +181,55 @@ public class TableLogicReaderTests
 
         TableWorkflow[] workflows = TableLogicReader.Workflows(service, "account");
 
-        Assert.Equal(new[] { "action:Recalculate", "businessProcessFlow:Sales process", "businessRule:Lock fields", "workflow:Notify", "workflow:Stamp on create" }, workflows.Select(w => $"{w.Kind}:{w.Name}"));
+        Assert.Equal(new[] { "action:Recalculate", "businessProcessFlow:Sales process", "businessRule:Lock fields", "workflow:Clean up", "workflow:Notify", "workflow:Stamp on create" }, workflows.Select(w => $"{w.Kind}:{w.Name}"));
+
+        // Review of #806: a suspended workflow is not a draft; an unknown stage is shown as its value.
+        TableWorkflow suspended = workflows.Single(w => w.Name == "Clean up");
+        Assert.Equal("suspended", suspended.State);
+        Assert.Equal("30", Assert.Single(suspended.Triggers).Stage);
 
         TableWorkflow realTime = workflows.Single(w => w.Name == "Stamp on create");
-        Assert.Equal(("realtime", true, false), (realTime.Mode, realTime.Enabled, realTime.OnDemand));
+        Assert.Equal(("realtime", "activated", false, "Organization"), (realTime.Mode, realTime.State, realTime.OnDemand, realTime.Scope));
         Assert.Equal(new[] { "Create PreOperation ", "Update PostOperation name,statecode" }, realTime.Triggers.Select(t => $"{t.Message} {t.Stage} {string.Join(",", t.Columns)}"));
 
         TableWorkflow background = workflows.Single(w => w.Name == "Notify");
-        Assert.Equal(("background", false, true), (background.Mode, background.Enabled, background.OnDemand));
+        Assert.Equal(("background", "draft", true, "User"), (background.Mode, background.State, background.OnDemand, background.Scope));
         Assert.Equal("Delete", Assert.Single(background.Triggers).Message);
         Assert.Null(background.Triggers[0].Stage);
 
         TableWorkflow rule = workflows.Single(w => w.Kind == "businessRule");
         Assert.Null(rule.Mode);
+        Assert.Null(rule.Scope);
         Assert.Empty(rule.Triggers);
 
-        QueryExpression query = Assert.Single(service.Queries);
+        QueryExpression query = service.Queries[0];
         Assert.Contains(query.Criteria.Conditions, c => c.AttributeName == "primaryentity" && (string)c.Values.Single() == "account");
         Assert.Contains(query.Criteria.Conditions, c => c.AttributeName == "type" && (int)c.Values.Single() == 1);
         Assert.Equal(new object[] { 0, 2, 3, 4 }, query.Criteria.Conditions.Single(c => c.AttributeName == "category").Values);
+    }
+
+    // Review of #806: a business process flow also runs on the tables of its other stages (Lead to Opportunity Sales
+    // Process has three stages on opportunity, seen live); one already read is not listed twice.
+    [Fact]
+    public void Workflows_adds_the_business_process_flows_with_a_stage_on_the_table()
+    {
+        Entity own = Workflow("Sales Process", category: 4, state: 1, primary: "opportunity");
+        Entity staged = Workflow("Lead to Opportunity Sales Process", category: 4, state: 1, primary: "lead");
+        FakeOrgService service = new()
+        {
+            OnRetrieveMultiple = q => q.LinkEntities.Any(l => l.LinkToEntityName == "processstage")
+                ? FakeOrgService.Collection(staged, own)
+                : FakeOrgService.Collection(own),
+        };
+
+        TableWorkflow[] workflows = TableLogicReader.Workflows(service, "opportunity");
+
+        Assert.Equal(new[] { "Lead to Opportunity Sales Process:lead", "Sales Process:opportunity" }, workflows.Select(w => $"{w.Name}:{w.PrimaryTable}"));
+        QueryExpression stages = service.Queries.Single(q => q.LinkEntities.Any());
+        LinkEntity link = stages.LinkEntities.Single();
+        Assert.Equal(("workflowid", "processid"), (link.LinkFromAttributeName, link.LinkToAttributeName));
+        Assert.Equal("opportunity", link.LinkCriteria.Conditions.Single(c => c.AttributeName == "primaryentitytypecode").Values.Single());
+        Assert.Equal(4, stages.Criteria.Conditions.Single(c => c.AttributeName == "category").Values.Single());
     }
 
     [Fact]
@@ -188,6 +264,8 @@ public class TableLogicReaderTests
         QueryExpression query = Assert.Single(service.Queries);
         Assert.Contains(query.Criteria.Conditions, c => c.AttributeName == "boundentitylogicalname" && (string)c.Values.Single() == "account");
         Assert.Equal(new object[] { 1, 2 }, query.Criteria.Conditions.Single(c => c.AttributeName == "bindingtype").Values);
+        LinkEntity type = query.LinkEntities.Single();
+        Assert.Equal(("plugintype", "type", JoinOperator.LeftOuter), (type.LinkToEntityName, type.EntityAlias, type.JoinOperator));
     }
 
     private static Entity FlowRow(string name, int state, string clientData) => new("workflow", Guid.NewGuid())
@@ -198,11 +276,12 @@ public class TableLogicReaderTests
         ["clientdata"] = clientData,
     };
 
-    private static Entity Workflow(string name, int category, int state, int? mode = null, bool create = false, bool delete = false, string? updateColumns = null, int? createStage = null, int? updateStage = null, bool onDemand = false)
+    private static Entity Workflow(string name, int category, int state, int? mode = null, bool create = false, bool delete = false, string? updateColumns = null, int? createStage = null, int? updateStage = null, bool onDemand = false, int? scope = 4, int? deleteStage = null, string primary = "account")
     {
         Entity row = new("workflow", Guid.NewGuid())
         {
             ["name"] = name,
+            ["primaryentity"] = primary,
             ["category"] = new OptionSetValue(category),
             ["statecode"] = new OptionSetValue(state),
             ["ismanaged"] = false,
@@ -228,6 +307,16 @@ public class TableLogicReaderTests
         if (updateStage is { } us)
         {
             row["updatestage"] = new OptionSetValue(us);
+        }
+
+        if (deleteStage is { } ds)
+        {
+            row["deletestage"] = new OptionSetValue(ds);
+        }
+
+        if (scope is { } sc)
+        {
+            row["scope"] = new OptionSetValue(sc);
         }
 
         return row;

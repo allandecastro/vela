@@ -243,17 +243,19 @@ public sealed record TableComputedColumn(string Name, string Kind);
 
 /// <summary>A workflow row whose primary table is the table: <c>Kind</c> is <c>workflow</c> (classic), <c>businessRule</c>,
 /// <c>action</c> (classic) or <c>businessProcessFlow</c>. <c>Mode</c> (<c>background</c> or <c>realtime</c>), <c>OnDemand</c>
-/// and <c>Triggers</c> apply to a classic workflow.</summary>
-public sealed record TableWorkflow(string Name, string Kind, bool Enabled, bool Managed, string? Mode, bool OnDemand, TableTrigger[] Triggers);
+/// and <c>Triggers</c> apply to a classic workflow. <c>State</c>: <c>draft</c>, <c>activated</c> or <c>suspended</c>.
+/// <c>PrimaryTable</c> differs from the table for a business process flow with a stage on it.</summary>
+public sealed record TableWorkflow(string Name, string Kind, string PrimaryTable, string State, bool Managed, string? Mode, string? Scope, bool OnDemand, TableTrigger[] Triggers);
 
 /// <summary>A classic workflow's trigger: the message, the stage of a real-time workflow, and the columns of an update.</summary>
 public sealed record TableTrigger(string Message, string? Stage, string[] Columns);
 
 /// <summary>A cloud flow that triggers on the table, or whose Dataverse actions act on it (their operation ids).</summary>
-public sealed record TableFlow(string Name, bool Enabled, bool Managed, TableFlowTrigger? Trigger, string[] Actions);
+public sealed record TableFlow(string Name, string State, bool Managed, TableFlowTrigger? Trigger, string[] Actions);
 
-/// <summary>The Dataverse trigger of a cloud flow on the table: its change type, scope and filtering columns.</summary>
-public sealed record TableFlowTrigger(string ChangeType, string Scope, string[] FilteringAttributes);
+/// <summary>The Dataverse trigger of a cloud flow on the table: its change type, scope and filtering columns, or, for
+/// "When an action is performed", <c>Action performed</c> and the message (<c>Action</c>).</summary>
+public sealed record TableFlowTrigger(string ChangeType, string? Scope, string[] FilteringAttributes, string? Action);
 
 /// <summary>A Custom API bound to the table: <c>function</c> or <c>action</c>, bound to a row (<c>entity</c>) or the
 /// table (<c>entityCollection</c>), with its plugin when it has one.</summary>

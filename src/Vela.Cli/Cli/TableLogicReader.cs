@@ -20,18 +20,31 @@ internal static class TableLogicReader
     {
         QueryExpression query = new("workflow")
         {
-            ColumnSet = new ColumnSet("name", "category", "statecode", "ismanaged", "mode", "ondemand", "triggeroncreate", "triggerondelete", "triggeronupdateattributelist", "createstage", "updatestage", "deletestage"),
+            ColumnSet = WorkflowColumns,
         };
         query.Criteria.AddCondition("type", ConditionOperator.Equal, 1); // the definition, not its activations
         query.Criteria.AddCondition("primaryentity", ConditionOperator.Equal, table);
         query.Criteria.AddCondition("category", ConditionOperator.In, 0, 2, 3, 4);
+        List<Entity> rows = service.RetrieveAll(query);
 
-        return service.RetrieveAll(query)
+        // A business process flow also runs on the tables of its other stages (Lead to Opportunity Sales Process has
+        // three stages on opportunity, seen live): the ones with a stage on the table are added.
+        QueryExpression staged = new("workflow") { ColumnSet = WorkflowColumns, Distinct = true };
+        staged.Criteria.AddCondition("type", ConditionOperator.Equal, 1);
+        staged.Criteria.AddCondition("category", ConditionOperator.Equal, 4);
+        LinkEntity stage = staged.AddLink("processstage", "workflowid", "processid", JoinOperator.Inner);
+        stage.LinkCriteria.AddCondition("primaryentitytypecode", ConditionOperator.Equal, table);
+        HashSet<Guid> seen = rows.Select(r => r.Id).ToHashSet();
+        rows.AddRange(service.RetrieveAll(staged).Where(r => seen.Add(r.Id)));
+
+        return rows
             .Select(ToWorkflow)
             .OrderBy(w => w.Kind, StringComparer.Ordinal)
             .ThenBy(w => w.Name, StringComparer.Ordinal)
             .ToArray();
     }
+
+    private static readonly ColumnSet WorkflowColumns = new("name", "category", "statecode", "ismanaged", "primaryentity", "mode", "scope", "ondemand", "triggeroncreate", "triggerondelete", "triggeronupdateattributelist", "createstage", "updatestage", "deletestage");
 
     private static TableWorkflow ToWorkflow(Entity row)
     {
@@ -65,12 +78,35 @@ internal static class TableLogicReader
         return new TableWorkflow(
             Name: row.GetAttributeValue<string>("name") ?? string.Empty,
             Kind: category switch { 0 => "workflow", 2 => "businessRule", 3 => "action", 4 => "businessProcessFlow", _ => category.ToString(CultureInfo.InvariantCulture) },
-            Enabled: row.GetAttributeValue<OptionSetValue>("statecode")?.Value == 1, // 0 draft, 1 activated
+            PrimaryTable: row.GetAttributeValue<string>("primaryentity") ?? string.Empty,
+            State: State(row.GetAttributeValue<OptionSetValue>("statecode")?.Value, "draft", "activated"),
             Managed: row.GetAttributeValue<bool?>("ismanaged") ?? false,
             Mode: classic ? (realTime ? "realtime" : "background") : null,
+            Scope: classic ? ScopeName(row.GetAttributeValue<OptionSetValue>("scope")?.Value) : null,
             OnDemand: classic && row.GetAttributeValue<bool?>("ondemand") == true,
             Triggers: triggers.ToArray());
     }
+
+    // workflow.statecode: 0 Draft, 1 Activated, 2 Suspended (a cloud flow's 0 and 1 read off and on).
+    private static string State(int? state, string draft, string activated) => state switch
+    {
+        0 => draft,
+        1 => activated,
+        2 => "suspended",
+        null => draft,
+        _ => state.Value.ToString(CultureInfo.InvariantCulture),
+    };
+
+    // workflow.scope and callbackregistration.scope share these values.
+    private static string? ScopeName(int? scope) => scope switch
+    {
+        null => null,
+        1 => "User",
+        2 => "BusinessUnit",
+        3 => "ParentChildBusinessUnit",
+        4 => "Organization",
+        _ => scope.Value.ToString(CultureInfo.InvariantCulture),
+    };
 
     private static string? StageName(int? stage) => stage switch
     {
@@ -85,7 +121,7 @@ internal static class TableLogicReader
     /// act on it (a Dataverse connector action whose table is it). A cloud flow sets no primary table, so the
     /// definitions that name the table are read and parsed.
     /// </summary>
-    internal static TableFlow[] Flows(IOrganizationService service, string table, string? entitySetName)
+    internal static TableFlow[] Flows(IOrganizationService service, string table, string? entitySetName, string? organizationUrl = null)
     {
         QueryExpression query = new("workflow") { ColumnSet = new ColumnSet("name", "statecode", "ismanaged", "clientdata") };
         query.Criteria.AddCondition("type", ConditionOperator.Equal, 1);
@@ -105,14 +141,14 @@ internal static class TableLogicReader
         List<TableFlow> flows = [];
         foreach (Entity row in service.RetrieveAll(query))
         {
-            if (ParseFlow(row.GetAttributeValue<string>("clientdata"), table, entitySetName) is not { } parsed)
+            if (ParseFlow(row.GetAttributeValue<string>("clientdata"), table, entitySetName, organizationUrl) is not { } parsed)
             {
                 continue;
             }
 
             flows.Add(new TableFlow(
                 Name: row.GetAttributeValue<string>("name") ?? string.Empty,
-                Enabled: row.GetAttributeValue<OptionSetValue>("statecode")?.Value == 1, // 0 off (draft), 1 on
+                State: State(row.GetAttributeValue<OptionSetValue>("statecode")?.Value, "off", "on"),
                 Managed: row.GetAttributeValue<bool?>("ismanaged") ?? false,
                 Trigger: parsed.Trigger,
                 Actions: parsed.Actions));
@@ -122,7 +158,7 @@ internal static class TableLogicReader
     }
 
     // The trigger on the table and the operations of the actions on it, or null when the definition has neither.
-    internal static (TableFlowTrigger? Trigger, string[] Actions)? ParseFlow(string? clientData, string table, string? entitySetName)
+    internal static (TableFlowTrigger? Trigger, string[] Actions)? ParseFlow(string? clientData, string table, string? entitySetName, string? organizationUrl = null)
     {
         if (string.IsNullOrWhiteSpace(clientData))
         {
@@ -133,7 +169,7 @@ internal static class TableLogicReader
         try
         {
             using JsonDocument document = JsonDocument.Parse(clientData!);
-            if (!document.RootElement.TryGetProperty("properties", out JsonElement properties) || !properties.TryGetProperty("definition", out JsonElement found))
+            if (Child(document.RootElement, "properties") is not { } properties || Child(properties, "definition") is not { } found)
             {
                 return null;
             }
@@ -146,56 +182,58 @@ internal static class TableLogicReader
         }
 
         TableFlowTrigger? trigger = null;
-        if (definition.TryGetProperty("triggers", out JsonElement triggers) && triggers.ValueKind == JsonValueKind.Object)
+        if (Child(definition, "triggers") is { } triggers)
         {
             foreach (JsonProperty t in triggers.EnumerateObject())
             {
-                if (Parameters(t.Value) is { } p
-                    && p.TryGetProperty("subscriptionRequest/entityname", out JsonElement entity)
-                    && entity.ValueKind == JsonValueKind.String
-                    && string.Equals(entity.GetString(), table, StringComparison.OrdinalIgnoreCase))
+                if (Parameters(t.Value) is not { } p
+                    || !p.TryGetProperty("subscriptionRequest/entityname", out JsonElement entity)
+                    || entity.ValueKind != JsonValueKind.String
+                    || !string.Equals(entity.GetString(), table, StringComparison.OrdinalIgnoreCase))
                 {
-                    trigger = new TableFlowTrigger(
-                        ChangeType: Number(p, "subscriptionRequest/message") switch
-                        {
-                            // The choices of callbackregistration.message (the trigger's "Change type").
-                            1 => "Added",
-                            2 => "Deleted",
-                            3 => "Modified",
-                            4 => "Added or Modified",
-                            5 => "Added or Deleted",
-                            6 => "Modified or Deleted",
-                            7 => "Added or Modified or Deleted",
-                            var other => other?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-                        },
-                        Scope: Number(p, "subscriptionRequest/scope") switch
-                        {
-                            // The choices of callbackregistration.scope.
-                            1 => "User",
-                            2 => "BusinessUnit",
-                            3 => "ParentChildBusinessUnit",
-                            4 => "Organization",
-                            var other => other?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-                        },
-                        FilteringAttributes: p.TryGetProperty("subscriptionRequest/filteringattributes", out JsonElement filter) && filter.ValueKind == JsonValueKind.String
-                            ? Split(filter.GetString())
-                            : []);
+                    continue;
+                }
+
+                // "When an action is performed" (business events) names the message the flow runs on, not a change type.
+                if (p.TryGetProperty("subscriptionRequest/sdkmessagename", out JsonElement action) && action.ValueKind == JsonValueKind.String)
+                {
+                    trigger = new TableFlowTrigger("Action performed", null, [], action.GetString());
                     break;
                 }
+
+                trigger = new TableFlowTrigger(
+                    ChangeType: Number(p, "subscriptionRequest/message") switch
+                    {
+                        // The choices of callbackregistration.message (the trigger's "Change type").
+                        1 => "Added",
+                        2 => "Deleted",
+                        3 => "Modified",
+                        4 => "Added or Modified",
+                        5 => "Added or Deleted",
+                        6 => "Modified or Deleted",
+                        7 => "Added or Modified or Deleted",
+                        var other => other?.ToString(CultureInfo.InvariantCulture) ?? Raw(p, "subscriptionRequest/message"),
+                    },
+                    Scope: ScopeName(Number(p, "subscriptionRequest/scope")), // the choices of callbackregistration.scope
+                    FilteringAttributes: p.TryGetProperty("subscriptionRequest/filteringattributes", out JsonElement filter) && filter.ValueKind == JsonValueKind.String
+                        ? Split(filter.GetString())
+                        : [],
+                    Action: null);
+                break;
             }
         }
 
         SortedSet<string> actions = new(StringComparer.Ordinal);
-        if (!string.IsNullOrEmpty(entitySetName) && definition.TryGetProperty("actions", out JsonElement root))
+        if (!string.IsNullOrEmpty(entitySetName) && Child(definition, "actions") is { } root)
         {
-            CollectActions(root, entitySetName!, actions);
+            CollectActions(root, entitySetName!, organizationUrl, actions);
         }
 
         return trigger is null && actions.Count == 0 ? null : (trigger, actions.ToArray());
     }
 
     // Every Dataverse connector action on the table, at any depth (scopes, conditions, switches, loops).
-    private static void CollectActions(JsonElement actions, string entitySetName, SortedSet<string> found)
+    private static void CollectActions(JsonElement actions, string entitySetName, string? organizationUrl, SortedSet<string> found)
     {
         if (actions.ValueKind != JsonValueKind.Object)
         {
@@ -210,30 +248,34 @@ internal static class TableLogicReader
                 continue;
             }
 
-            if (a.TryGetProperty("inputs", out JsonElement inputs) && inputs.ValueKind == JsonValueKind.Object
-                && inputs.TryGetProperty("host", out JsonElement host) && host.ValueKind == JsonValueKind.Object
+            if (Child(a, "inputs") is { } inputs
+                && Child(inputs, "host") is { } host
                 && IsDataverse(host)
                 && Parameters(a) is { } p
                 && p.TryGetProperty("entityName", out JsonElement entity) && entity.ValueKind == JsonValueKind.String
                 && string.Equals(entity.GetString(), entitySetName, StringComparison.OrdinalIgnoreCase)
+                && SameOrganization(p, organizationUrl)
                 && host.TryGetProperty("operationId", out JsonElement operation) && operation.ValueKind == JsonValueKind.String)
             {
-                found.Add(operation.GetString()!);
+                // A bound or unbound action is named after what it calls: PerformBoundAction(zava_Recalculate).
+                found.Add(p.TryGetProperty("actionName", out JsonElement called) && called.ValueKind == JsonValueKind.String
+                    ? $"{operation.GetString()}({called.GetString()})"
+                    : operation.GetString()!);
             }
 
             if (a.TryGetProperty("actions", out JsonElement nested))
             {
-                CollectActions(nested, entitySetName, found);
+                CollectActions(nested, entitySetName, organizationUrl, found);
             }
 
             if (a.TryGetProperty("else", out JsonElement otherwise) && otherwise.ValueKind == JsonValueKind.Object && otherwise.TryGetProperty("actions", out JsonElement elseActions))
             {
-                CollectActions(elseActions, entitySetName, found);
+                CollectActions(elseActions, entitySetName, organizationUrl, found);
             }
 
             if (a.TryGetProperty("default", out JsonElement fallback) && fallback.ValueKind == JsonValueKind.Object && fallback.TryGetProperty("actions", out JsonElement defaultActions))
             {
-                CollectActions(defaultActions, entitySetName, found);
+                CollectActions(defaultActions, entitySetName, organizationUrl, found);
             }
 
             if (a.TryGetProperty("cases", out JsonElement cases) && cases.ValueKind == JsonValueKind.Object)
@@ -242,7 +284,7 @@ internal static class TableLogicReader
                 {
                     if (c.Value.ValueKind == JsonValueKind.Object && c.Value.TryGetProperty("actions", out JsonElement caseActions))
                     {
-                        CollectActions(caseActions, entitySetName, found);
+                        CollectActions(caseActions, entitySetName, organizationUrl, found);
                     }
                 }
             }
@@ -253,15 +295,36 @@ internal static class TableLogicReader
         (host.TryGetProperty("connectionName", out JsonElement name) && name.ValueKind == JsonValueKind.String && name.GetString()!.StartsWith("shared_commondataservice", StringComparison.OrdinalIgnoreCase))
         || (host.TryGetProperty("apiId", out JsonElement api) && api.ValueKind == JsonValueKind.String && api.GetString()!.EndsWith("/shared_commondataserviceforapps", StringComparison.OrdinalIgnoreCase));
 
-    private static JsonElement? Parameters(JsonElement node) =>
-        node.TryGetProperty("inputs", out JsonElement inputs) && inputs.ValueKind == JsonValueKind.Object
-        && inputs.TryGetProperty("parameters", out JsonElement parameters) && parameters.ValueKind == JsonValueKind.Object
-            ? parameters
+    // The *WithOrganization actions name an environment: one other than this one acts on another table.
+    private static bool SameOrganization(JsonElement parameters, string? organizationUrl)
+    {
+        if (!parameters.TryGetProperty("organization", out JsonElement organization) || organization.ValueKind != JsonValueKind.String)
+        {
+            return true;
+        }
+
+        string value = organization.GetString()!;
+        return string.Equals(value, "current", StringComparison.OrdinalIgnoreCase)
+            || (Uri.TryCreate(value, UriKind.Absolute, out Uri? target) && Uri.TryCreate(organizationUrl, UriKind.Absolute, out Uri? connected)
+                && string.Equals(target.Host, connected.Host, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // A property that holds an object, or null (any other shape: a definition this reader cannot tell anything about).
+    private static JsonElement? Child(JsonElement node, string name) =>
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(name, out JsonElement child) && child.ValueKind == JsonValueKind.Object
+            ? child
             : null;
+
+    private static JsonElement? Parameters(JsonElement node) =>
+        Child(node, "inputs") is { } inputs ? Child(inputs, "parameters") : null;
+
+    private static string Raw(JsonElement parameters, string name) =>
+        parameters.TryGetProperty(name, out JsonElement value) ? value.ToString() : string.Empty;
 
     private static int? Number(JsonElement parameters, string name) =>
         !parameters.TryGetProperty(name, out JsonElement value) ? null
         : value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int n) ? n
+        : value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double d) && d == Math.Floor(d) && d is >= int.MinValue and <= int.MaxValue ? (int)d
         : value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int s) ? s
         : null;
 

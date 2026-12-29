@@ -56,14 +56,16 @@ public class TableInventoryReaderTests
                 }),
             // vela#773 second half: one of each, so the command's output covers every section.
             "workflow" when q.Criteria.Conditions.Any(c => c.AttributeName == "category" && c.Operator == ConditionOperator.In) => FakeOrgService.Collection(
-                new Entity("workflow", Guid.NewGuid()) { ["name"] = "Stamp", ["category"] = new OptionSetValue(0), ["statecode"] = new OptionSetValue(1), ["mode"] = new OptionSetValue(1), ["triggeroncreate"] = true, ["createstage"] = new OptionSetValue(20), ["ismanaged"] = false }),
+                new Entity("workflow", Guid.NewGuid()) { ["name"] = "Stamp", ["primaryentity"] = "account", ["category"] = new OptionSetValue(0), ["statecode"] = new OptionSetValue(1), ["mode"] = new OptionSetValue(1), ["scope"] = new OptionSetValue(4), ["triggeroncreate"] = true, ["createstage"] = new OptionSetValue(20), ["triggeronupdateattributelist"] = "name", ["updatestage"] = new OptionSetValue(40), ["ismanaged"] = false }),
+            "workflow" when q.LinkEntities.Any(l => l.LinkToEntityName == "processstage") => FakeOrgService.Collection(
+                new Entity("workflow", Guid.NewGuid()) { ["name"] = "Lead to Account", ["primaryentity"] = "lead", ["category"] = new OptionSetValue(4), ["statecode"] = new OptionSetValue(1), ["ismanaged"] = true }),
             "workflow" => FakeOrgService.Collection(
                 new Entity("workflow", Guid.NewGuid())
                 {
                     ["name"] = "Notify sales",
                     ["statecode"] = new OptionSetValue(1),
                     ["ismanaged"] = false,
-                    ["clientdata"] = "{\"properties\":{\"definition\":{\"triggers\":{\"t\":{\"inputs\":{\"parameters\":{\"subscriptionRequest/message\":3,\"subscriptionRequest/entityname\":\"account\",\"subscriptionRequest/scope\":4,\"subscriptionRequest/filteringattributes\":\"name\"}}}}}}}",
+                    ["clientdata"] = "{\"properties\":{\"definition\":{\"triggers\":{\"t\":{\"inputs\":{\"parameters\":{\"subscriptionRequest/message\":3,\"subscriptionRequest/entityname\":\"account\",\"subscriptionRequest/scope\":4,\"subscriptionRequest/filteringattributes\":\"name\"}}}},\"actions\":{\"Get\":{\"inputs\":{\"host\":{\"connectionName\":\"shared_commondataserviceforapps\",\"operationId\":\"GetItem\"},\"parameters\":{\"entityName\":\"accounts\"}}}}}}}",
                 }),
             "customapi" => FakeOrgService.Collection(
                 new Entity("customapi", Guid.NewGuid()) { ["uniquename"] = "zava_Recalculate", ["isfunction"] = false, ["bindingtype"] = new OptionSetValue(1), ["statecode"] = new OptionSetValue(0) }),
@@ -201,6 +203,7 @@ public class TableInventoryReaderTests
     {
         EntityMetadata metadata = new() { LogicalName = logicalName };
         typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.Attributes))!.SetValue(metadata, attributes);
+        typeof(EntityMetadata).GetProperty(nameof(EntityMetadata.EntitySetName))!.SetValue(metadata, logicalName + "s"); // actions name it
         return metadata;
     }
 
@@ -235,7 +238,7 @@ public class TableCommandTests
         Assert.Equal(4, json.RootElement.GetProperty("steps").GetArrayLength());
         Assert.Equal(1, json.RootElement.GetProperty("hiddenSteps").GetInt32());
         Assert.Equal(2, json.RootElement.GetProperty("hiddenAllTablesSteps").GetInt32());
-        Assert.Equal("realtime", json.RootElement.GetProperty("workflows")[0].GetProperty("mode").GetString());
+        Assert.Equal("realtime", json.RootElement.GetProperty("workflows").EnumerateArray().Single(w => w.GetProperty("name").GetString() == "Stamp").GetProperty("mode").GetString());
         Assert.Equal("Modified", json.RootElement.GetProperty("flows")[0].GetProperty("trigger").GetProperty("changeType").GetString());
         Assert.Equal("entity", json.RootElement.GetProperty("customApis")[0].GetProperty("binding").GetString());
 
@@ -248,11 +251,14 @@ public class TableCommandTests
         Assert.DoesNotContain("ServiceBusPlugin", stdout);
         Assert.Contains("Update PreOperation sync rank 10 on address1_city, address1_country", stdout);
         Assert.Contains("image PreImage (pre): address1_country, name", stdout);
-        Assert.Contains("Workflows, business rules, classic actions, business process flows (1):", stdout);
-        Assert.Contains("  Stamp (workflow, realtime, activated)", stdout);
+        Assert.Contains("Workflows, business rules, classic actions, business process flows (2):", stdout);
+        Assert.Contains("  Stamp (workflow, realtime, scope Organization, activated)", stdout);
         Assert.Contains("    on Create PreOperation", stdout);
+        Assert.Contains("    on Update PostOperation (name)", stdout);
+        Assert.Contains("  Lead to Account (businessProcessFlow, activated, starts on lead, managed)", stdout);
         Assert.Contains("  Notify sales (on)", stdout);
-        Assert.Contains("    trigger: Modified on name, scope Organization", stdout);
+        Assert.Contains("    trigger: Modified (name), scope Organization", stdout);
+        Assert.Contains("    actions: GetItem", stdout);
         Assert.Contains("  zava_Recalculate (action, bound to a row)", stdout);
     }
 

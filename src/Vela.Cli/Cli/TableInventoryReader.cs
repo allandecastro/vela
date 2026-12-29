@@ -15,7 +15,7 @@ namespace Vela.Cli;
 /// </summary>
 internal static class TableInventoryReader
 {
-    internal static TableDocument Read(IOrganizationService service, string table, string? environment)
+    internal static TableDocument Read(IOrganizationService service, string table, string? environment, string? organizationUrl = null)
     {
         // The metadata first: an unknown table fails here, before any step query.
         EntityMetadata metadata = ((RetrieveEntityResponse)service.Execute(new RetrieveEntityRequest
@@ -58,7 +58,7 @@ internal static class TableInventoryReader
             rows.Count(r => !r.AllTables && Hidden(r.Row)),
             rows.Count(r => r.AllTables && Hidden(r.Row)),
             TableLogicReader.Workflows(service, table),
-            TableLogicReader.Flows(service, table, metadata.EntitySetName),
+            TableLogicReader.Flows(service, table, metadata.EntitySetName, organizationUrl),
             TableLogicReader.CustomApis(service, table),
             Columns(metadata));
     }

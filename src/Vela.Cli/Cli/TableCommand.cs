@@ -88,7 +88,7 @@ internal static class TableCommand
         TableDocument document;
         try
         {
-            document = ReadWith(options, service => TableInventoryReader.Read(service, table!, environment));
+            document = ReadWith(options, service => TableInventoryReader.Read(service, table!, environment, url));
         }
         catch (Exception ex) when (DataverseConnectionException.IsConnectionFailure(ex))
         {
@@ -178,7 +178,16 @@ internal static class TableCommand
                 notes.Add(mode);
             }
 
-            notes.Add(workflow.Enabled ? "activated" : "draft");
+            if (workflow.Scope is { } scope)
+            {
+                notes.Add($"scope {scope}");
+            }
+
+            notes.Add(workflow.State);
+            if (!string.Equals(workflow.PrimaryTable, document.Table, StringComparison.OrdinalIgnoreCase))
+            {
+                notes.Add($"starts on {workflow.PrimaryTable}");
+            }
             if (workflow.OnDemand)
             {
                 notes.Add("on demand");
@@ -193,7 +202,7 @@ internal static class TableCommand
             foreach (TableTrigger trigger in workflow.Triggers)
             {
                 string stage = trigger.Stage is { } s ? $" {s}" : string.Empty;
-                string columns = trigger.Columns.Length > 0 ? $" on {string.Join(", ", trigger.Columns)}" : string.Empty;
+                string columns = trigger.Columns.Length > 0 ? $" ({string.Join(", ", trigger.Columns)})" : string.Empty;
                 writer.WriteLine($"    on {trigger.Message}{stage}{columns}");
             }
         }
@@ -207,11 +216,13 @@ internal static class TableCommand
 
         foreach (TableFlow flow in document.Flows)
         {
-            writer.WriteLine($"  {flow.Name} ({(flow.Enabled ? "on" : "off")}{(flow.Managed ? ", managed" : string.Empty)})");
+            writer.WriteLine($"  {flow.Name} ({flow.State}{(flow.Managed ? ", managed" : string.Empty)})");
             if (flow.Trigger is { } trigger)
             {
-                string columns = trigger.FilteringAttributes.Length > 0 ? $" on {string.Join(", ", trigger.FilteringAttributes)}" : string.Empty;
-                writer.WriteLine($"    trigger: {trigger.ChangeType}{columns}, scope {trigger.Scope}");
+                string what = trigger.Action is { } action ? $"{trigger.ChangeType}: {action}" : trigger.ChangeType;
+                string columns = trigger.FilteringAttributes.Length > 0 ? $" ({string.Join(", ", trigger.FilteringAttributes)})" : string.Empty;
+                string scope = trigger.Scope is { } s ? $", scope {s}" : string.Empty;
+                writer.WriteLine($"    trigger: {what}{columns}{scope}");
             }
 
             if (flow.Actions.Length > 0)
