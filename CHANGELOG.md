@@ -172,8 +172,8 @@ All notable changes to Vela are documented here. The format is based on
   the two release lines and how a section reads. See [Changelog](docs/reference/changelog.md).
 - **Scaffold, PROJECT.md:** who owns what (Vela the front matter, the team and its tools the body), and how to write
   the file by hand in an existing project that has none. See [PROJECT.md](docs/guides/scaffold.md#projectmd) (#774).
-- The **AI layer** section follows vela-agentic v0.14.3: see its
-  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.14.3).
+- The **AI layer** section follows vela-agentic v0.17.0: see its
+  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.17.0).
 
 ## [0.36.2] - 2026-12-07 (Vela.Cli)
 
