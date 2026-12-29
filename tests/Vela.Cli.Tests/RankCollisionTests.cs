@@ -474,4 +474,103 @@ public sealed class RankCollisionTests
         Assert.Equal(JoinOperator.LeftOuter, filterLink.JoinOperator);
         Assert.DoesNotContain(filterLink.LinkCriteria.Conditions, c => c.AttributeName == "primaryobjecttypecode");
     }
+
+    // ---- vela#804: hidden platform steps and managed solutions ------------------------------------
+
+    // A hidden step (ishidden) is the platform's own: live, RetrieveMultiple on account has three at stages 10/20/40,
+    // rank 1, which collided with any step of ours at the default rank.
+    [Fact]
+    public void GetEnvironmentRankSteps_skips_hidden_steps_and_reads_managed()
+    {
+        Entity hidden = EnvStep(Guid.NewGuid(), "Update", "account", 40, 0, 1, "Platform");
+        hidden["ishidden"] = new BooleanManagedProperty(true);
+        Entity managed = EnvStep(Guid.NewGuid(), "Update", "account", 40, 0, 1, "ActivityAnalysis");
+        managed["ishidden"] = new BooleanManagedProperty(false);
+        managed["ismanaged"] = true;
+        Entity unmanaged = EnvStep(Guid.NewGuid(), "Update", "account", 40, 0, 1, "Contoso");
+        unmanaged["ismanaged"] = false;
+        // An unmanaged step of a managed assembly (ActivityFeeds on Create of account, seen live) counts as managed.
+        Entity managedAssembly = EnvStep(Guid.NewGuid(), "Update", "account", 40, 0, 1, "ActivityFeeds");
+        managedAssembly["ismanaged"] = false;
+        managedAssembly["asm.ismanaged"] = new AliasedValue("pluginassembly", "ismanaged", true);
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = q => q.Criteria.Conditions.Any(c => c.AttributeName == "sdkmessagefilterid" && c.Operator == ConditionOperator.Null)
+                ? new EntityCollection()
+                : FakeOrgService.Collection(hidden, managed, unmanaged, managedAssembly),
+        };
+
+        List<RankStep> steps = DataverseRegistration.GetEnvironmentRankSteps(service, ["Update"], new HashSet<Guid>(), ["account"], hasGlobalCoordinate: false);
+
+        Assert.Equal(new[] { "ActivityAnalysis:True", "ActivityFeeds:True", "Contoso:False" }, steps.Select(s => $"{s.Label}:{s.Managed}").OrderBy(x => x, StringComparer.Ordinal));
+        Assert.Contains("ishidden", service.Queries[0].ColumnSet.Columns);
+        Assert.Contains("ismanaged", service.Queries[0].ColumnSet.Columns);
+        LinkEntity assembly = service.Queries[0].LinkEntities.Single(l => l.LinkToEntityName == "plugintype").LinkEntities.Single();
+        Assert.Equal(("pluginassembly", "asm"), (assembly.LinkToEntityName, assembly.EntityAlias));
+    }
+
+    [Fact]
+    public void A_collision_only_with_managed_steps_is_info_not_a_warning()
+    {
+        RankStep ours = new("Update", "account", 40, 0, 1, "Zava.Stamp", Ours: true);
+        List<string> info = [];
+
+        IReadOnlyList<string> warnings = RankCollisionDetector.Detect([ours, new("Update", "account", 40, 0, 1, "ActivityAnalysis", Managed: true), new("Update", "account", 40, 0, 1, "Segment", Managed: true)], oursOnly: true, info);
+
+        Assert.Empty(warnings);
+        string line = Assert.Single(info);
+        Assert.Contains("share rank 1 on Update of account", line);
+        Assert.Contains("Yours: Zava.Stamp.", line);
+        Assert.EndsWith("The other steps are managed (the step or its assembly), so only yours can move.", line);
+    }
+
+    // An unmanaged step can be reordered (customer code), and two steps of ours are ours to order: both stay warnings.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void A_collision_with_an_unmanaged_step_or_between_our_steps_stays_a_warning(bool otherManaged, bool secondOurs)
+    {
+        List<RankStep> steps =
+        [
+            new("Update", "account", 40, 0, 1, "Zava.Stamp", Ours: true),
+            new("Update", "account", 40, 0, 1, "Other", Ours: secondOurs, Managed: otherManaged),
+            new("Update", "account", 40, 0, 1, "ActivityAnalysis", Managed: true),
+        ];
+        List<string> info = [];
+
+        IReadOnlyList<string> warnings = RankCollisionDetector.Detect(steps, oursOnly: true, info);
+
+        Assert.Single(warnings);
+        Assert.Empty(info);
+    }
+
+    // Without an info list (the default), every collision is a warning, as before.
+    [Fact]
+    public void Without_an_info_list_a_managed_collision_is_still_a_warning()
+    {
+        Assert.Single(RankCollisionDetector.Detect([new("Update", "account", 40, 0, 1, "Zava.Stamp", Ours: true), new("Update", "account", 40, 0, 1, "ActivityAnalysis", Managed: true)], oursOnly: true));
+    }
+
+    // End to end through the live read: the managed collision lands in the state's info, the hidden one nowhere.
+    [Fact]
+    public void BuildRankCollisionDiagnostics_routes_managed_collisions_to_info_and_ignores_hidden_steps()
+    {
+        Entity hidden = EnvStep(Guid.NewGuid(), "RetrieveMultiple", "account", 20, 0, 1, "Platform");
+        hidden["ishidden"] = new BooleanManagedProperty(true);
+        Entity managed = EnvStep(Guid.NewGuid(), "Update", "account", 40, 0, 1, "ActivityAnalysis");
+        managed["ismanaged"] = true;
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = q => q.Criteria.Conditions.Any(c => c.AttributeName == "sdkmessagefilterid" && c.Operator == ConditionOperator.Null)
+                ? new EntityCollection()
+                : FakeOrgService.Collection(hidden, managed),
+        };
+        List<string> info = [];
+
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(
+            service, [new("Update", "account", 40, 0, 1, "Zava.Stamp"), new("RetrieveMultiple", "account", 20, 0, 1, "Zava.Filter")], new HashSet<Guid>(), info);
+
+        Assert.Empty(warnings);
+        Assert.Contains("ActivityAnalysis", Assert.Single(info));
+    }
 }

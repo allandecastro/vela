@@ -52,7 +52,7 @@ internal static partial class DataverseRegistration
     if (localDesiredSteps is { Count: > 0 })
     {
         Report("Checking execution-order collisions...");
-        diagnostics.AddRange(BuildRankCollisionDiagnostics(service, localDesiredSteps, ourPluginTypeIds));
+        diagnostics.AddRange(BuildRankCollisionDiagnostics(service, localDesiredSteps, ourPluginTypeIds, read.Info));
     }
 
     return new RegistrationState(

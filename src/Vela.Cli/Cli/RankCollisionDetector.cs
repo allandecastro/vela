@@ -8,9 +8,10 @@ namespace Vela.Cli;
 /// A plugin step reduced to the coordinates that decide its pipeline execution order: message, primary
 /// entity, stage, mode and rank. <see cref="Label"/> is the human-readable step name used in warnings.
 /// <see cref="Ours"/>: a step of the deployment. <see cref="EveryTable"/>: a step registered with no table filter,
-/// placed on a table's coordinate because it runs there too (vela#720).
+/// placed on a table's coordinate because it runs there too (vela#720). <see cref="Managed"/>: a live step of a managed
+/// solution, which the deployment cannot reorder (vela#804).
 /// </summary>
-internal readonly record struct RankStep(string Message, string EntityLogicalName, int Stage, int Mode, int Rank, string Label, bool Ours = false, bool EveryTable = false);
+internal readonly record struct RankStep(string Message, string EntityLogicalName, int Stage, int Mode, int Rank, string Label, bool Ours = false, bool EveryTable = false, bool Managed = false);
 
 /// <summary>
 /// Pure detection of execution-order (rank) collisions. Dataverse runs the steps registered on the same
@@ -29,8 +30,10 @@ internal static class RankCollisionDetector
     /// Callers are expected to have already excluded disabled steps, which never execute.
     /// </summary>
     /// <remarks>With <paramref name="oursOnly"/>, a group is reported only when one of its steps is the deployment's:
-    /// steps the deployment does not own are not its to order (vela#720).</remarks>
-    internal static IReadOnlyList<string> Detect(IEnumerable<RankStep> steps, bool oursOnly = false)
+    /// steps the deployment does not own are not its to order (vela#720). With <paramref name="info"/>, a group where
+    /// one step of the deployment shares its rank only with steps of managed solutions goes there instead of the
+    /// warnings: nothing on the other side can be reordered, so it is a fact to know, not a problem (vela#804).</remarks>
+    internal static IReadOnlyList<string> Detect(IEnumerable<RankStep> steps, bool oursOnly = false, List<string>? info = null)
     {
         List<string> warnings = [];
 
@@ -59,7 +62,16 @@ internal static class RankCollisionDetector
                 string[] ours = rankGroup.Any(s => !s.Ours) && rankGroup.Any(s => s.Ours)
                     ? rankGroup.Where(s => s.Ours).Select(s => s.Label).OrderBy(x => x, StringComparer.Ordinal).ToArray()
                     : [];
-                warnings.Add(FormatWarning(group.Key.Message, group.Key.EntityLogicalName, group.Key.Stage, group.Key.Mode, rankGroup.Key, labels, ours));
+                string text = FormatWarning(group.Key.Message, group.Key.EntityLogicalName, group.Key.Stage, group.Key.Mode, rankGroup.Key, labels, ours);
+                bool onlyManagedOthers = rankGroup.Count(s => s.Ours) == 1 && rankGroup.Where(s => !s.Ours).All(s => s.Managed);
+                if (info is not null && onlyManagedOthers)
+                {
+                    info.Add(text + " The other steps are managed (the step or its assembly), so only yours can move.");
+                }
+                else
+                {
+                    warnings.Add(text);
+                }
             }
         }
 
