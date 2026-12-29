@@ -21,7 +21,7 @@ internal static class TableInventoryReader
         EntityMetadata metadata = ((RetrieveEntityResponse)service.Execute(new RetrieveEntityRequest
         {
             LogicalName = table,
-            EntityFilters = EntityFilters.Attributes,
+            EntityFilters = EntityFilters.Entity | EntityFilters.Attributes,
         })).EntityMetadata;
 
         List<(Entity Row, bool AllTables)> rows = service.RetrieveAll(StepQuery(table, filtered: true)).Select(r => (r, false)).ToList();
@@ -51,7 +51,16 @@ internal static class TableInventoryReader
             .ThenBy(s => s.Name, StringComparer.Ordinal)
             .ToArray();
 
-        return new TableDocument(table, environment, steps, rows.Count(r => !r.AllTables && Hidden(r.Row)), rows.Count(r => r.AllTables && Hidden(r.Row)), Columns(metadata));
+        return new TableDocument(
+            table,
+            environment,
+            steps,
+            rows.Count(r => !r.AllTables && Hidden(r.Row)),
+            rows.Count(r => r.AllTables && Hidden(r.Row)),
+            TableLogicReader.Workflows(service, table),
+            TableLogicReader.Flows(service, table, metadata.EntitySetName),
+            TableLogicReader.CustomApis(service, table),
+            Columns(metadata));
     }
 
     private static readonly string[] RelationshipMessages = ["Associate", "Disassociate"];

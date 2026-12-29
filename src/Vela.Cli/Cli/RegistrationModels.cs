@@ -223,7 +223,7 @@ public sealed record CustomApiApplyDefinition(string PluginTypeName, string Uniq
 public sealed record CustomApiParameterApplyDefinition(string Name, bool IsOptional, string? ParameterTypeName, bool IsCollection, string? LogicalEntityName, string UniqueName = "", string Description = "");
 
 /// <summary>The document of <c>vela table show</c> (vela#773): what already runs on a table in an environment.</summary>
-public sealed record TableDocument(string Table, string? Environment, TableStep[] Steps, int HiddenSteps, int HiddenAllTablesSteps, TableColumns Columns)
+public sealed record TableDocument(string Table, string? Environment, TableStep[] Steps, int HiddenSteps, int HiddenAllTablesSteps, TableWorkflow[] Workflows, TableFlow[] Flows, TableCustomApi[] CustomApis, TableColumns Columns)
 {
     [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
     public int SchemaVersion { get; init; } = MachineOutput.SchemaVersion;
@@ -240,3 +240,21 @@ public sealed record TableStepImage(string Alias, string Type, string[] Attribut
 public sealed record TableColumns(string[] NotValidForUpdate, TableComputedColumn[] Computed);
 
 public sealed record TableComputedColumn(string Name, string Kind);
+
+/// <summary>A workflow row whose primary table is the table: <c>Kind</c> is <c>workflow</c> (classic), <c>businessRule</c>,
+/// <c>action</c> (classic) or <c>businessProcessFlow</c>. <c>Mode</c> (<c>background</c> or <c>realtime</c>), <c>OnDemand</c>
+/// and <c>Triggers</c> apply to a classic workflow.</summary>
+public sealed record TableWorkflow(string Name, string Kind, bool Enabled, bool Managed, string? Mode, bool OnDemand, TableTrigger[] Triggers);
+
+/// <summary>A classic workflow's trigger: the message, the stage of a real-time workflow, and the columns of an update.</summary>
+public sealed record TableTrigger(string Message, string? Stage, string[] Columns);
+
+/// <summary>A cloud flow that triggers on the table, or whose Dataverse actions act on it (their operation ids).</summary>
+public sealed record TableFlow(string Name, bool Enabled, bool Managed, TableFlowTrigger? Trigger, string[] Actions);
+
+/// <summary>The Dataverse trigger of a cloud flow on the table: its change type, scope and filtering columns.</summary>
+public sealed record TableFlowTrigger(string ChangeType, string Scope, string[] FilteringAttributes);
+
+/// <summary>A Custom API bound to the table: <c>function</c> or <c>action</c>, bound to a row (<c>entity</c>) or the
+/// table (<c>entityCollection</c>), with its plugin when it has one.</summary>
+public sealed record TableCustomApi(string UniqueName, string Kind, string Binding, string? Handler, string? Assembly, bool Private, bool Managed, bool Enabled);

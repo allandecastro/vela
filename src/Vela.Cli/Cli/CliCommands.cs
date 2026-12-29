@@ -328,7 +328,7 @@ internal static class CliCommands
                 "vela init --name ZavaSales --prefix Zava --publisher-prefix \"$(vela solution show ZavaSales -i)\"",
                 "vela add customapi ApproveOrder --prefix \"$(vela solution show ZavaSales -i)\"",
             ]),
-        new("table", "List what already runs on a table: steps of every assembly, their images, columns an update cannot set (read-only).",
+        new("table", "List what already runs on a table: steps of every assembly, workflows, cloud flows, bound Custom APIs, columns an update cannot set (read-only).",
             ["vela table show <table> [--json] [--out <file>] [connection options]"],
             [
                 ("Output", [Environment, Out, Json, Verbose]),
@@ -339,7 +339,7 @@ internal static class CliCommands
             [
                 "Lists the steps registered on the table by any assembly or service endpoint, with their stage, mode, rank, filtering columns and images, and the steps registered without a table on the table's messages and on Associate / Disassociate (they run for every table). Steps marked hidden (the platform's own) are counted, not listed.",
                 "Columns: those an update cannot set (not valid for update), and the computed ones (calculated, rollup, formula, prompt), which a step should not plan to write.",
-                "Cloud flows, classic workflows and business rules are not listed yet.",
+                "Also lists the classic workflows, business rules, classic actions and business process flows on the table, the cloud flows that trigger on it or act on it (read from their definitions), and the Custom APIs bound to it.",
             ],
             ExitCodes: [Exit(CliExitCodes.ExitSuccess), InvalidArguments, Exit(CliExitCodes.ExitError, "the table could not be read (for example, no such table)"), ConnectionFailure],
             Outputs: [new(OutputDocuments.Table)],

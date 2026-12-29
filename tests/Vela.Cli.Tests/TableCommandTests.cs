@@ -54,6 +54,19 @@ public class TableInventoryReaderTests
                     ["imagetype"] = new OptionSetValue(0),
                     ["attributes"] = "name,address1_country",
                 }),
+            // vela#773 second half: one of each, so the command's output covers every section.
+            "workflow" when q.Criteria.Conditions.Any(c => c.AttributeName == "category" && c.Operator == ConditionOperator.In) => FakeOrgService.Collection(
+                new Entity("workflow", Guid.NewGuid()) { ["name"] = "Stamp", ["category"] = new OptionSetValue(0), ["statecode"] = new OptionSetValue(1), ["mode"] = new OptionSetValue(1), ["triggeroncreate"] = true, ["createstage"] = new OptionSetValue(20), ["ismanaged"] = false }),
+            "workflow" => FakeOrgService.Collection(
+                new Entity("workflow", Guid.NewGuid())
+                {
+                    ["name"] = "Notify sales",
+                    ["statecode"] = new OptionSetValue(1),
+                    ["ismanaged"] = false,
+                    ["clientdata"] = "{\"properties\":{\"definition\":{\"triggers\":{\"t\":{\"inputs\":{\"parameters\":{\"subscriptionRequest/message\":3,\"subscriptionRequest/entityname\":\"account\",\"subscriptionRequest/scope\":4,\"subscriptionRequest/filteringattributes\":\"name\"}}}}}}}",
+                }),
+            "customapi" => FakeOrgService.Collection(
+                new Entity("customapi", Guid.NewGuid()) { ["uniquename"] = "zava_Recalculate", ["isfunction"] = false, ["bindingtype"] = new OptionSetValue(1), ["statecode"] = new OptionSetValue(0) }),
             _ => new EntityCollection(),
         };
         return service;
@@ -222,6 +235,9 @@ public class TableCommandTests
         Assert.Equal(4, json.RootElement.GetProperty("steps").GetArrayLength());
         Assert.Equal(1, json.RootElement.GetProperty("hiddenSteps").GetInt32());
         Assert.Equal(2, json.RootElement.GetProperty("hiddenAllTablesSteps").GetInt32());
+        Assert.Equal("realtime", json.RootElement.GetProperty("workflows")[0].GetProperty("mode").GetString());
+        Assert.Equal("Modified", json.RootElement.GetProperty("flows")[0].GetProperty("trigger").GetProperty("changeType").GetString());
+        Assert.Equal("entity", json.RootElement.GetProperty("customApis")[0].GetProperty("binding").GetString());
 
         (exit, stdout, _) = Run(["show", "account", "--connection-string", Connection]);
         Assert.Equal(ExitSuccess, exit);
@@ -232,6 +248,12 @@ public class TableCommandTests
         Assert.DoesNotContain("ServiceBusPlugin", stdout);
         Assert.Contains("Update PreOperation sync rank 10 on address1_city, address1_country", stdout);
         Assert.Contains("image PreImage (pre): address1_country, name", stdout);
+        Assert.Contains("Workflows, business rules, classic actions, business process flows (1):", stdout);
+        Assert.Contains("  Stamp (workflow, realtime, activated)", stdout);
+        Assert.Contains("    on Create PreOperation", stdout);
+        Assert.Contains("  Notify sales (on)", stdout);
+        Assert.Contains("    trigger: Modified on name, scope Organization", stdout);
+        Assert.Contains("  zava_Recalculate (action, bound to a row)", stdout);
     }
 
     // Review of #803: --out writes the document instead of stdout, as inspect does.

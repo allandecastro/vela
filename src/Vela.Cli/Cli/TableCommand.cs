@@ -164,6 +164,95 @@ internal static class TableCommand
         }
 
         writer.WriteLine();
+        writer.WriteLine($"Workflows, business rules, classic actions, business process flows ({document.Workflows.Length}):");
+        if (document.Workflows.Length == 0)
+        {
+            writer.WriteLine("  (none)");
+        }
+
+        foreach (TableWorkflow workflow in document.Workflows)
+        {
+            List<string> notes = [workflow.Kind];
+            if (workflow.Mode is { } mode)
+            {
+                notes.Add(mode);
+            }
+
+            notes.Add(workflow.Enabled ? "activated" : "draft");
+            if (workflow.OnDemand)
+            {
+                notes.Add("on demand");
+            }
+
+            if (workflow.Managed)
+            {
+                notes.Add("managed");
+            }
+
+            writer.WriteLine($"  {workflow.Name} ({string.Join(", ", notes)})");
+            foreach (TableTrigger trigger in workflow.Triggers)
+            {
+                string stage = trigger.Stage is { } s ? $" {s}" : string.Empty;
+                string columns = trigger.Columns.Length > 0 ? $" on {string.Join(", ", trigger.Columns)}" : string.Empty;
+                writer.WriteLine($"    on {trigger.Message}{stage}{columns}");
+            }
+        }
+
+        writer.WriteLine();
+        writer.WriteLine($"Cloud flows ({document.Flows.Length}):");
+        if (document.Flows.Length == 0)
+        {
+            writer.WriteLine("  (none)");
+        }
+
+        foreach (TableFlow flow in document.Flows)
+        {
+            writer.WriteLine($"  {flow.Name} ({(flow.Enabled ? "on" : "off")}{(flow.Managed ? ", managed" : string.Empty)})");
+            if (flow.Trigger is { } trigger)
+            {
+                string columns = trigger.FilteringAttributes.Length > 0 ? $" on {string.Join(", ", trigger.FilteringAttributes)}" : string.Empty;
+                writer.WriteLine($"    trigger: {trigger.ChangeType}{columns}, scope {trigger.Scope}");
+            }
+
+            if (flow.Actions.Length > 0)
+            {
+                writer.WriteLine($"    actions: {string.Join(", ", flow.Actions)}");
+            }
+        }
+
+        writer.WriteLine();
+        writer.WriteLine($"Custom APIs bound to the table ({document.CustomApis.Length}):");
+        if (document.CustomApis.Length == 0)
+        {
+            writer.WriteLine("  (none)");
+        }
+
+        foreach (TableCustomApi api in document.CustomApis)
+        {
+            List<string> notes = [api.Kind, api.Binding == "entity" ? "bound to a row" : "bound to the table"];
+            if (!api.Enabled)
+            {
+                notes.Add("disabled");
+            }
+
+            if (api.Private)
+            {
+                notes.Add("private");
+            }
+
+            if (api.Managed)
+            {
+                notes.Add("managed");
+            }
+
+            writer.WriteLine($"  {api.UniqueName} ({string.Join(", ", notes)})");
+            if (api.Handler is { } handler)
+            {
+                writer.WriteLine($"    handler: {handler}{(api.Assembly is { } assembly ? $" [{assembly}]" : string.Empty)}");
+            }
+        }
+
+        writer.WriteLine();
         writer.WriteLine($"Columns an update cannot set ({document.Columns.NotValidForUpdate.Length}): {(document.Columns.NotValidForUpdate.Length > 0 ? string.Join(", ", document.Columns.NotValidForUpdate) : "(none)")}");
         writer.WriteLine($"Computed columns ({document.Columns.Computed.Length}): {(document.Columns.Computed.Length > 0 ? string.Join(", ", document.Columns.Computed.Select(c => $"{c.Name} ({c.Kind})")) : "(none)")}");
     }

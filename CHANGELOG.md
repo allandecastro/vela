@@ -104,6 +104,10 @@ All notable changes to Vela are documented here. The format is based on
     filtering columns, handler, state and images;
   - the steps registered without a table on its messages and on Associate / Disassociate, marked as running on all
     tables;
+  - the classic workflows (mode, triggers), business rules, classic actions and business process flows on it;
+  - the cloud flows that trigger on it (change type, scope, filtering columns) or act on it (the operations of
+    their Dataverse actions), read from their definitions;
+  - the Custom APIs bound to it, with their plugin;
   - the columns an update cannot set (not valid for update), and the computed ones (calculated, rollup, formula,
     prompt).
 
