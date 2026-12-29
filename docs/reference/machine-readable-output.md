@@ -212,11 +212,12 @@ the table, followed by the action called in parentheses for a bound or unbound a
 ## `env show`
 
 `vela env show --json` (or `--out <file>`) writes the facts about the environment. `organization.languages` lists
-the provisioned languages, the base language included; a language's `name` is the .NET culture name of its `lcid`,
-absent when .NET does not know it. `organization.baseCurrency` is absent when the organization has none.
-`solutions` holds the visible solutions, unmanaged first; `publisher` and `prefix` are absent when the publisher
-cannot be read. `apps[].tables` lists the distinct tables the app's site map opens (empty for a site map of pages
-and links); `enabled` is false for an inactive app.
+the provisioned languages, the base language included; a language's `code` and `name` come from the environment and
+are absent when it holds none for that `lcid`. `organization.baseCurrency` is absent when the organization has none.
+`packages` holds the installed packages, by application name. `solutions` holds the visible solutions, unmanaged
+first; `publisher` and `prefix` are absent when the publisher cannot be read, and `patchOf` names a patch's parent.
+`apps[].tables` lists the distinct tables the app's site map opens: empty for a site map of pages and dashboards,
+absent when no site map was found for the app. `enabled` is false for an inactive app.
 
 ```json
 {
@@ -225,13 +226,25 @@ and links); `enabled` is false for an inactive app.
   "organization": {
     "name": "zava-dev",
     "version": "9.2.26122.131",
-    "baseLanguage": { "lcid": 1033, "name": "en-US" },
-    "languages": [ { "lcid": 1033, "name": "en-US" }, { "lcid": 1036, "name": "fr-FR" } ],
+    "baseLanguage": { "lcid": 1033, "code": "en-us", "name": "English - United States" },
+    "languages": [
+      { "lcid": 1033, "code": "en-us", "name": "English - United States" },
+      { "lcid": 1036, "code": "fr-fr", "name": "French - France" }
+    ],
     "baseCurrency": { "isoCode": "EUR", "name": "Euro" }
   },
+  "packages": [
+    {
+      "uniqueName": "msdynce_SalesAnchor", "application": "msdynce_Sales", "version": "9.0.26122.10006",
+      "publisher": "Package Long Name", "installedOn": "2026-07-25T05:09:47Z"
+    }
+  ],
   "solutions": [
     { "uniqueName": "ZavaSales", "name": "Zava Sales", "version": "1.0.0.0", "managed": false, "publisher": "Zava", "prefix": "zava" },
-    { "uniqueName": "msdynce_Sales", "name": "Dynamics 365 Sales", "version": "9.0.2.1", "managed": true, "publisher": "Dynamics 365", "prefix": "msdyn" }
+    {
+      "uniqueName": "msdyn_OmnichannelSMSPatch", "name": "Omnichannel - SMS Patch", "version": "1.5.29.30", "managed": true,
+      "publisher": "Dynamics 365", "prefix": "msdyn", "patchOf": "Omnichannel – SMS"
+    }
   ],
   "apps": [
     { "uniqueName": "msdynce_saleshub", "name": "Sales Hub", "managed": true, "enabled": true, "tables": ["account", "contact", "lead", "opportunity"] }

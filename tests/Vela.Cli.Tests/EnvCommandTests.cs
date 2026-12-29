@@ -28,6 +28,7 @@ public class EnvInventoryReaderTests
               <SubArea Id="nav_accts" Entity="account" />
               <SubArea Id="nav_conts" Entity="Contact" />
               <SubArea Id="dashboards" Url="/workplace/home_dashboards.aspx" />
+              <SubArea Id="slas" Url="/main.aspx?pagetype=entitylist&amp;ETN=SLA&amp;viewid=1" />
             </Group>
             <Group Id="Sales">
               <SubArea Id="nav_opps" Entity="opportunity" />
@@ -48,9 +49,15 @@ public class EnvInventoryReaderTests
                 ["basecurrencyid"] = new EntityReference("transactioncurrency", Currency) { Name = "Euro" },
             }),
             "solution" => FakeOrgService.Collection(
-                Solution("msdynce_Sales", "Dynamics 365 Sales", "9.0.2.1", managed: true, "Dynamics 365", "msdyn"),
+                Solution("msdyn_OmnichannelSMSPatch", "Omnichannel - SMS Patch", "1.5.29.30", managed: true, "Dynamics 365", "msdyn", patchOf: "Omnichannel – SMS"),
                 Solution("ZavaSales", "Zava Sales", "1.0.0.0", managed: false, "Zava", "zava"),
                 Solution("Orphan", "No publisher", "1.0", managed: false, null, null)),
+            "package" => FakeOrgService.Collection(
+                Package("msdynce_SalesAnchor", "msdynce_Sales", "9.0.26122.10006"),
+                Package("msdynce_ServiceAnchor", "msdynce_Service", "9.0.26121.1006")),
+            "languagelocale" => FakeOrgService.Collection(
+                new Entity("languagelocale", Guid.NewGuid()) { ["localeid"] = 1033, ["code"] = "en-us", ["name"] = "English - United States" },
+                new Entity("languagelocale", Guid.NewGuid()) { ["localeid"] = 1036, ["code"] = "fr-fr", ["name"] = "French - France" }),
             "appmodule" => FakeOrgService.Collection(
                 App("msdynce_saleshub", "Sales Hub", managed: true, state: 0, SalesHubUnique),
                 App("zava_Sales", "Zava Sales", managed: false, state: 1, Guid.NewGuid()),
@@ -82,8 +89,8 @@ public class EnvInventoryReaderTests
         EnvOrganization org = EnvInventoryReader.Organization(Org());
 
         Assert.Equal(("zava-dev", "9.2.26122.131"), (org.Name, org.Version));
-        Assert.Equal(new EnvLanguage(1033, "en-US"), org.BaseLanguage);
-        Assert.Equal(new[] { "1033:en-US", "1036:fr-FR" }, org.Languages.Select(l => $"{l.Lcid}:{l.Name}"));
+        Assert.Equal(new EnvLanguage(1033, "en-us", "English - United States"), org.BaseLanguage);
+        Assert.Equal(new[] { "1033:en-us", "1036:fr-fr" }, org.Languages.Select(l => $"{l.Lcid}:{l.Code}"));
         Assert.Equal(new EnvCurrency("EUR", "Euro"), org.BaseCurrency);
     }
 
@@ -100,13 +107,54 @@ public class EnvInventoryReaderTests
         Assert.Equal(new[] { 1033, 1036 }, EnvInventoryReader.Organization(service).Languages.Select(l => l.Lcid));
     }
 
-    [Theory]
-    [InlineData(1036, "fr-FR")]
-    [InlineData(3082, "es-ES")]
-    [InlineData(999999, null)]
-    public void A_language_is_named_after_its_culture_when_dotnet_knows_it(int lcid, string? name)
+    // Review of #808: the names come from the environment's languagelocale table, not from the host's cultures (empty
+    // under invariant globalization); a language the table does not hold keeps its LCID alone.
+    [Fact]
+    public void Languages_are_named_from_the_environment()
     {
-        Assert.Equal(new EnvLanguage(lcid, name), EnvInventoryReader.Language(lcid));
+        FakeOrgService service = Org();
+        Func<OrganizationRequest, OrganizationResponse?> inner = service.OnExecute!;
+        service.OnExecute = r => r is RetrieveProvisionedLanguagesRequest
+            ? new RetrieveProvisionedLanguagesResponse { Results = { ["RetrieveProvisionedLanguages"] = new[] { 1036, 3082 } } }
+            : inner(r);
+
+        EnvOrganization org = EnvInventoryReader.Organization(service);
+
+        Assert.Equal(new[]
+        {
+            new EnvLanguage(1033, "en-us", "English - United States"),
+            new EnvLanguage(1036, "fr-fr", "French - France"),
+            new EnvLanguage(3082, null, null),
+        }, org.Languages);
+        QueryExpression query = service.Queries.Single(q => q.EntityName == "languagelocale");
+        Assert.Equal(new object[] { 1033, 1036, 3082 }, query.Criteria.Conditions.Single(c => c.AttributeName == "localeid").Values);
+    }
+
+    [Fact]
+    public void An_organization_without_a_base_currency_has_none()
+    {
+        FakeOrgService service = Org();
+        Func<QueryExpression, EntityCollection> inner = service.OnRetrieveMultiple;
+        service.OnRetrieveMultiple = q => q.EntityName == "organization"
+            ? FakeOrgService.Collection(new Entity("organization", Guid.NewGuid()) { ["name"] = "zava-dev", ["languagecode"] = 1033 })
+            : inner(q);
+
+        Assert.Null(EnvInventoryReader.Organization(service).BaseCurrency);
+    }
+
+    // Review of #808: the first-party apps are installed packages; their solutions are hidden (msdynce_Sales is not
+    // visible, seen live), so the visible solutions alone did not show Dynamics 365 Sales or Customer Service.
+    [Fact]
+    public void Packages_list_the_installed_first_party_apps()
+    {
+        FakeOrgService service = Org();
+
+        EnvPackage[] packages = EnvInventoryReader.Packages(service);
+
+        Assert.Equal(new[] { "msdynce_Sales 9.0.26122.10006 msdynce_SalesAnchor", "msdynce_Service 9.0.26121.1006 msdynce_ServiceAnchor" }, packages.Select(p => $"{p.Application} {p.Version} {p.UniqueName}"));
+        Assert.Equal("Microsoft Dynamics 365", packages[0].Publisher);
+        Assert.Equal(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), packages[0].InstalledOn);
+        Assert.Equal("package", Assert.Single(service.Queries).EntityName);
     }
 
     [Fact]
@@ -118,9 +166,9 @@ public class EnvInventoryReaderTests
 
         Assert.Equal(new[]
         {
-            new EnvSolution("Orphan", "No publisher", "1.0", false, null, null),
-            new EnvSolution("ZavaSales", "Zava Sales", "1.0.0.0", false, "Zava", "zava"),
-            new EnvSolution("msdynce_Sales", "Dynamics 365 Sales", "9.0.2.1", true, "Dynamics 365", "msdyn"),
+            new EnvSolution("Orphan", "No publisher", "1.0", false, null, null, null),
+            new EnvSolution("ZavaSales", "Zava Sales", "1.0.0.0", false, "Zava", "zava", null),
+            new EnvSolution("msdyn_OmnichannelSMSPatch", "Omnichannel - SMS Patch", "1.5.29.30", true, "Dynamics 365", "msdyn", "Omnichannel – SMS"),
         }, solutions);
         QueryExpression query = Assert.Single(service.Queries);
         Assert.Contains(query.Criteria.Conditions, c => c.AttributeName == "isvisible" && (bool)c.Values.Single());
@@ -135,28 +183,48 @@ public class EnvInventoryReaderTests
 
         EnvApp[] apps = EnvInventoryReader.Apps(service);
 
+        // zava_Sales has no site map component (null), the Outlook app's site map opens no table (empty); sla comes from
+        // a Url sub-area's etn (review of #808).
         Assert.Equal(new[]
         {
-            "zava_Sales:False:False:",
+            "zava_Sales:False:False:null",
             "AppforOutlookModule:True:True:",
-            "msdynce_saleshub:True:True:account,contact,opportunity",
-        }, apps.Select(a => $"{a.UniqueName}:{a.Managed}:{a.Enabled}:{string.Join(",", a.Tables)}"));
+            "msdynce_saleshub:True:True:account,contact,opportunity,sla",
+        }, apps.Select(a => $"{a.UniqueName}:{a.Managed}:{a.Enabled}:{(a.Tables is null ? "null" : string.Join(",", a.Tables))}"));
         QueryExpression components = service.Queries.Single(q => q.EntityName == "appmodulecomponent");
         Assert.Equal(62, components.Criteria.Conditions.Single(c => c.AttributeName == "componenttype").Values.Single());
+        // Review of #808: site maps are read one by one (Retrieve), never through RetrieveMultiple, which returned a
+        // shorter XML live.
+        Assert.DoesNotContain(service.Queries, q => q.EntityName == "sitemap");
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("<SiteMap><Area>")]
+    [InlineData("<SiteMap><SubArea Url=\"/main.aspx?pagetype=dashboard\" /><SubArea Url=\"no-query\" /><SubArea Url=\"/x?etn=\" /></SiteMap>")]
     public void A_site_map_that_cannot_be_read_gives_no_table(string? xml)
     {
         Assert.Empty(EnvInventoryReader.SiteMapTables(xml));
     }
 
-    private static Entity Solution(string unique, string name, string version, bool managed, string? publisher, string? prefix)
+    private static Entity Package(string unique, string application, string version) => new("package", Guid.NewGuid())
+    {
+        ["packageuniquename"] = unique,
+        ["applicationname"] = application,
+        ["packageversion"] = version,
+        ["publishername"] = "Microsoft Dynamics 365",
+        ["installedon"] = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc),
+    };
+
+    private static Entity Solution(string unique, string name, string version, bool managed, string? publisher, string? prefix, string? patchOf = null)
     {
         Entity row = new("solution", Guid.NewGuid()) { ["uniquename"] = unique, ["friendlyname"] = name, ["version"] = version, ["ismanaged"] = managed };
+        if (patchOf is not null)
+        {
+            row["parentsolutionid"] = new EntityReference("solution", Guid.NewGuid()) { Name = patchOf };
+        }
+
         if (publisher is not null)
         {
             row["pub.friendlyname"] = new AliasedValue("publisher", "friendlyname", publisher);
@@ -195,23 +263,29 @@ public class EnvCommandTests
         Assert.Equal(1, json.RootElement.GetProperty("schemaVersion").GetInt32());
         JsonElement org = json.RootElement.GetProperty("organization");
         Assert.Equal("9.2.26122.131", org.GetProperty("version").GetString());
-        Assert.Equal("en-US", org.GetProperty("baseLanguage").GetProperty("name").GetString());
+        Assert.Equal("en-us", org.GetProperty("baseLanguage").GetProperty("code").GetString());
+        Assert.Equal("msdynce_Sales", json.RootElement.GetProperty("packages")[0].GetProperty("application").GetString());
         Assert.Equal("EUR", org.GetProperty("baseCurrency").GetProperty("isoCode").GetString());
         Assert.Equal(3, json.RootElement.GetProperty("solutions").GetArrayLength());
         Assert.Equal("opportunity", json.RootElement.GetProperty("apps")[2].GetProperty("tables")[2].GetString());
+        Assert.True(!json.RootElement.GetProperty("apps")[0].TryGetProperty("tables", out JsonElement none) || none.ValueKind == JsonValueKind.Null); // no site map
 
         (exit, stdout, _) = Run(["show", "--connection-string", Connection]);
         Assert.Equal(ExitSuccess, exit);
         Assert.Contains("Environment zava-dev", stdout);
         Assert.Contains("  version: 9.2.26122.131", stdout);
-        Assert.Contains("  languages: en-US (1033), fr-FR (1036)", stdout);
+        Assert.Contains("  languages: en-us (1033), fr-fr (1036)", stdout);
+        Assert.Contains("Installed packages (2):", stdout);
+        Assert.Contains("  msdynce_Sales 9.0.26122.10006 (msdynce_SalesAnchor)", stdout);
+        Assert.Contains("(managed, Dynamics 365 (msdyn), patch of Omnichannel – SMS): Omnichannel - SMS Patch", stdout);
         Assert.Contains("  base currency: EUR (Euro)", stdout);
         Assert.Contains("Solutions (3: 2 unmanaged, 1 managed):", stdout);
         Assert.Contains("  ZavaSales 1.0.0.0 (unmanaged, Zava (zava)): Zava Sales", stdout);
         Assert.Contains("  Orphan 1.0 (unmanaged): No publisher", stdout);
         Assert.Contains("  zava_Sales (unmanaged, inactive): Zava Sales", stdout);
-        Assert.Contains("    tables: account, contact, opportunity", stdout);
+        Assert.Contains("    tables: account, contact, opportunity, sla", stdout);
         Assert.Contains("    tables: (none in its site map)", stdout);
+        Assert.Contains("    tables: (no site map found)", stdout);
     }
 
     [Fact]

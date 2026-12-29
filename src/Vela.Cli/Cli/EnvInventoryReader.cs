@@ -18,7 +18,7 @@ namespace Vela.Cli;
 internal static class EnvInventoryReader
 {
     internal static EnvDocument Read(IOrganizationService service, string? environment) =>
-        new(environment, Organization(service), Solutions(service), Apps(service));
+        new(environment, Organization(service), Packages(service), Solutions(service), Apps(service));
 
     internal static EnvOrganization Organization(IOrganizationService service)
     {
@@ -39,34 +39,63 @@ internal static class EnvInventoryReader
             currency = new EnvCurrency(row.GetAttributeValue<string>("isocurrencycode") ?? string.Empty, row.GetAttributeValue<string>("currencyname") ?? currencyRef.Name ?? string.Empty);
         }
 
+        int[] lcids = provisioned.Union([baseLanguage]).Where(l => l != 0).OrderBy(l => l).ToArray();
+        Dictionary<int, EnvLanguage> languages = Languages(service, lcids);
+        EnvLanguage Language(int lcid) => languages.TryGetValue(lcid, out EnvLanguage? found) ? found : new EnvLanguage(lcid, null, null);
+
         return new EnvOrganization(
             Name: organization.GetAttributeValue<string>("name") ?? string.Empty,
             Version: version,
             BaseLanguage: Language(baseLanguage),
-            Languages: provisioned.Union([baseLanguage]).Where(l => l != 0).OrderBy(l => l).Select(Language).ToArray(),
+            Languages: lcids.Select(Language).ToArray(),
             BaseCurrency: currency);
     }
 
-    // The culture name is .NET's for the LCID, not read from the environment; null when .NET does not know it.
-    internal static EnvLanguage Language(int lcid)
+    // The code and name of each language come from the environment's languagelocale table (en-us, English - United
+    // States), not from the host's cultures, which are empty under invariant globalization.
+    private static Dictionary<int, EnvLanguage> Languages(IOrganizationService service, int[] lcids)
     {
-        string? name;
-        try
+        if (lcids.Length == 0)
         {
-            name = CultureInfo.GetCultureInfo(lcid).Name;
-        }
-        catch (CultureNotFoundException)
-        {
-            name = null;
+            return new Dictionary<int, EnvLanguage>();
         }
 
-        return new EnvLanguage(lcid, string.IsNullOrEmpty(name) ? null : name);
+        QueryExpression query = new("languagelocale") { ColumnSet = new ColumnSet("localeid", "code", "name") };
+        query.Criteria.AddCondition("localeid", ConditionOperator.In, lcids.Cast<object>().ToArray());
+        Dictionary<int, EnvLanguage> found = new();
+        foreach (Entity row in service.RetrieveAll(query))
+        {
+            if (row.GetAttributeValue<int?>("localeid") is { } lcid)
+            {
+                found[lcid] = new EnvLanguage(lcid, row.GetAttributeValue<string>("code"), row.GetAttributeValue<string>("name"));
+            }
+        }
+
+        return found;
     }
 
-    /// <summary>The visible solutions (the ones the maker portal lists), managed or not, with their publisher.</summary>
+    /// <summary>
+    /// The packages installed in the environment (the <c>package</c> table): the first-party apps such as Dynamics 365
+    /// Sales or Customer Service and their parts, with their version. Their solutions are mostly not visible, so the
+    /// solutions list alone does not show them (msdynce_Sales is hidden, seen live).
+    /// </summary>
+    internal static EnvPackage[] Packages(IOrganizationService service) =>
+        service.RetrieveAll(new QueryExpression("package") { ColumnSet = new ColumnSet("applicationname", "packageuniquename", "packageversion", "publishername", "installedon") })
+            .Select(row => new EnvPackage(
+                UniqueName: row.GetAttributeValue<string>("packageuniquename") ?? string.Empty,
+                Application: row.GetAttributeValue<string>("applicationname") ?? string.Empty,
+                Version: row.GetAttributeValue<string>("packageversion") ?? string.Empty,
+                Publisher: row.GetAttributeValue<string>("publishername"),
+                InstalledOn: row.GetAttributeValue<DateTime?>("installedon")))
+            .OrderBy(p => p.Application, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(p => p.UniqueName, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    /// <summary>The visible solutions (<c>isvisible</c>), managed or not, with their publisher; a patch names its
+    /// parent solution.</summary>
     internal static EnvSolution[] Solutions(IOrganizationService service)
     {
-        QueryExpression query = new("solution") { ColumnSet = new ColumnSet("uniquename", "friendlyname", "version", "ismanaged") };
+        QueryExpression query = new("solution") { ColumnSet = new ColumnSet("uniquename", "friendlyname", "version", "ismanaged", "parentsolutionid") };
         query.Criteria.AddCondition("isvisible", ConditionOperator.Equal, true);
         LinkEntity publisher = query.AddLink("publisher", "publisherid", "publisherid", JoinOperator.LeftOuter);
         publisher.EntityAlias = "pub";
@@ -79,7 +108,8 @@ internal static class EnvInventoryReader
                 Version: row.GetAttributeValue<string>("version") ?? string.Empty,
                 Managed: row.GetAttributeValue<bool?>("ismanaged") ?? false,
                 Publisher: Aliased(row, "pub.friendlyname"),
-                Prefix: Aliased(row, "pub.customizationprefix")))
+                Prefix: Aliased(row, "pub.customizationprefix"),
+                PatchOf: row.GetAttributeValue<EntityReference>("parentsolutionid")?.Name))
             .OrderBy(s => s.Managed)
             .ThenBy(s => s.UniqueName, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -107,8 +137,8 @@ internal static class EnvInventoryReader
             }
         }
 
-        // Each site map is read on its own: a RetrieveMultiple of the same row returned a shorter XML (18 tables instead
-        // of 43 for Customer Service Hub, seen live), while Retrieve returns the one the app shows.
+        // Each site map is read on its own: a RetrieveMultiple of the same row returned a shorter XML, without the
+        // Service Management area of Customer Service Hub (18 tables instead of 42, seen live).
         Dictionary<Guid, string[]> tablesOfSiteMap = new();
         foreach (Guid siteMap in apps
             .Select(a => a.GetAttributeValue<Guid?>("appmoduleidunique"))
@@ -124,7 +154,8 @@ internal static class EnvInventoryReader
             .Select(app =>
             {
                 Guid? unique = app.GetAttributeValue<Guid?>("appmoduleidunique");
-                string[] tables = unique is { } u && siteMapOfApp.TryGetValue(u, out Guid siteMap) && tablesOfSiteMap.TryGetValue(siteMap, out string[]? found) ? found : [];
+                // null: no site map was found for the app; empty: its site map opens no table (pages, dashboards).
+                string[]? tables = unique is { } u && siteMapOfApp.TryGetValue(u, out Guid siteMap) && tablesOfSiteMap.TryGetValue(siteMap, out string[]? found) ? found : null;
                 return new EnvApp(
                     UniqueName: app.GetAttributeValue<string>("uniquename") ?? string.Empty,
                     Name: app.GetAttributeValue<string>("name") ?? string.Empty,
@@ -139,7 +170,8 @@ internal static class EnvInventoryReader
 
     private const int SiteMapComponentType = 62;
 
-    /// <summary>The distinct tables a site map's sub-areas open, sorted; none when the XML cannot be read.</summary>
+    /// <summary>The distinct tables a site map's sub-areas open, sorted: their <c>Entity</c>, or the <c>etn</c> of a
+    /// <c>Url</c> such as <c>/main.aspx?pagetype=entitylist&amp;etn=sla</c>; none when the XML cannot be read.</summary>
     internal static string[] SiteMapTables(string? siteMapXml)
     {
         if (string.IsNullOrWhiteSpace(siteMapXml))
@@ -151,7 +183,7 @@ internal static class EnvInventoryReader
         {
             return XDocument.Parse(siteMapXml!).Descendants()
                 .Where(e => e.Name.LocalName == "SubArea")
-                .Select(e => e.Attribute("Entity")?.Value?.Trim().ToLowerInvariant())
+                .Select(e => (e.Attribute("Entity")?.Value ?? EntityOfUrl(e.Attribute("Url")?.Value))?.Trim().ToLowerInvariant())
                 .Where(t => !string.IsNullOrEmpty(t))
                 .Select(t => t!)
                 .Distinct(StringComparer.Ordinal)
@@ -162,6 +194,26 @@ internal static class EnvInventoryReader
         {
             return [];
         }
+    }
+
+    private static string? EntityOfUrl(string? url)
+    {
+        int query = url?.IndexOf('?') ?? -1;
+        if (query < 0)
+        {
+            return null;
+        }
+
+        foreach (string pair in url!.Substring(query + 1).Split('&'))
+        {
+            int equals = pair.IndexOf('=');
+            if (equals > 0 && string.Equals(pair.Substring(0, equals), "etn", StringComparison.OrdinalIgnoreCase))
+            {
+                return Uri.UnescapeDataString(pair.Substring(equals + 1));
+            }
+        }
+
+        return null;
     }
 
     private static string? Aliased(Entity row, string name) =>

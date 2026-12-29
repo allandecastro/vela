@@ -131,13 +131,21 @@ internal static class EnvCommand
         }
 
         writer.WriteLine();
+        writer.WriteLine($"Installed packages ({document.Packages.Length}):");
+        foreach (EnvPackage package in document.Packages)
+        {
+            writer.WriteLine($"  {package.Application} {package.Version} ({package.UniqueName})");
+        }
+
+        writer.WriteLine();
         EnvSolution[] unmanaged = document.Solutions.Where(s => !s.Managed).ToArray();
         EnvSolution[] managed = document.Solutions.Where(s => s.Managed).ToArray();
         writer.WriteLine($"Solutions ({document.Solutions.Length}: {unmanaged.Length} unmanaged, {managed.Length} managed):");
         foreach (EnvSolution solution in unmanaged.Concat(managed))
         {
             string publisher = solution.Publisher is { } p ? $", {p}{(solution.Prefix is { } prefix ? $" ({prefix})" : string.Empty)}" : string.Empty;
-            writer.WriteLine($"  {solution.UniqueName} {solution.Version} ({(solution.Managed ? "managed" : "unmanaged")}{publisher}): {solution.Name}");
+            string patch = solution.PatchOf is { } parent ? $", patch of {parent}" : string.Empty;
+            writer.WriteLine($"  {solution.UniqueName} {solution.Version} ({(solution.Managed ? "managed" : "unmanaged")}{publisher}{patch}): {solution.Name}");
         }
 
         writer.WriteLine();
@@ -156,10 +164,10 @@ internal static class EnvCommand
             }
 
             writer.WriteLine($"  {app.UniqueName} ({string.Join(", ", notes)}): {app.Name}");
-            writer.WriteLine($"    tables: {(app.Tables.Length == 0 ? "(none in its site map)" : string.Join(", ", app.Tables))}");
+            writer.WriteLine($"    tables: {app.Tables switch { null => "(no site map found)", [] => "(none in its site map)", var tables => string.Join(", ", tables) }}");
         }
     }
 
     private static string Describe(EnvLanguage language) =>
-        language.Name is { } name ? $"{name} ({language.Lcid})" : language.Lcid.ToString(CultureInfo.InvariantCulture);
+        language.Code is { } code ? $"{code} ({language.Lcid})" : language.Lcid.ToString(CultureInfo.InvariantCulture);
 }

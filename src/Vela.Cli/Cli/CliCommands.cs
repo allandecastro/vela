@@ -344,7 +344,7 @@ internal static class CliCommands
             ExitCodes: [Exit(CliExitCodes.ExitSuccess), InvalidArguments, Exit(CliExitCodes.ExitError, "the table could not be read (for example, no such table)"), ConnectionFailure],
             Outputs: [new(OutputDocuments.Table)],
             Examples: ["vela table show account --url https://zava.crm.dynamics.com", "vela table show account -i --json"]),
-        new("env", "Show the facts about an environment: version, languages, base currency, installed solutions, model-driven apps and their tables (read-only).",
+        new("env", "Show the facts about an environment: version, languages, base currency, installed packages, solutions, model-driven apps and their tables (read-only).",
             ["vela env show [--json] [--out <file>] [connection options]"],
             [
                 ("Output", [Environment, Out, Json, Verbose]),
@@ -353,9 +353,8 @@ internal static class CliCommands
             ],
             Notes:
             [
-                "Solutions: the visible ones, managed or not, with their version and publisher. Apps: each model-driven app with the tables its site map opens.",
-                "Facts only: which app is the project's, or which languages it supports, belongs in the project's own files.",
-                "Read with the connected identity's privileges: a user who cannot read every app sees only some of them.",
+                "Packages: the installed packages (first-party apps such as Dynamics 365 Sales and their parts), whose solutions are mostly hidden. Solutions: the visible ones, managed or not, with their version and publisher. Apps: each model-driven app with the tables its site map opens.",
+                "Facts only: which app is the project's, or which languages it supports, belongs in the project's own files. App names are in the connected user's language.",
             ],
             ExitCodes: [Exit(CliExitCodes.ExitSuccess), InvalidArguments, Exit(CliExitCodes.ExitError, "the environment could not be read"), ConnectionFailure],
             Outputs: [new(OutputDocuments.Env)],
