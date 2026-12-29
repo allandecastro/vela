@@ -94,9 +94,12 @@ internal static partial class DataverseRegistration
                 int rank = NormalizeRegistrationRank(step.GetAttributeValue<int?>("rank") ?? 1);
                 string label = step.GetAttributeValue<string>("name") ?? "(unnamed step)";
                 // Managed: the step, or the assembly of its plugin type. A platform feature can create an unmanaged step
-                // for its managed assembly (ActivityFeeds.Plugins on Create of account, seen live).
+                // for its managed assembly (ActivityFeeds.Plugins on Create of account, seen live). A service endpoint
+                // step (webhook, Service Bus) also carries a plugin type, the platform's managed relay
+                // (Microsoft.Crm.ServiceBus): its assembly says nothing about who owns the step, so only the step counts.
+                bool pluginHandler = step.GetAttributeValue<EntityReference>("eventhandler")?.LogicalName is null or "plugintype";
                 bool managed = step.GetAttributeValue<bool?>("ismanaged") == true
-                    || (step.GetAttributeValue<AliasedValue>("asm.ismanaged")?.Value as bool?) == true;
+                    || (pluginHandler && (step.GetAttributeValue<AliasedValue>("asm.ismanaged")?.Value as bool?) == true);
                 result.Add(new RankStep(message, entity, stage, mode, rank, label, Managed: managed));
             }
         }

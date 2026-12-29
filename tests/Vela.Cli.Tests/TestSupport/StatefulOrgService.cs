@@ -375,11 +375,14 @@ internal sealed class StatefulOrgService : IOrganizationService
     private Entity Existing(string entityName, Guid id) =>
         Table(entityName).TryGetValue(id, out Entity? row) ? row : throw Fault($"{entityName} With Id = {id} Does Not Exist");
 
-    private Entity? Join(Entity row, IEnumerable<LinkEntity> links)
+    // A nested link joins from its parent link's row (source), like the platform: plugintype -> pluginassembly reads
+    // pluginassemblyid on the plugin type, not on the step.
+    private Entity? Join(Entity row, IEnumerable<LinkEntity> links, Entity? source = null)
     {
+        source ??= row;
         foreach (LinkEntity link in links)
         {
-            object? fromValue = Normalize(row.Contains(link.LinkFromAttributeName) ? row[link.LinkFromAttributeName] : null);
+            object? fromValue = Normalize(source.Contains(link.LinkFromAttributeName) ? source[link.LinkFromAttributeName] : null);
             Entity? target = fromValue == null
                 ? null
                 : Table(link.LinkToEntityName).Values.FirstOrDefault(candidate =>
@@ -405,7 +408,7 @@ internal sealed class StatefulOrgService : IOrganizationService
                 }
             }
 
-            if (link.LinkEntities.Count > 0 && Join(row, link.LinkEntities) == null)
+            if (link.LinkEntities.Count > 0 && Join(row, link.LinkEntities, target) == null)
             {
                 return null;
             }

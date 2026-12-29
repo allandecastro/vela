@@ -66,7 +66,7 @@ internal static class RankCollisionDetector
                 bool onlyManagedOthers = rankGroup.Count(s => s.Ours) == 1 && rankGroup.Where(s => !s.Ours).All(s => s.Managed);
                 if (info is not null && onlyManagedOthers)
                 {
-                    info.Add(text + " The other steps are managed (the step or its assembly), so only yours can move.");
+                    info.Add(text + " Every other step here is managed (the step or its plugin assembly), so only yours can move.");
                 }
                 else
                 {

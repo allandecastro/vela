@@ -521,13 +521,13 @@ public sealed class RankCollisionTests
         string line = Assert.Single(info);
         Assert.Contains("share rank 1 on Update of account", line);
         Assert.Contains("Yours: Zava.Stamp.", line);
-        Assert.EndsWith("The other steps are managed (the step or its assembly), so only yours can move.", line);
+        Assert.EndsWith("Every other step here is managed (the step or its plugin assembly), so only yours can move.", line);
     }
 
     // An unmanaged step can be reordered (customer code), and two steps of ours are ours to order: both stay warnings.
     [Theory]
     [InlineData(false, false)]
-    [InlineData(true, true)]
+    [InlineData(false, true)]
     public void A_collision_with_an_unmanaged_step_or_between_our_steps_stays_a_warning(bool otherManaged, bool secondOurs)
     {
         List<RankStep> steps =
@@ -572,5 +572,75 @@ public sealed class RankCollisionTests
 
         Assert.Empty(warnings);
         Assert.Contains("ActivityAnalysis", Assert.Single(info));
+    }
+
+    // Review of #805: a webhook / Service Bus step carries the platform's relay plugin type, whose assembly
+    // (Microsoft.Crm.ServiceBus) is managed: that must not make a customer's unmanaged webhook step "managed".
+    [Fact]
+    public void An_unmanaged_service_endpoint_step_is_not_managed_through_the_relay_assembly()
+    {
+        Entity webhook = EnvStep(Guid.NewGuid(), "Update", "account", 40, 0, 1, "Customer webhook");
+        webhook["eventhandler"] = new EntityReference("serviceendpoint", Guid.NewGuid());
+        webhook["ismanaged"] = false;
+        webhook["asm.ismanaged"] = new AliasedValue("pluginassembly", "ismanaged", true);
+        var service = new FakeOrgService
+        {
+            OnRetrieveMultiple = q => q.Criteria.Conditions.Any(c => c.AttributeName == "sdkmessagefilterid" && c.Operator == ConditionOperator.Null)
+                ? new EntityCollection()
+                : FakeOrgService.Collection(webhook),
+        };
+        List<string> info = [];
+
+        IReadOnlyList<string> warnings = DataverseRegistration.BuildRankCollisionDiagnostics(service, [new("Update", "account", 40, 0, 1, "Zava.Stamp")], new HashSet<Guid>(), info);
+
+        Assert.Contains("Customer webhook", Assert.Single(warnings));
+        Assert.Empty(info);
+    }
+
+    // Review of #805: the real query against the stateful fake (rows joined like the platform, plugintype ->
+    // pluginassembly nested), through ReadDataverseState: the managed collision lands in the state's Info, the
+    // unmanaged one in its Diagnostics, the hidden step nowhere.
+    [Fact]
+    public void ReadDataverseState_reports_managed_collisions_as_info_and_unmanaged_ones_as_warnings()
+    {
+        StatefulOrgService org = new();
+        org.SeedMessage("Update", "account");
+        org.SeedMessage("Create", "account");
+        org.SeedMessage("Delete", "account");
+        Guid Assembly(string name, bool managed) => org.Create(new Entity("pluginassembly") { ["name"] = name, ["ismanaged"] = managed });
+        Guid Type(Guid assembly, string name) => org.Create(new Entity("plugintype") { ["typename"] = name, ["pluginassemblyid"] = new EntityReference("pluginassembly", assembly) });
+        Guid microsoft = Type(Assembly("ActivityFeeds.Plugins", managed: true), "ActivityFeeds.Plugins.OpportunityCreate");
+        Guid contoso = Type(Assembly("Contoso.Plugins", managed: false), "Contoso.Plugins.Audit");
+        Guid platform = Type(Assembly("Microsoft.Crm.Platform", managed: true), "Microsoft.Crm.Platform.Core");
+        void Step(string message, Guid type, string name, bool hidden = false)
+        {
+            Entity filter = org.Rows("sdkmessagefilter").Single(f => org.Rows("sdkmessage").Single(m => m.Id == f.GetAttributeValue<EntityReference>("sdkmessageid").Id).GetAttributeValue<string>("name") == message);
+            org.Create(new Entity("sdkmessageprocessingstep")
+            {
+                ["name"] = name,
+                ["sdkmessageid"] = filter.GetAttributeValue<EntityReference>("sdkmessageid"),
+                ["sdkmessagefilterid"] = new EntityReference("sdkmessagefilter", filter.Id),
+                ["plugintypeid"] = new EntityReference("plugintype", type),
+                ["eventhandler"] = new EntityReference("plugintype", type),
+                ["stage"] = new OptionSetValue(40),
+                ["mode"] = new OptionSetValue(0),
+                ["rank"] = 1,
+                ["statecode"] = new OptionSetValue(0),
+                ["ismanaged"] = false, // unmanaged step of a managed assembly, as ActivityFeeds live
+                ["ishidden"] = new BooleanManagedProperty(hidden),
+            });
+        }
+
+        Step("Create", microsoft, "ActivityFeeds on Create");
+        Step("Update", contoso, "Contoso audit on Update");
+        Step("Delete", platform, "Platform on Delete", hidden: true);
+        List<RankStep> local = [new("Create", "account", 40, 0, 1, "Zava.OnCreate"), new("Update", "account", 40, 0, 1, "Zava.OnUpdate"), new("Delete", "account", 40, 0, 1, "Zava.OnDelete")];
+
+        RegistrationState state = DataverseRegistration.ReadDataverseState(org, ["Zava.Plugins"], new SharedOptions([], null, null, null, null, null, null, null, false, false, false, false), new JsonSerializerOptions(JsonSerializerDefaults.Web), local);
+
+        Assert.Contains("Contoso audit on Update", Assert.Single(state.Diagnostics));
+        string managedLine = Assert.Single(state.Info!, i => i.Contains("Execution-order collision", StringComparison.Ordinal));
+        Assert.Contains("ActivityFeeds on Create", managedLine);
+        Assert.DoesNotContain(state.Diagnostics.Concat(state.Info!), line => line.Contains("Platform on Delete", StringComparison.Ordinal));
     }
 }
