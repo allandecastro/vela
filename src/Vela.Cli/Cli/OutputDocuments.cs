@@ -21,6 +21,7 @@ internal static class OutputDocuments
     public const string Plan = "plan";
     public const string Inspect = "inspect";
     public const string Solution = "solution";
+    public const string Table = "table";
 
     /// <summary>Each document, the type that is serialized, and whether the command uses the CLI's JSON options
     /// (plan/apply/inspect) or its own (<c>solution show</c>).</summary>
@@ -29,6 +30,7 @@ internal static class OutputDocuments
         (Plan, typeof(PlanPreview), true),
         (Inspect, typeof(InspectDocument), true),
         (Solution, typeof(SolutionDocument), false),
+        (Table, typeof(TableDocument), true),
     ];
 
     public static IEnumerable<string> Names => Documents.Select(d => d.Name);

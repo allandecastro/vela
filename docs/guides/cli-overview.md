@@ -1,12 +1,12 @@
 ---
-_description: "Commands, generated help, option syntax, exit codes, proxy, solution prefix (vela solution show), execution logs (vela logs)"
+_description: "Commands, generated help, option syntax, exit codes, proxy, solution prefix (vela solution show), what runs on a table (vela table show), execution logs (vela logs)"
 ---
 
 # The vela CLI
 
 `Vela.Cli` is a .NET global tool that installs the **`vela`** command. This page lists the commands, explains the
-conventions they share (help, option syntax, output, exit codes, update notices, proxies), and documents the two
-small commands that have no page of their own: `vela solution show` and `vela logs`.
+conventions they share (help, option syntax, output, exit codes, update notices, proxies), and documents the small
+commands that have no page of their own: `vela solution show`, `vela table show` and `vela logs`.
 
 To install the tool, see [Install](../getting-started/install.md). For a one-page list of every option, see the
 [CLI cheat sheet](../reference/cli-cheatsheet.md).
@@ -26,6 +26,7 @@ vela plan --packages-dir ./artifacts --solution ZavaSales --interactive
 | `vela apply` | Make those changes. Asks for confirmation on a terminal; needs `--auto-approve` in a script. | [Plan and apply](plan-apply.md) |
 | `vela inspect` | Show the registrations in your packages next to the live ones. Read-only. | [Plan and apply](plan-apply.md) |
 | `vela solution show <uniquename>` | Print the publisher prefix of a solution. Read-only. | [Below](#print-a-solutions-publisher-prefix-vela-solution-show) |
+| `vela table show <table>` | List what already runs on a table: the steps of every assembly, their images, and the columns an update cannot set. Read-only. | [Below](#list-what-runs-on-a-table-vela-table-show) |
 | `vela logs` (alias `trace`) | Read the Plug-in Trace Log, or failed system jobs with `--jobs`. Read-only. | [Below](#reading-execution-logs-vela-logs) |
 | `vela sign` | Sign a plugin package (needed for managed-identity plugins). | [Signing](signing.md) |
 | `vela logout` | Remove the cached interactive-login token and the remembered Dataverse URL. | [Authentication](../configuration/authentication.md#interactive-browser-login) |
@@ -34,8 +35,8 @@ vela plan --packages-dir ./artifacts --solution ZavaSales --interactive
 | `vela version` | Print the tool version. | |
 | `vela help [<command>]` | Print help for all commands or one command; `--json` for the whole command table. | [Below](#get-help) |
 
-The commands that connect to Dataverse (`plan`, `apply`, `inspect`, `models`, `logs` and `solution show`) share the
-same connection options. See [Authentication](../configuration/authentication.md).
+The commands that connect to Dataverse (`plan`, `apply`, `inspect`, `models`, `logs`, `solution show` and `table show`)
+share the same connection options. See [Authentication](../configuration/authentication.md).
 
 ## Get help
 
@@ -62,7 +63,7 @@ accepts.
 
 `plan`, `apply` and `inspect` print a colored summary when stdout is a terminal, and a versioned JSON document when
 stdout is piped or redirected, with `--json`, or with `--out <file>`. `init`, `add`, `models`, `logs`,
-`solution show` and `sign` also accept `--json`. Notices, warnings and `--verbose` detail always go to stderr.
+`solution show`, `table show` and `sign` also accept `--json`. Notices, warnings and `--verbose` detail always go to stderr.
 
 Color is turned off for output that is not a terminal, and when the `NO_COLOR` or `VELA_NO_COLOR` environment
 variable is set.
@@ -120,6 +121,29 @@ vela add customapi ApproveOrder --prefix "$(vela solution show ZavaSales -i)"
 ```
 
 It is read-only, and `show` is its only subcommand.
+
+## List what runs on a table (`vela table show`)
+
+Before you plan a new step on a table, `vela table show <table>` lists what already runs on it in the environment,
+from any assembly, not only yours:
+
+- **Steps**:
+  - the steps registered on the table by any plugin assembly or service endpoint (a webhook, Azure Service Bus);
+  - the steps registered without a table on one of the table's messages or on `Associate` / `Disassociate`,
+    marked `all tables`, since they run for every table of that message.
+
+  Each step shows its message, stage, mode, rank, filtering columns, handler (the endpoint's name for a service
+  endpoint), assembly, state and images. Steps marked hidden (`ishidden`, the platform's own) are counted, not
+  listed: those on the table and those on all tables apart.
+- **Columns**: those an update cannot set (not valid for update), and the computed ones (calculated, rollup,
+  formula, prompt), which a step should not plan to write.
+
+```bash
+vela table show account -i
+vela table show account --url https://zava.crm.dynamics.com --json    # the "table" document
+```
+
+Cloud flows, classic workflows and business rules are not listed yet.
 
 ## Reading execution logs (`vela logs`)
 

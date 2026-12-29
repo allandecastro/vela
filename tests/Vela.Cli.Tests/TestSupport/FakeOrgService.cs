@@ -20,6 +20,9 @@ internal sealed class FakeOrgService : IOrganizationService
     public Func<string, Guid, ColumnSet, Entity> OnRetrieve { get; set; } = (e, id, _) => new Entity(e, id);
     public Func<Entity, Guid> OnCreate { get; set; } = _ => Guid.NewGuid();
 
+    /// <summary>Answers an <see cref="Execute"/> request (a metadata read...) before the default handling; null falls through.</summary>
+    public Func<OrganizationRequest, OrganizationResponse?>? OnExecute { get; set; }
+
     public List<QueryExpression> Queries { get; } = new();
     public List<Entity> Created { get; } = new();
     public List<Entity> Updated { get; } = new();
@@ -107,6 +110,11 @@ internal sealed class FakeOrgService : IOrganizationService
     public OrganizationResponse Execute(OrganizationRequest request)
     {
         Executed.Add(request);
+        if (OnExecute?.Invoke(request) is { } routed)
+        {
+            return routed;
+        }
+
         if (PackageFiles.TryExecute(request, out OrganizationResponse fileResponse))
         {
             return fileResponse;

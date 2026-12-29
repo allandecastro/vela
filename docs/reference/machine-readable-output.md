@@ -145,6 +145,39 @@ them against `operations[]` by `kind` and `type` when you need more.
 {"schemaVersion":1,"solution":"ZavaSales","publisherPrefix":"zava"}
 ```
 
+## `table show`
+
+`vela table show <table> --json` (or `--out <file>`) writes what runs on the table. `stage` is the number (10, 20,
+40...) and `stageName` its name; `mode` is `sync` or `async`; `allTables` marks a step registered without a table;
+`handlerType` is the event handler's table (`plugintype`, `serviceendpoint`...), and `handler` the plugin type or,
+for a service endpoint, the endpoint's name (`assembly` is then absent); an image's `attributes` is empty when it
+holds every column. `hiddenSteps` counts the hidden steps on the table, `hiddenAllTablesSteps` those registered
+without a table.
+
+```json
+{
+  "schemaVersion": 1,
+  "table": "account",
+  "environment": "https://zava.crm.dynamics.com",
+  "steps": [
+    {
+      "name": "Zava.Plugins.AccountRegionStampPlugin - PreOpSync",
+      "message": "Update", "stage": 20, "stageName": "PreOperation", "mode": "sync", "rank": 10,
+      "enabled": true, "allTables": false, "filteringAttributes": ["address1_country"],
+      "handlerType": "plugintype", "handler": "Zava.Plugins.AccountRegionStampPlugin", "assembly": "Zava.Plugins",
+      "managed": false,
+      "images": [ { "alias": "PreImage", "type": "pre", "attributes": ["address1_country"] } ]
+    }
+  ],
+  "hiddenSteps": 50,
+  "hiddenAllTablesSteps": 93,
+  "columns": {
+    "notValidForUpdate": ["createdon", "openrevenue"],
+    "computed": [ { "name": "openrevenue", "kind": "rollup" } ]
+  }
+}
+```
+
 ## The command table
 
 `vela help --json` describes the CLI for agents and completion scripts, without parsing help text:
