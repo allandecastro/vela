@@ -74,6 +74,12 @@ internal static partial class DataverseRegistration
                     continue;
                 }
 
+                // A hidden step (ishidden) is the platform's own: not a step the deployment can order around (vela#804).
+                if (step.GetAttributeValue<BooleanManagedProperty>("ishidden")?.Value == true)
+                {
+                    continue;
+                }
+
                 string message = GetAliasedString(step, "msg.name") ?? string.Empty;
                 string entity = GetAliasedString(step, "filter.primaryobjecttypecode") ?? string.Empty;
                 if (DefinitionNormalizer.IsGlobalMessage(message))
@@ -87,7 +93,14 @@ internal static partial class DataverseRegistration
                 int mode = step.GetAttributeValue<OptionSetValue>("mode")?.Value ?? 0;
                 int rank = NormalizeRegistrationRank(step.GetAttributeValue<int?>("rank") ?? 1);
                 string label = step.GetAttributeValue<string>("name") ?? "(unnamed step)";
-                result.Add(new RankStep(message, entity, stage, mode, rank, label));
+                // Managed: the step, or the assembly of its plugin type. A platform feature can create an unmanaged step
+                // for its managed assembly (ActivityFeeds.Plugins on Create of account, seen live). A service endpoint
+                // step (webhook, Service Bus) also carries a plugin type, the platform's managed relay
+                // (Microsoft.Crm.ServiceBus): its assembly says nothing about who owns the step, so only the step counts.
+                bool pluginHandler = step.GetAttributeValue<EntityReference>("eventhandler")?.LogicalName is null or "plugintype";
+                bool managed = step.GetAttributeValue<bool?>("ismanaged") == true
+                    || (pluginHandler && (step.GetAttributeValue<AliasedValue>("asm.ismanaged")?.Value as bool?) == true);
+                result.Add(new RankStep(message, entity, stage, mode, rank, label, Managed: managed));
             }
         }
 
@@ -95,7 +108,7 @@ internal static partial class DataverseRegistration
         {
             QueryExpression q = new QueryExpression("sdkmessageprocessingstep")
             {
-                ColumnSet = new ColumnSet("sdkmessageprocessingstepid", "eventhandler", "name", "stage", "mode", "rank")
+                ColumnSet = new ColumnSet("sdkmessageprocessingstepid", "eventhandler", "name", "stage", "mode", "rank", "ishidden", "ismanaged")
             };
             // Active only (statecode 0): a disabled step never runs, so it can never collide.
             q.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
@@ -103,6 +116,10 @@ internal static partial class DataverseRegistration
             msg.EntityAlias = "msg";
             msg.Columns = new ColumnSet("name");
             msg.LinkCriteria.AddCondition("name", ConditionOperator.In, messageNames.Cast<object>().ToArray());
+            LinkEntity type = q.AddLink("plugintype", "plugintypeid", "plugintypeid", JoinOperator.LeftOuter);
+            LinkEntity assembly = type.AddLink("pluginassembly", "pluginassemblyid", "pluginassemblyid", JoinOperator.LeftOuter);
+            assembly.EntityAlias = "asm";
+            assembly.Columns = new ColumnSet("ismanaged");
             return q;
         }
 
@@ -150,7 +167,7 @@ internal static partial class DataverseRegistration
     /// the deployment actually lands on (so unrelated third-party clashes stay silent), and runs the pure
     /// <see cref="RankCollisionDetector"/>. Returns an empty list when there is nothing local to deploy.
     /// </summary>
-    internal static IReadOnlyList<string> BuildRankCollisionDiagnostics(IOrganizationService service, IReadOnlyList<RankStep> localDesiredSteps, ISet<Guid> ourPluginTypeIds)
+    internal static IReadOnlyList<string> BuildRankCollisionDiagnostics(IOrganizationService service, IReadOnlyList<RankStep> localDesiredSteps, ISet<Guid> ourPluginTypeIds, List<string>? info = null)
     {
         if (localDesiredSteps.Count == 0)
         {
@@ -209,6 +226,6 @@ internal static partial class DataverseRegistration
             }
         }
 
-        return RankCollisionDetector.Detect(forDetection, oursOnly: true);
+        return RankCollisionDetector.Detect(forDetection, oursOnly: true, info);
     }
 }

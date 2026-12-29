@@ -123,6 +123,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Changed (CLI)
 
+- The rank-collision check of `vela plan` / `vela apply` ignores hidden platform steps (`ishidden`). When one of
+  your steps shares its rank only with managed steps (the step or its plugin assembly is managed, such as
+  Microsoft's), the collision is reported in `info` instead of the warnings, so `--strict` no longer fails on it. A
+  collision with an unmanaged step, or between two of your steps, stays a warning. (#804)
 - `vela add customapi <Name>` names the class `<Name>CustomApi` (file `<Name>CustomApi.cs`), as the `vela init`
   samples do, for the message `<prefix>_<Name>` and the types `<Name>Request` / `<Name>Response`; a name ending in
   `CustomApi` is not doubled. The class holds its unique name as `UniqueName`. Files generated earlier are not

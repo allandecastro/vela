@@ -116,6 +116,14 @@ yours (`Yours: ...`): only their order is yours to set, with `WithExecutionOrder
 filter runs on every table, and its name is followed by `(every table: no table filter)`; its registered name can
 mention another table.
 
+Two kinds of live steps are treated apart:
+
+- **Hidden steps** (`ishidden`), the platform's own, are not part of the check.
+- **Managed steps.** When one of the package's steps shares its rank only with managed steps (the step or its plugin
+  assembly is managed, such as Microsoft's), the collision goes to `info` instead of the warnings: their order is
+  still undefined, but only yours can move. A collision with an unmanaged step, or between two of the package's
+  steps, stays a warning.
+
 Information that is not a problem goes to `info` and never fails `--strict`. The most common case is a plugin
 assembly that is not in Dataverse yet, on a first deployment.
 
