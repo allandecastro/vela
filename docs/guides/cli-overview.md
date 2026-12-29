@@ -27,6 +27,7 @@ vela plan --packages-dir ./artifacts --solution ZavaSales --interactive
 | `vela inspect` | Show the registrations in your packages next to the live ones. Read-only. | [Plan and apply](plan-apply.md) |
 | `vela solution show <uniquename>` | Print the publisher prefix of a solution. Read-only. | [Below](#print-a-solutions-publisher-prefix-vela-solution-show) |
 | `vela table show <table>` | List what already runs on a table: the steps of every assembly, their images, and the columns an update cannot set. Read-only. | [Below](#list-what-runs-on-a-table-vela-table-show) |
+| `vela env show` | Show the facts about an environment: version, languages, base currency, installed packages, solutions, model-driven apps and their tables. Read-only. | [Below](#show-the-facts-about-an-environment-vela-env-show) |
 | `vela logs` (alias `trace`) | Read the Plug-in Trace Log, or failed system jobs with `--jobs`. Read-only. | [Below](#reading-execution-logs-vela-logs) |
 | `vela sign` | Sign a plugin package (needed for managed-identity plugins). | [Signing](signing.md) |
 | `vela logout` | Remove the cached interactive-login token and the remembered Dataverse URL. | [Authentication](../configuration/authentication.md#interactive-browser-login) |
@@ -35,8 +36,8 @@ vela plan --packages-dir ./artifacts --solution ZavaSales --interactive
 | `vela version` | Print the tool version. | |
 | `vela help [<command>]` | Print help for all commands or one command; `--json` for the whole command table. | [Below](#get-help) |
 
-The commands that connect to Dataverse (`plan`, `apply`, `inspect`, `models`, `logs`, `solution show` and `table show`)
-share the same connection options. See [Authentication](../configuration/authentication.md).
+The commands that connect to Dataverse (`plan`, `apply`, `inspect`, `models`, `logs`, `solution show`, `table show`
+and `env show`) share the same connection options. See [Authentication](../configuration/authentication.md).
 
 ## Get help
 
@@ -157,6 +158,29 @@ organization-wide read on processes or Custom APIs sees only those they can read
 vela table show account -i
 vela table show account --url https://zava.crm.dynamics.com --json    # the "table" document
 ```
+
+## Show the facts about an environment (`vela env show`)
+
+Before planning, `vela env show` reports what only the environment knows, read when you run it rather than copied into
+a file that goes stale after the next upgrade:
+
+- **Organization**: its name and version, the base language and the provisioned languages (each with its LCID and
+  the environment's code for it, such as `fr-fr (1036)`), and the base currency.
+- **Installed packages**: the first-party apps (Dynamics 365 Sales, Customer Service...) and their parts, with
+  their version. Their solutions are mostly hidden, so the solutions alone do not show them.
+- **Solutions**: the visible solutions, unmanaged first, with their version, publisher and publisher prefix; a
+  patch names its parent.
+- **Model-driven apps**: each app with its unique name, whether it is managed or inactive, and the tables its site
+  map opens (a sub-area's table, or the table in its URL).
+
+```bash
+vela env show -i
+vela env show --url https://zava.crm.dynamics.com --json    # the "env" document
+```
+
+It reports facts only. Which app your users work in, or which languages the project supports, is the project's
+decision, recorded in its own files. App names are in the connected user's language, so match an app on its unique
+name. The environment is read with the connected identity's privileges.
 
 ## Reading execution logs (`vela logs`)
 

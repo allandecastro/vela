@@ -222,6 +222,33 @@ public sealed record StepImageApplyDefinition(string Alias, string[] Attributes,
 public sealed record CustomApiApplyDefinition(string PluginTypeName, string UniqueName, bool IsFunction, bool IsBound, string? BoundEntityLogicalName, string? ExecutePrivilegeName, bool IsPrivate, int AllowedCustomProcessingStepType, int BindingType, bool WorkflowSdkStepEnabled, CustomApiParameterApplyDefinition[] InputParameters, CustomApiParameterApplyDefinition[] OutputParameters, string DisplayName = "", string Description = "");
 public sealed record CustomApiParameterApplyDefinition(string Name, bool IsOptional, string? ParameterTypeName, bool IsCollection, string? LogicalEntityName, string UniqueName = "", string Description = "");
 
+/// <summary>The document of <c>vela env show</c> (vela#781): the facts about an environment.</summary>
+public sealed record EnvDocument(string? Environment, EnvOrganization Organization, EnvPackage[] Packages, EnvSolution[] Solutions, EnvApp[] Apps)
+{
+    [System.Text.Json.Serialization.JsonPropertyOrder(-1)]
+    public int SchemaVersion { get; init; } = MachineOutput.SchemaVersion;
+}
+
+/// <summary>The organization: its name, version, base language, the languages provisioned (the base included) and the
+/// base currency.</summary>
+public sealed record EnvOrganization(string Name, string Version, EnvLanguage BaseLanguage, EnvLanguage[] Languages, EnvCurrency? BaseCurrency);
+
+/// <summary>A language by its LCID, with the environment's code (<c>en-us</c>) and name (<c>English - United States</c>).</summary>
+public sealed record EnvLanguage(int Lcid, string? Code, string? Name);
+
+/// <summary>A package installed in the environment (a first-party app or one of its parts), with its version.</summary>
+public sealed record EnvPackage(string UniqueName, string Application, string Version, string? Publisher, DateTime? InstalledOn);
+
+public sealed record EnvCurrency(string IsoCode, string Name);
+
+/// <summary>A visible solution, managed or not, with its publisher and the publisher's prefix; <c>PatchOf</c> names the
+/// parent of a patch.</summary>
+public sealed record EnvSolution(string UniqueName, string Name, string Version, bool Managed, string? Publisher, string? Prefix, string? PatchOf);
+
+/// <summary>A model-driven app and the tables its site map navigates to; <c>Tables</c> is null when no site map was
+/// found for the app.</summary>
+public sealed record EnvApp(string UniqueName, string Name, bool Managed, bool Enabled, string[]? Tables);
+
 /// <summary>The document of <c>vela table show</c> (vela#773): what already runs on a table in an environment.</summary>
 public sealed record TableDocument(string Table, string? Environment, TableStep[] Steps, int HiddenSteps, int HiddenAllTablesSteps, TableWorkflow[] Workflows, TableFlow[] Flows, TableCustomApi[] CustomApis, TableColumns Columns)
 {

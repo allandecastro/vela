@@ -74,6 +74,7 @@ int exitCode = command switch
     "logs" or "trace" => LogsCommand.Run(commandArgs),
     "solution" => SolutionCommand.Run(commandArgs),
     "table" => TableCommand.Run(commandArgs, jsonOptions),
+    "env" => EnvCommand.Run(commandArgs, jsonOptions),
     "sign" => SignCommand.Run(commandArgs),
     "logout" => LogoutCommand.Run(commandArgs),
     "update" => UpdateCommand.Run(commandArgs),
