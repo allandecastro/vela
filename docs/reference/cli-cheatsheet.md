@@ -22,6 +22,7 @@ Options marked *(preview)* belong to the client-side preview and may change.
 | `vela inspect` | Show local and live registrations side by side. Read-only. | [Package inputs](#package-inputs), [connection options](#connection-options), `--solution` (optional; required with `--webresources`), `--secure-config`, `--webresources` *(preview)*, `--environment`, `--json`, `--out`, `--verbose` / `-v` |
 | `vela solution show <uniquename>` | Print a solution's publisher prefix. Read-only. | [Connection options](#connection-options), `--json`, `--verbose` / `-v` |
 | `vela table show <table>` | List what runs on a table (steps of every assembly, workflows, business rules, cloud flows, bound Custom APIs, columns an update cannot set). Read-only. See [vela table show](../guides/cli-overview.md#list-what-runs-on-a-table-vela-table-show). | [Connection options](#connection-options), `--environment`, `--json`, `--out`, `--verbose` / `-v` |
+| `vela env show` | Show the facts about an environment (version, languages, base currency, installed solutions, model-driven apps and their tables). Read-only. See [vela env show](../guides/cli-overview.md#show-the-facts-about-an-environment-vela-env-show). | [Connection options](#connection-options), `--environment`, `--json`, `--out`, `--verbose` / `-v` |
 | `vela logs` (alias `trace`) | Read the Plug-in Trace Log, or failed system jobs. Read-only. See [Reading execution logs](../guides/cli-overview.md#reading-execution-logs-vela-logs). | `--jobs`, `--all-statuses`, `--errors`, `--top`, `--since`, `--type`, `--message`, `--entity`, `--correlation`, `--full`, `--json`, `--verbose` / `-v`, [connection options](#connection-options) |
 | `vela sign` | Sign a plugin package. See [Signing](../guides/signing.md). | `--package`, one certificate source (`--fingerprint`, `--pfx` or `--pfx-base64-env`), a password for a PFX (`--pfx-password-env` or `--pfx-credential`), `--timestamp`, `--json`. `--pfx-base64` and `--pfx-password` also work but warn. |
 | `vela logout` | Remove the cached interactive token and the remembered URL. | |
@@ -58,7 +59,7 @@ Used by `plan`, `apply` and `inspect` (and by `models` with a bare `--custom-api
 
 ## Connection options
 
-Shared by `plan`, `apply`, `inspect`, `models`, `logs`, `solution show` and `table show`. See
+Shared by `plan`, `apply`, `inspect`, `models`, `logs`, `solution show`, `table show` and `env show`. See
 [Authentication](../configuration/authentication.md).
 
 | Option | Notes |

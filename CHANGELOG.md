@@ -98,6 +98,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Added (CLI)
 
+- `vela env show` reports the facts about an environment that an agent or a developer would otherwise guess (#781):
+  its version, base and provisioned languages, base currency, the visible solutions with their version and
+  publisher, and the model-driven apps with the tables their site map opens. `--json` writes the new `env`
+  document.
 - `vela table show <table>` lists what already runs on a table in an environment, before a new step is planned
   (#773):
   - the steps of every assembly and service endpoint registered on it, with their message, stage, mode, rank,
