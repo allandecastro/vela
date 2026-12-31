@@ -262,8 +262,11 @@ public sealed class PackageHashApplyTests : IDisposable
         string previewed = Sha256(File.ReadAllBytes(_nupkg));
         string other = new string('a', 64);
 
-        Assert.Equal(ExitError, Run(autoApprove: true, terminal: false, readLine: () => null, expected: [previewed, other]));
+        bool connected = false;
 
+        Assert.Equal(ExitError, Run(autoApprove: true, terminal: false, readLine: () => null, onConnect: () => connected = true, expected: [previewed, other]));
+
+        Assert.False(connected);
         Assert.Empty(_org.Rows("pluginpackage"));
         string error = _stderr.ToString();
         Assert.Contains($"Expected, no package has it: sha256 {other}", error);
@@ -273,6 +276,7 @@ public sealed class PackageHashApplyTests : IDisposable
     [Theory]
     [InlineData(null, true)]
     [InlineData("9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B", true)]
+    [InlineData(" 9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b ", true)]
     [InlineData("9f2c", false)]
     [InlineData("zz2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b", false)]
     public void The_option_takes_a_sha256(string? value, bool valid)
@@ -289,13 +293,54 @@ public sealed class PackageHashApplyTests : IDisposable
         }
         else
         {
-            Assert.Equal(new[] { value.ToLowerInvariant() }, expected);
+            Assert.Equal(new[] { value.Trim().ToLowerInvariant() }, expected);
         }
 
         if (!valid)
         {
-            Assert.Contains($"--expect-sha256 must be the SHA-256 of a package (64 hexadecimal characters); got '{value!.ToLowerInvariant()}'.", _stderr.ToString());
+            Assert.Contains($"--expect-sha256 must be the SHA-256 of a package (64 hexadecimal characters); got '{value}'.", _stderr.ToString());
         }
+    }
+
+    // The same hash given twice, in either case, is expected once.
+    [Fact]
+    public void A_hash_given_twice_is_expected_once()
+    {
+        string hash = new string('a', 64);
+
+        Assert.True(CommandLineOptions.TryReadExpectedSha256(["--expect-sha256", hash, "--expect-sha256", hash.ToUpperInvariant()], out string[]? expected, out _));
+
+        Assert.Equal(new[] { hash }, expected);
+    }
+
+    // The apply command line carries the hashes onto the run's options, in both spellings of a value option.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_apply_command_line_carries_the_expected_hashes(bool withEquals)
+    {
+        string hash = new string('b', 64);
+        string[] option = withEquals ? [$"--expect-sha256={hash}"] : ["--expect-sha256", hash];
+
+        Assert.True(CommandLineOptions.TryParseSharedOptions("apply",
+            ["--package", _nupkg, "--solution", "ZavaSales", .. option, "--connection-string", "AuthType=OAuth;Url=https://x.crm.dynamics.com"],
+            out SharedOptions options, out int exit));
+
+        Assert.Equal(ExitSuccess, exit);
+        Assert.Equal(new[] { hash }, options.ExpectedSha256);
+    }
+
+    // A caller that builds the options itself is refused the option outside apply, as the command line refuses it.
+    [Theory]
+    [InlineData("plan")]
+    [InlineData("inspect")]
+    public void Plan_and_inspect_refuse_expected_hashes(string command)
+    {
+        SharedOptions options = ContractFixturePackage.Options([_nupkg]) with { ExpectedSha256 = [new string('a', 64)] };
+
+        Assert.Equal(ExitInvalidArguments, PlanApplyCommand.Run(command, options, Web, new PlanApplyHost { Connect = _ => new OrganizationConnection(_org) }));
+
+        Assert.Contains("--expect-sha256 applies to 'vela apply' only.", _stderr.ToString());
     }
 
     [Theory]

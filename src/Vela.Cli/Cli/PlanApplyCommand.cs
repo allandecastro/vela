@@ -77,6 +77,11 @@ internal static class PlanApplyCommand
             return Fail("--detailed-exitcode applies to 'vela plan' only.", ExitInvalidArguments, includeUsage: false);
         }
 
+        if (options.ExpectedSha256 != null && command != ApplyMode)
+        {
+            return Fail("--expect-sha256 applies to 'vela apply' only.", ExitInvalidArguments, includeUsage: false);
+        }
+
         if (options.ManagedIdentityId.HasValue && command == InspectMode)
         {
             return Fail("--managed-identity applies to 'vela plan' and 'vela apply' only.", ExitInvalidArguments, includeUsage: false);

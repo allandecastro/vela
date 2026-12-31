@@ -166,8 +166,8 @@ the same bytes, even when the file is rebuilt while the run connects or waits fo
 file's: when `apply` gives the package the solution publisher's prefix (`--solution`, a package id without it), it
 uploads a copy with the new id, whose bytes differ.
 
-To make that comparison part of the run, give `apply` the hashes of the reviewed plan with `--expect-sha256`
-(repeatable, one per package). `apply` then refuses, before it connects and with nothing applied, unless the packages
+To make that comparison part of the run, give `apply` the hashes the reviewed plan lists with `--expect-sha256`
+(repeatable, one per package; from a folder holding several versions of a package, the run reads only the newest). `apply` then refuses, before it connects and with nothing applied, unless the packages
 it read are exactly those: each package's hash is expected, and each expected hash is a package's. The error lists
 each package whose hash is not expected, with that hash, and each expected hash no package has.
 

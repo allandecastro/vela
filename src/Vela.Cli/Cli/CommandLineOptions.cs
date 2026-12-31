@@ -385,15 +385,14 @@ internal static class CommandLineOptions
             return true;
         }
 
-        string[] normalized = values.Select(value => value.Trim().ToLowerInvariant()).ToArray();
-        string? invalid = normalized.FirstOrDefault(value => value.Length != 64 || !value.All(char.IsAsciiHexDigitLower));
+        string? invalid = values.FirstOrDefault(value => value.Trim() is not { Length: 64 } hash || !hash.All(char.IsAsciiHexDigit));
         if (invalid != null)
         {
             exitCode = Fail($"--expect-sha256 must be the SHA-256 of a package (64 hexadecimal characters); got '{invalid}'.", ExitInvalidArguments, includeUsage: false);
             return false;
         }
 
-        expectedSha256 = normalized.Distinct(StringComparer.Ordinal).ToArray();
+        expectedSha256 = values.Select(value => value.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         return true;
     }
 
