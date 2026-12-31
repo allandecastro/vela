@@ -166,6 +166,16 @@ the same bytes, even when the file is rebuilt while the run connects or waits fo
 file's: when `apply` gives the package the solution publisher's prefix (`--solution`, a package id without it), it
 uploads a copy with the new id, whose bytes differ.
 
+To make that comparison part of the run, give `apply` the hashes of the reviewed plan with `--expect-sha256`
+(repeatable, one per package). `apply` then refuses, before it connects and with nothing applied, unless the packages
+it read are exactly those: each package's hash is expected, and each expected hash is a package's. The error lists
+each package whose hash is not expected, with that hash, and each expected hash no package has.
+
+```bash
+vela apply --packages-dir artifacts --solution ZavaSales --auto-approve \
+  --expect-sha256 <sha256 from the reviewed plan> --url https://zava.crm.dynamics.com
+```
+
 **Empty packages.** A package with no plugin and no Custom API yet (a freshly scaffolded project) that is not in
 Dataverse gets no `package` operation: `plan` names it under `info` and `apply` skips it. Once the package is in
 Dataverse, it is republished like any other, so removing its last plugin still updates it.

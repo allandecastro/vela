@@ -101,6 +101,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Added (CLI)
 
+- `vela apply --expect-sha256 <sha256>` (repeatable) refuses to apply unless the plugin packages are exactly the ones
+  with these hashes, as a reviewed `plan` lists them. The check runs before the connection, so a rebuilt package is
+  never published; the error shows each package whose hash is not expected, with that hash, and each expected hash no package has. See
+  [Plan and apply](docs/guides/plan-apply.md) (#768).
 - `vela env show` reports the facts about an environment that an agent or a developer would otherwise guess (#781):
   its version, base and provisioned languages, base currency, the installed packages (the first-party apps such as
   Dynamics 365 Sales, whose solutions are hidden), the visible solutions with their version and publisher, and the

@@ -154,7 +154,8 @@ internal static class CliCommands
         new("apply", "Apply the plan (prompts for confirmation on a terminal).",
             ["vela apply (--package <file.nupkg>... | --packages-dir <folder>) --solution <uniquename> [options] [connection options]"],
             [
-                ("Inputs", [.. PackageInputs, RequiredSolution, WebResources, SecureConfig, ManagedIdentity]),
+                ("Inputs", [.. PackageInputs, RequiredSolution, WebResources, SecureConfig, ManagedIdentity,
+                    new("--expect-sha256", CliOptionKind.Value, "Refuse to apply unless the plugin packages are exactly the ones with these SHA-256 hashes, as a reviewed plan lists them (repeatable).", "sha256")]),
                 ("Execution", [
                     new("--auto-approve", CliOptionKind.Flag, "Apply without the confirmation prompt (required in a non-interactive session).", Aliases: ["--yes"]),
                     new("--batch-size", CliOptionKind.Value, "ExecuteMultiple chunk size (1-1000, default 100).", "n"),
@@ -169,7 +170,7 @@ internal static class CliCommands
                 Exit(CliExitCodes.ExitSuccess, "the apply finished (mode apply-execute), there was nothing to apply, or the prompt was not answered yes"),
                 InvalidArguments,
                 PackageNotFound,
-                Exit(CliExitCodes.ExitError, "a --strict failure, stdin is not a terminal and --auto-approve is missing, a --solution missing or managed in the environment, or a problem found before any write (the same as plan): no JSON document"),
+                Exit(CliExitCodes.ExitError, "a --strict failure, stdin is not a terminal and --auto-approve is missing, a --solution missing or managed in the environment, a plugin package that --expect-sha256 does not list (or a listed hash no package has), or a problem found before any write (the same as plan): no JSON document"),
                 Exit(CliExitCodes.ExitDriftDetected, "every write ran but the environment still differs (mode apply-not-converged)"),
                 ConnectionFailure,
                 Exit(CliExitCodes.ExitPartialApply, "the apply stopped mid-run (mode apply-failed): Dataverse may be partly updated; run apply again"),

@@ -50,6 +50,10 @@ public sealed record SharedOptions(string[] PackagePaths, string? PackageAssembl
     /// output names the user's file while the run reads only the snapshot.</summary>
     public IReadOnlyDictionary<string, string>? PackageSources { get; init; }
 
+    /// <summary>vela#768: the SHA-256 (lowercase hex) of each plugin package <c>apply</c> may publish
+    /// (<c>--expect-sha256</c>, repeatable); null when the option is not given.</summary>
+    public string[]? ExpectedSha256 { get; init; }
+
     // The compiler-generated record ToString prints every member, including the connection string (which can embed a
     // client secret), the token provider and inline --secure-config values. Any interpolation or log of the options
     // would leak them, so the secret-bearing members print only whether they are set.
