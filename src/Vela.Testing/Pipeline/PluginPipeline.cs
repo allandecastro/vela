@@ -146,11 +146,7 @@ namespace Vela.Testing
         /// <summary>Discovers every Vela plugin and Custom API in the assembly and registers their steps.</summary>
         public static PluginPipeline FromAssembly(Assembly assembly)
         {
-            if (assembly == null)
-            {
-                throw new ArgumentNullException(nameof(assembly));
-            }
-
+            // A null assembly is refused by the scan, with the same ArgumentNullException ("assembly").
             return FromManifest(assembly, FrameworkManifestScanner.Scan(assembly));
         }
 
@@ -298,7 +294,7 @@ namespace Vela.Testing
         /// </summary>
         public PluginPipeline WithMaxDepth(int maxDepth)
         {
-            _maxDepth = maxDepth < 1 ? 1 : maxDepth;
+            _maxDepth = Math.Max(1, maxDepth);
             return this;
         }
 
