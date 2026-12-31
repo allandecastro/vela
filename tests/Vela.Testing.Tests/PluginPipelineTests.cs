@@ -176,8 +176,8 @@ namespace Vela.Testing.Tests
         [Fact]
         public void Recursion_TripsThePipelineCap_AtTheDataverseDefaultDepth_AndRollsBack()
         {
-            // The pipeline cap defaults to the Dataverse limit (8), the same value as the plugin's own guard, so the
-            // pipeline stops the cascade before a step at depth 9 runs, as the platform would.
+            // The pipeline cap defaults to the depth Microsoft documents as the Dataverse default (8), the same value as
+            // the plugin's own guard, so the pipeline stops the cascade before a step at depth 9 runs.
             Guid id = Guid.NewGuid();
             PluginPipeline pipeline = PluginPipeline.Empty().Register<RecurseOnUpdate>()
                 .Seed(new FakeAccount { Id = id, Name = "Seed" });

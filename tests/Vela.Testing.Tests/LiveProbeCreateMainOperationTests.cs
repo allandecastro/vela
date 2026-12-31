@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Messages;
 using Vela.Plugin;
 using Xunit;
 
@@ -36,6 +37,31 @@ namespace Vela.Testing.Tests
             Assert.Equal(30, main.Stage);
             Assert.Equal(id, main.PrimaryEntityId);
             Assert.Equal(id, CmoPostOperationRecorder.Seen.PrimaryEntityId);
+        }
+
+        // Under a CreateMultiple, one row or several, a row's Create PostOperation step sits under CreateMultiple/40,
+        // whose parent, the CreateMultiple main operation, names no record (verified live, 2026-12-31).
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void The_main_operation_of_a_CreateMultiple_names_no_record(int rows)
+        {
+            PluginPipeline pipeline = PluginPipeline.Empty().Register<CmoPostOperationRecorder>().Register<CmoPreOperationStep>();
+            EntityCollection targets = new EntityCollection { EntityName = "account" };
+            for (int i = 0; i < rows; i++)
+            {
+                targets.Entities.Add(new FakeAccount { Name = "Zava " + i });
+            }
+
+            pipeline.Service.Execute(new CreateMultipleRequest { Targets = targets });
+
+            IPluginExecutionContext bulkStage = CmoPostOperationRecorder.Seen!.ParentContext;
+            Assert.Equal("CreateMultiple", bulkStage.MessageName);
+            Assert.Equal(40, bulkStage.Stage);
+            IPluginExecutionContext main = bulkStage.ParentContext;
+            Assert.Equal("CreateMultiple", main.MessageName);
+            Assert.Equal(30, main.Stage);
+            Assert.Equal(Guid.Empty, main.PrimaryEntityId);
         }
     }
 

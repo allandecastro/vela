@@ -68,7 +68,8 @@ All notable changes to Vela are documented here. The format is based on
 ### Fixed (Framework)
 
 - `PluginPipeline`: a Create PostOperation step's `ParentContext` (the Create main operation) now names the created
-  record when a PreOperation step is registered too. It used to carry an empty id in that case (#812).
+  record when a PreOperation step is registered too and the caller supplies no id. It used to carry an empty id in
+  that case (#812).
 - `WhereIn`, `WhereNotIn`, `ConditionIn` and `ConditionNotIn` accept an empty collection: `In` then matches no row
   and `NotIn` every row. They used to send an `In` condition without values, which Dataverse refuses (`0x80040203`).
   See [Conditions over a collection](docs/guides/queries.md#conditions-over-a-collection) (#701).
