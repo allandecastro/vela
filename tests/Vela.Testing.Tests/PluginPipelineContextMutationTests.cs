@@ -20,6 +20,7 @@ namespace Vela.Testing.Tests
     public sealed class PluginPipelineContextMutationTests
     {
         private static readonly Guid Alice = new Guid("a11ce000-0000-0000-0000-000000000682");
+        private static readonly Guid Bob = new Guid("b0b00000-0000-0000-0000-000000000682");
         private static readonly Guid SalesBu = new Guid("b0000000-0000-0000-0000-0000000006b1");
 
         public PluginPipelineContextMutationTests()
@@ -159,7 +160,8 @@ namespace Vela.Testing.Tests
         // ---- Identity (PluginPipeline.Execution.cs) ---------------------------------------------------------------
 
         // A write through ctx.SystemService queues an async step: it runs as SYSTEM, with the business unit the
-        // synchronous step of the same write has (SYSTEM is not a registered user of the security model).
+        // synchronous step of the same write has. This is the harness model (SYSTEM is not a registered user of its
+        // security model, so it keeps the caller's business unit), not verified live.
         [Fact]
         public void An_async_step_queued_by_a_SYSTEM_write_has_the_business_unit_of_its_synchronous_sibling()
         {
@@ -176,7 +178,8 @@ namespace Vela.Testing.Tests
         }
 
         // A step impersonating SYSTEM runs as SYSTEM with the caller's business unit, as a step a SYSTEM write
-        // triggers does: SYSTEM has no registration of its own to take one from.
+        // triggers does. The harness model (SYSTEM has no registration of its own to take one from), not verified
+        // live.
         [Fact]
         public void A_step_impersonating_SYSTEM_keeps_the_callers_business_unit()
         {
@@ -190,10 +193,10 @@ namespace Vela.Testing.Tests
             Assert.Equal(Alice, ctx.InitiatingUserId);
         }
 
-        // A hand-declared asynchronous PreValidation step (the fluent builder never produces one) runs after the
-        // commit, outside any operation and transaction, without failing.
+        // A hand-declared asynchronous PreValidation step (the fluent builder never produces one) runs from the async
+        // queue, outside any operation and transaction, without failing.
         [Fact]
-        public void A_hand_declared_async_PreValidation_step_runs_after_the_commit()
+        public void A_hand_declared_async_PreValidation_step_runs_outside_any_operation_without_failing()
         {
             PluginPipeline pipeline = PluginPipeline.Empty().Register<PcRawSteps>();
 
@@ -204,6 +207,33 @@ namespace Vela.Testing.Tests
             Assert.Equal((int)PluginStages.PreValidation, ctx.Stage);
             Assert.False(ctx.IsInTransaction);
         }
+
+        // The initiating user stays the outermost caller through two nested calls of steps impersonating another user:
+        // Alice creates an account, a step impersonating Bob creates a task, and the task's step creates a note.
+        [Fact]
+        public void The_initiating_user_stays_the_outermost_caller_through_nested_impersonated_calls()
+        {
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .WithCurrentUser(Alice)
+                .WithSecurity(s => s
+                    .BusinessUnit(SalesBu)
+                    .Role("all", r => r
+                        .Grant("account", AccessLevel.Organization, Privilege.Create, Privilege.Read)
+                        .Grant("task", AccessLevel.Organization, Privilege.Create, Privilege.Read)
+                        .Grant("annotation", AccessLevel.Organization, Privilege.Create, Privilege.Read))
+                    .User(Alice, SalesBu, "all")
+                    .User(Bob, SalesBu, "all"))
+                .Register<PcTaskCreatorAsBob>().Register<PmNoteOnTaskViaService>().Register<PmNoteIdentity>();
+
+            pipeline.Service.Create(new FakeAccount { Name = "Zava" });
+
+            Assert.Empty(pipeline.AsyncStepFailures);
+            IPluginExecutionContext note = PmRecorder.One("note").PluginExecutionContext;
+            Assert.Equal(Bob, note.UserId);
+            Assert.Equal(Alice, note.InitiatingUserId);
+        }
+
+        internal static Guid BobId => Bob;
 
         private static string Describe(IPluginExecutionContext context) => $"{context.MessageName}/{context.Stage}";
 
@@ -297,6 +327,15 @@ namespace Vela.Testing.Tests
         protected override void RegisterPluginSteps()
             => RegisterStep().OnCreate().PostOperation().Sync().FilterOn(t => t.Subject).Handle(ctx =>
                 ctx.SystemService.Execute(new UpsertRequest { Target = new FakeAccount { Id = Guid.NewGuid(), Name = "Upserted" } }));
+    }
+
+    public sealed class PcTaskCreatorAsBob : EntityPluginBase<FakeAccount>
+    {
+        public PcTaskCreatorAsBob(string unsecure, string secure) : base(unsecure, secure) { }
+
+        protected override void RegisterPluginSteps()
+            => RegisterStep().OnCreate().PostOperation().Sync().FilterOn(a => a.Name).WithImpersonation(PluginPipelineContextMutationTests.BobId)
+                .Handle(ctx => ctx.Service.Create(new FakeTask { Subject = "by bob" }));
     }
 
     public sealed class PcImpersonatesSystem : EntityPluginBase<FakeAccount>
