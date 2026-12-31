@@ -6,7 +6,8 @@ _description: "Run the CLI unattended: passing secrets, strict mode, output in p
 
 This page covers running the `vela` CLI unattended: passing secrets safely, failing the build on warnings, labelling
 the target environment, and reading the output in a pipeline. It assumes you have chosen a connection method; see
-[Authentication](authentication.md).
+[Authentication](authentication.md). For a complete pipeline that builds once, plans, waits for an approval and
+applies the same package (GitHub Actions and Azure DevOps), see [Deploy from CI](deploy-from-ci.md).
 
 ## Pass secrets safely
 
