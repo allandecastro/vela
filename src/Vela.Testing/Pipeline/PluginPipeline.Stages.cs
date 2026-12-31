@@ -618,6 +618,7 @@ namespace Vela.Testing
         private static Entity ProjectImage(Entity state, string[] attributes)
         {
             Entity image = new Entity(state.LogicalName) { Id = state.Id };
+            // An image registered with no attributes carries every column (verified live, vela#701).
             if (attributes == null || attributes.Length == 0)
             {
                 foreach (KeyValuePair<string, object> attribute in state.Attributes)

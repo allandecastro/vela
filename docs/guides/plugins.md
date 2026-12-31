@@ -673,9 +673,9 @@ A step that writes to its own table can fire itself again. Stop that in the step
 
 Don't build logic on `ctx.Depth`: Microsoft
 [advises against it](https://learn.microsoft.com/dotnet/api/microsoft.xrm.sdk.iexecutioncontext.depth), because the
-same operation can arrive through a deeper path. Dataverse aborts a chain that reaches depth 8 within an hour as an
-infinite loop. The base classes' `maxDepth` guard (default 8) is a backstop that gives a clearer trace, not
-recursion prevention. `PluginPipeline` caps the cascade at the same depth by default (`WithMaxDepth` changes it).
+same operation can arrive through a deeper path. The platform's own depth limit is described on that page. The base
+classes' `maxDepth` guard (default 8) is Vela's backstop, not that limit: it can stop a chain the environment would
+still run, and it is not recursion prevention. `PluginPipeline` caps the cascade at the same depth by default (`WithMaxDepth` changes it).
 
 ## Respect the sandbox
 

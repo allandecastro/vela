@@ -67,6 +67,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Fixed (Framework)
 
+- `PluginPipeline`: a Create PostOperation step's `ParentContext` (the Create main operation) now names the created
+  record when a PreOperation step is registered too and the caller supplies no id. It used to carry an empty id in
+  that case (#812).
 - `WhereIn`, `WhereNotIn`, `ConditionIn` and `ConditionNotIn` accept an empty collection: `In` then matches no row
   and `NotIn` every row. They used to send an `In` condition without values, which Dataverse refuses (`0x80040203`).
   See [Conditions over a collection](docs/guides/queries.md#conditions-over-a-collection) (#701).
@@ -170,6 +173,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- **Plugins, Preventing recursion:** the `maxDepth` guard (default 8) is Vela's own backstop, not the platform's depth
+  limit, which Microsoft documents and which an environment can set higher. See
+  [Preventing recursion](docs/guides/plugins.md#preventing-recursion) (#701).
 - **Scaffold, Versions:** the two versions of a plugin project. The package version stays fixed, the assembly version
   is informational, and `vela apply` republishes on content. See [Versions](docs/guides/scaffold.md#versions) (#787).
 - **Reference, Changelog:** a page in the navigation that points to the changelog and the GitHub Releases, and explains
