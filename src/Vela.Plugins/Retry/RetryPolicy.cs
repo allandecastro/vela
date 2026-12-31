@@ -201,6 +201,9 @@ namespace Vela.Retry
             return false;
         }
 
+        // A fault is a timeout by its message: a plug-in that runs past its time limit surfaces as the generic
+        // 0x80040224, shared by any unexpected plug-in exception, with "System.TimeoutException" in the message
+        // (verified live, vela#701); a SQL timeout (-2147204783) says "Execution Timeout Expired".
         private static bool IsTimeout(Exception exception)
         {
             if (exception is TimeoutException || exception is WebException)

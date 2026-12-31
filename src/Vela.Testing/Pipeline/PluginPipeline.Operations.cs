@@ -270,6 +270,15 @@ namespace Vela.Testing
                             AddPlatformComputedColumns(entities[i], null, items[i].PostState);
                         }
 
+                        // A single Create's main operation names the created record, even when it was built for the
+                        // PreOperation steps before the id existed (verified live, vela#812). A CreateMultiple's stays the
+                        // bulk message's, with no record id.
+                        OperationFrame frame = _frames.Peek();
+                        if (frame.BulkMessage == null && frame.MainStageContext != null)
+                        {
+                            frame.MainStageContext.PrimaryEntityId = ids[0];
+                        }
+
                         return ids;
                     },
                     ids =>
@@ -320,9 +329,9 @@ namespace Vela.Testing
             }
         }
 
-        // The parent's main operation, as the children see it: it names the created record. A single Create's stage-30
-        // context may exist already (created for the PreOperation steps, before the id was known): it gets the id. Each
-        // row of a CreateMultiple, one row included, gets its own: the request's stage-30 context is the bulk message's.
+        // The parent's main operation, as the children see it: it names the created record (a single Create's stage-30
+        // context got the id when the record was created, even if it was built for the PreOperation steps). Each row of a
+        // CreateMultiple, one row included, gets its own: the request's stage-30 context is the bulk message's.
         private FakePluginExecutionContext ParentMainContext(Entity parent, Guid id)
         {
             OperationFrame frame = _frames.Peek();
@@ -333,9 +342,7 @@ namespace Vela.Testing
                     new ParameterCollection { ["Target"] = parent });
             }
 
-            FakePluginExecutionContext main = MainStageContext(frame, PluginMessages.Create, parent.LogicalName, id, () => new ParameterCollection { ["Target"] = parent });
-            main.PrimaryEntityId = id;
-            return main;
+            return MainStageContext(frame, PluginMessages.Create, parent.LogicalName, id, () => new ParameterCollection { ["Target"] = parent });
         }
 
         // Runs a platform operation nested under the given main operation. The override is cleared even when the

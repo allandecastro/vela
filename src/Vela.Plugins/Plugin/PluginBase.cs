@@ -24,11 +24,13 @@ namespace Vela.Plugin
     {
         /// <summary>
         /// The default depth guard threshold shared by every Vela base class: an execution whose
-        /// <see cref="ILocalPluginContext.Depth"/> exceeds it is stopped. It matches the Dataverse default depth limit.
+        /// <see cref="ILocalPluginContext.Depth"/> exceeds it is stopped. It is the default maximum depth Microsoft
+        /// documents for Dataverse.
         /// </summary>
         /// <remarks>
-        /// At this default the guard only stops, with a clearer trace, a chain the platform would abort anyway: Dataverse
-        /// treats a chain that reaches depth 8 within an hour as an infinite loop. Microsoft advises against business
+        /// The guard is Vela's own backstop, not the platform's limit, which is configurable per environment (see
+        /// <see href="https://learn.microsoft.com/dotnet/api/microsoft.xrm.sdk.iexecutioncontext.depth">IExecutionContext.Depth</see>):
+        /// an environment can run a deeper chain that this guard stops. Microsoft advises against business
         /// logic that depends on a specific <c>Depth</c> value, because the same operation can arrive through a deeper
         /// code path after a configuration change. A lower value can therefore reject a legitimate deep chain (a
         /// workflow, a Power Automate flow or another plugin calling in). Prevent recursion with <c>FilterOn</c>, a
