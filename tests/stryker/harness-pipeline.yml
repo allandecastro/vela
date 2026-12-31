@@ -3,6 +3,8 @@
 # partials are not gated yet. Run from tests/Vela.Testing.Tests. net462: Windows only. First Windows measurement
 # (2026-10, Stryker 4.16): ~71.3%; the #448 mutation tests target those survivors.
 # Full run on the self-hosted Windows runner (2026-10-11, Stryker 4.15): 95.23%; break ratcheted to 93 (~2 pts below).
+# #682 (2026-12-31): 98.25% on a GitHub-hosted full run of the branch, before its last test killed one more survivor;
+# the rest are equivalent, dead (the default stage-30 inputs) or wait on a live probe (#812). break ratcheted to 96.
 stryker-config:
   solution: ../../Vela.sln
   project: Vela.Testing.csproj
@@ -12,6 +14,6 @@ stryker-config:
     - "**/Pipeline/PluginPipeline.Execution.cs"
   reporters: [cleartext, markdown, html, json]
   thresholds:
-    high: 95
-    low: 93
-    break: 93
+    high: 98
+    low: 96
+    break: 96

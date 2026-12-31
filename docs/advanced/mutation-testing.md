@@ -109,7 +109,7 @@ unless noted. The weekly runs of 2026-12-14, -21 and -28 ran on GitHub-hosted ru
 | `plugins-services` | `Vela.Plugins/DI`, `Caching`, `Localization` | 86.1% | 84 |
 | `plugins-runtime` | `Vela.Plugins/Plugin` (`PluginBase`, `EntityPluginBase`, handler invocation) and `Retry` | 89.5% (2026-12-02) | 88 |
 | `harness-store` | `InMemoryOrganizationService.cs` and its message-family partials (the store core; not `.Security.cs` or `.ReadShape.cs`), and `BaseCurrencyApplier.cs` | 88.0% | 87 |
-| `harness-pipeline` | `PluginPipeline.cs`, `.Stages.cs`, `.Execution.cs` | 93.8% (2026-12-28, the same on 2026-12-14 and -21) | 93 |
+| `harness-pipeline` | `PluginPipeline.cs`, `.Stages.cs`, `.Execution.cs` | 98.3% (2026-12-31, after the tests of #682; 93.8% before) | 96 |
 
 Notes on the scores:
 

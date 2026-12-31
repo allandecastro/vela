@@ -103,12 +103,13 @@ namespace Vela.Testing
                 return;
             }
 
-            EntityCollection? targets = null;
+            // One Targets collection for the whole stage: the stage-30 context, the bulk steps and the bulk stage context.
+            EntityCollection targets = BuildTargets(entityName, items);
             OperationFrame frame = _frames.Peek();
             bool bulkRequest = frame.BulkMessage != null;
             StageInvocation operation = NewInvocation(bulkRequest ? bulkMessage : singleMessage, stage, entityName, bulkRequest ? Guid.Empty : items[0].Target.Id, null);
             CaptureOperationContext(operation, () => bulkRequest
-                ? new ParameterCollection { ["Targets"] = targets ??= BuildTargets(entityName, items) }
+                ? new ParameterCollection { ["Targets"] = targets }
                 : new ParameterCollection { ["Target"] = items[0].Target });
 
             foreach (PipelineRegistration registration in matching)
@@ -123,8 +124,7 @@ namespace Vela.Testing
                         continue;
                     }
 
-                    EntityCollection capturedTargets = targets ??= BuildTargets(entityName, items);
-                    Emit(captured, asyncQueue, () => DispatchBulk(captured, bulkMessage, stage, entityName, capturedTargets, items, operation));
+                    Emit(captured, asyncQueue, () => DispatchBulk(captured, bulkMessage, stage, entityName, targets, items, operation));
                 }
                 else
                 {
@@ -145,7 +145,7 @@ namespace Vela.Testing
                             invocation.SharedVariables = stage == PluginStages.PreValidation
                                 ? capturedItem.ValidationShared ??= new ParameterCollection()
                                 : capturedItem.MainShared ??= new ParameterCollection();
-                            invocation.ParentContext = BulkStageContext(frame, stage, operation, targets ??= BuildTargets(entityName, items));
+                            invocation.ParentContext = BulkStageContext(frame, stage, operation, targets);
                         }
                         else
                         {
@@ -430,30 +430,26 @@ namespace Vela.Testing
                 || string.Equals(message, PluginMessages.UpdateMultiple, StringComparison.OrdinalIgnoreCase);
 
         // Records, on the invocation, what its step contexts need from the operation that fires it (so an async step
-        // dispatched later still sees them), keeping what the caller already set: whether a plugin issued the
-        // operation, the ParentContext the operation's contexts have when it is not the calling plugin's (an Upsert's
-        // inner Create/Update), and for Create/Update/Delete and the bulk messages the PreOperation/PostOperation
-        // shared variables and their stage-30 ParentContext: the operation's main operation, or that of the message
+        // dispatched later still sees them): whether a plugin issued the operation, the ParentContext the operation's
+        // contexts have when it is not the calling plugin's (an Upsert's inner Create/Update), and for
+        // Create/Update/Delete and the bulk messages the PreOperation/PostOperation shared variables (keeping those the
+        // caller already set) and their stage-30 ParentContext: the operation's main operation, or that of the message
         // whose main operation the Update is (Assign, SetState, Merge). mainInputs gives the stage-30 context's inputs
         // when no platform message set them (by default, the invocation's Target).
         private void CaptureOperationContext(StageInvocation invocation, Func<ParameterCollection>? mainInputs = null)
         {
-            if (_frames.Count == 0)
-            {
-                return;
-            }
-
+            // Always inside an operation: FireStage and FireBatchStage run only within RunOperation.
             OperationFrame frame = _frames.Peek();
             invocation.FromSandbox = frame.FromSandbox;
             if (invocation.Stage == PluginStages.PreValidation || !SplitsPreValidationSharedVariables(invocation.Message))
             {
-                invocation.ParentContext ??= frame.ParentContext;
+                invocation.ParentContext = frame.ParentContext;
                 return;
             }
 
             frame.MainStageShared ??= CopyParameters(frame.InitialShared);
             invocation.SharedVariables ??= frame.MainStageShared;
-            invocation.ParentContext ??= MainStageContext(frame, invocation.Message, invocation.EntityLogicalName, invocation.PrimaryId,
+            invocation.ParentContext = MainStageContext(frame, invocation.Message, invocation.EntityLogicalName, invocation.PrimaryId,
                 mainInputs ?? (() => invocation.Target != null ? new ParameterCollection { ["Target"] = invocation.Target } : new ParameterCollection()));
         }
 

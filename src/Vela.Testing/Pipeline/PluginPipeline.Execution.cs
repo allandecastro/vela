@@ -398,7 +398,9 @@ namespace Vela.Testing
             bool system = identity.IsSystem || identity.UserId == SystemUserId;
             Guid? previousCaller = _callerUserId;
             Guid? previousInitiating = _initiatingUserId;
-            _initiatingUserId ??= _callerUserId ?? _store.CurrentActor().UserId;
+            // _callerUserId is never set without _initiatingUserId (both are set and restored together, here and in
+            // Deferred), so an unset initiating user means the test-facing caller: the store's current user.
+            _initiatingUserId ??= _store.CurrentActor().UserId;
             _callerUserId = system ? SystemUserId : identity.UserId;
             try
             {
