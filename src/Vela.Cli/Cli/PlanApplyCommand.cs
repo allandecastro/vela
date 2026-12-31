@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Xrm.Sdk;
 using static Vela.Cli.CliExitCodes;
@@ -76,6 +77,11 @@ internal static class PlanApplyCommand
             return Fail("--detailed-exitcode applies to 'vela plan' only.", ExitInvalidArguments, includeUsage: false);
         }
 
+        if (options.ExpectedSha256 != null && command != ApplyMode)
+        {
+            return Fail("--expect-sha256 applies to 'vela apply' only.", ExitInvalidArguments, includeUsage: false);
+        }
+
         if (options.ManagedIdentityId.HasValue && command == InspectMode)
         {
             return Fail("--managed-identity applies to 'vela plan' and 'vela apply' only.", ExitInvalidArguments, includeUsage: false);
@@ -88,6 +94,12 @@ internal static class PlanApplyCommand
 
             // The scan runs before any connection is opened.
             RegistrationState local = host.ScanLocal(options, jsonOptions, tempDirectories);
+            if (command == ApplyMode && options.ExpectedSha256 is { } expected
+                && FindUnexpectedPackages(PackageDigests(local, options), expected) is { } mismatch)
+            {
+                return Fail(mismatch, ExitError, includeUsage: false);
+            }
+
             using OrganizationConnection connection = ConsoleStatus.Run("Connecting to Dataverse...", () => host.Connect(options));
             IOrganizationService service = connection.Service;
 
@@ -226,6 +238,32 @@ internal static class PlanApplyCommand
                 options.PackageSources is { } sources && sources.TryGetValue(payload.PackagePath, out string? source) ? source : payload.PackagePath,
                 Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(payload.PackagePath))).ToLowerInvariant()))
             .ToArray();
+
+    // vela#768 (--expect-sha256): null when the packages the run read are exactly the expected ones (each package's hash
+    // is expected, and each expected hash is a package's); otherwise the error, with both sides' hashes. Checked before
+    // the run connects, so a package that is not the previewed one is never published.
+    internal static string? FindUnexpectedPackages(IReadOnlyList<PackageDigest> packages, IReadOnlyList<string> expected)
+    {
+        PackageDigest[] unexpected = packages.Where(package => !expected.Contains(package.Sha256, StringComparer.Ordinal)).ToArray();
+        string[] missing = expected.Where(hash => !packages.Any(package => package.Sha256 == hash)).ToArray();
+        if (unexpected.Length == 0 && missing.Length == 0)
+        {
+            return null;
+        }
+
+        StringBuilder message = new("The plugin packages are not the expected ones (--expect-sha256); nothing was applied.");
+        foreach (PackageDigest package in unexpected)
+        {
+            message.Append(System.Environment.NewLine).Append($"  Not expected: {package.Package} {package.Version} sha256 {package.Sha256} ({package.Path})");
+        }
+
+        foreach (string hash in missing)
+        {
+            message.Append(System.Environment.NewLine).Append($"  Expected, no package has it: sha256 {hash}");
+        }
+
+        return message.ToString();
+    }
 
     // vela#768: the run reads its packages from copies taken before anything else, so the scan, the hash and the publish
     // all see the same bytes: a package rebuilt while the run connects or waits for the confirmation changes nothing.

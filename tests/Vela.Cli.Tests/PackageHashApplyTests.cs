@@ -212,17 +212,158 @@ public sealed class PackageHashApplyTests : IDisposable
         Assert.Contains($"  - {ContractFixturePackage.PackageId} 1.0.0 sha256 {sha256} (", output);
     }
 
+    // ---- --expect-sha256 (vela#768) ----------------------------------------------------------------------------------
+
+    // The package a reviewed plan listed is applied; the hash may be given in either case.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Apply_publishes_the_package_whose_hash_is_expected(bool upperCase)
+    {
+        string previewed = Sha256(File.ReadAllBytes(_nupkg));
+
+        Assert.Equal(ExitSuccess, Run(autoApprove: true, terminal: false, readLine: () => null, expected: [upperCase ? previewed.ToUpperInvariant() : previewed]));
+
+        Assert.Equal(previewed, PublishedSha256());
+    }
+
+    // A rebuild of the previewed package is refused before the run connects: nothing is published, and the error shows
+    // the hash the run read next to the one expected.
+    [Fact]
+    public void Apply_refuses_a_rebuild_of_the_previewed_package_before_connecting()
+    {
+        string previewed = Sha256(File.ReadAllBytes(_nupkg));
+        string rebuilt = ContractFixturePackage.Build(version: "1.0.1");
+        bool connected = false;
+        try
+        {
+            File.Copy(rebuilt, _nupkg, overwrite: true);
+            string read = Sha256(File.ReadAllBytes(_nupkg));
+
+            Assert.Equal(ExitError, Run(autoApprove: true, terminal: false, readLine: () => null, onConnect: () => connected = true, expected: [previewed]));
+
+            Assert.False(connected);
+            Assert.Empty(_org.Rows("pluginpackage"));
+            string error = _stderr.ToString();
+            Assert.Contains("nothing was applied", error);
+            Assert.Contains($"Not expected: {ContractFixturePackage.PackageId} 1.0.1 sha256 {read} ({_nupkg})", error);
+            Assert.Contains($"Expected, no package has it: sha256 {previewed}", error);
+        }
+        finally
+        {
+            File.Delete(rebuilt);
+        }
+    }
+
+    // Every expected hash must be a package's: a plan that previewed two packages does not apply with one of them.
+    [Fact]
+    public void Apply_refuses_when_an_expected_package_is_missing()
+    {
+        string previewed = Sha256(File.ReadAllBytes(_nupkg));
+        string other = new string('a', 64);
+
+        bool connected = false;
+
+        Assert.Equal(ExitError, Run(autoApprove: true, terminal: false, readLine: () => null, onConnect: () => connected = true, expected: [previewed, other]));
+
+        Assert.False(connected);
+        Assert.Empty(_org.Rows("pluginpackage"));
+        string error = _stderr.ToString();
+        Assert.Contains($"Expected, no package has it: sha256 {other}", error);
+        Assert.DoesNotContain("Not expected:", error);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B9F2C4A1B", true)]
+    [InlineData(" 9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b ", true)]
+    [InlineData("9f2c", false)]
+    [InlineData("zz2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b9f2c4a1b", false)]
+    public void The_option_takes_a_sha256(string? value, bool valid)
+    {
+        string[] args = value == null ? ["--package", "x.nupkg"] : ["--package", "x.nupkg", "--expect-sha256", value];
+
+        bool ok = CommandLineOptions.TryReadExpectedSha256(args, out string[]? expected, out int exitCode);
+
+        Assert.Equal(valid, ok);
+        Assert.Equal(valid ? ExitSuccess : ExitInvalidArguments, exitCode);
+        if (value == null || !valid)
+        {
+            Assert.Null(expected);
+        }
+        else
+        {
+            Assert.Equal(new[] { value.Trim().ToLowerInvariant() }, expected);
+        }
+
+        if (!valid)
+        {
+            Assert.Contains($"--expect-sha256 must be the SHA-256 of a package (64 hexadecimal characters); got '{value}'.", _stderr.ToString());
+        }
+    }
+
+    // The same hash given twice, in either case, is expected once.
+    [Fact]
+    public void A_hash_given_twice_is_expected_once()
+    {
+        string hash = new string('a', 64);
+
+        Assert.True(CommandLineOptions.TryReadExpectedSha256(["--expect-sha256", hash, "--expect-sha256", hash.ToUpperInvariant()], out string[]? expected, out _));
+
+        Assert.Equal(new[] { hash }, expected);
+    }
+
+    // The apply command line carries the hashes onto the run's options, in both spellings of a value option.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_apply_command_line_carries_the_expected_hashes(bool withEquals)
+    {
+        string hash = new string('b', 64);
+        string[] option = withEquals ? [$"--expect-sha256={hash}"] : ["--expect-sha256", hash];
+
+        Assert.True(CommandLineOptions.TryParseSharedOptions("apply",
+            ["--package", _nupkg, "--solution", "ZavaSales", .. option, "--connection-string", "AuthType=OAuth;Url=https://x.crm.dynamics.com"],
+            out SharedOptions options, out int exit));
+
+        Assert.Equal(ExitSuccess, exit);
+        Assert.Equal(new[] { hash }, options.ExpectedSha256);
+    }
+
+    // A caller that builds the options itself is refused the option outside apply, as the command line refuses it.
+    [Theory]
+    [InlineData("plan")]
+    [InlineData("inspect")]
+    public void Plan_and_inspect_refuse_expected_hashes(string command)
+    {
+        SharedOptions options = ContractFixturePackage.Options([_nupkg]) with { ExpectedSha256 = [new string('a', 64)] };
+
+        Assert.Equal(ExitInvalidArguments, PlanApplyCommand.Run(command, options, Web, new PlanApplyHost { Connect = _ => new OrganizationConnection(_org) }));
+
+        Assert.Contains("--expect-sha256 applies to 'vela apply' only.", _stderr.ToString());
+    }
+
+    [Theory]
+    [InlineData("apply", true)]
+    [InlineData("plan", false)]
+    [InlineData("inspect", false)]
+    public void Only_apply_takes_the_option(string command, bool accepted)
+    {
+        Assert.Equal(accepted, CliCommands.ValueOptions(command).Contains("--expect-sha256"));
+    }
+
     private string PublishedSha256() =>
         Sha256(_org.StoredPackage(Assert.Single(_org.Rows("pluginpackage")).Id));
 
     private static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
 
-    private int Run(bool autoApprove, bool terminal, Func<string?> readLine, Action? onConnect = null, string[]? packages = null)
+    private int Run(bool autoApprove, bool terminal, Func<string?> readLine, Action? onConnect = null, string[]? packages = null, string[]? expected = null)
     {
         SharedOptions options = ContractFixturePackage.Options(packages ?? [_nupkg]) with
         {
             SecureConfigs = ["ContractErpKey=s3cret"],
             AutoApprove = autoApprove,
+            ExpectedSha256 = expected == null ? null : CommandLineOptions.TryReadExpectedSha256([.. expected.SelectMany(hash => new[] { "--expect-sha256", hash })], out string[]? parsed, out _) ? parsed : throw new ArgumentException("invalid hash"),
         };
         PlanApplyHost host = new()
         {

@@ -330,6 +330,11 @@ internal static class CommandLineOptions
             return false;
         }
 
+        if (!TryReadExpectedSha256(args, out string[]? expectedSha256, out exitCode))
+        {
+            return false;
+        }
+
         if (!TryResolveConnection(args, interactive, out string? connectionString, out string? oauthUrl, out DataverseTokenProvider? oauthToken, out string? url, out exitCode))
         {
             return false;
@@ -358,7 +363,36 @@ internal static class CommandLineOptions
             BatchChunkSize: batchChunkSize,
             SecureConfigs: [.. ReadMultiOption(args, "--secure-config")],
             DetailedExitCode: HasFlag(args, "--detailed-exitcode"),
-            ManagedIdentityId: managedIdentityId);
+            ManagedIdentityId: managedIdentityId)
+        {
+            ExpectedSha256 = expectedSha256,
+        };
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the optional, repeatable <c>--expect-sha256</c> apply option (vela#768): the SHA-256 of each plugin package
+    /// the run may publish, as 64 hexadecimal characters in either case (returned lowercase). Absent: null. A value that
+    /// is not a SHA-256 is an invalid-arguments failure.
+    /// </summary>
+    public static bool TryReadExpectedSha256(string[] args, out string[]? expectedSha256, out int exitCode)
+    {
+        expectedSha256 = null;
+        exitCode = ExitSuccess;
+        string[] values = [.. ReadMultiOption(args, "--expect-sha256")];
+        if (values.Length == 0)
+        {
+            return true;
+        }
+
+        string? invalid = values.FirstOrDefault(value => value.Trim() is not { Length: 64 } hash || !hash.All(char.IsAsciiHexDigit));
+        if (invalid != null)
+        {
+            exitCode = Fail($"--expect-sha256 must be the SHA-256 of a package (64 hexadecimal characters); got '{invalid}'.", ExitInvalidArguments, includeUsage: false);
+            return false;
+        }
+
+        expectedSha256 = values.Select(value => value.Trim().ToLowerInvariant()).Distinct(StringComparer.Ordinal).ToArray();
         return true;
     }
 
