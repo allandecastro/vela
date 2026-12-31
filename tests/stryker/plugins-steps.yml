@@ -21,5 +21,5 @@ stryker-config:
   reporters: [cleartext, markdown, html, json]
   thresholds:
     high: 90
-    low: 80
+    low: 82
     break: 82

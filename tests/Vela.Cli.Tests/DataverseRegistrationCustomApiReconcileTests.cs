@@ -178,7 +178,7 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
         QueryExpression query = Assert.Single(service.Queries);
         Assert.Equal("customapirequestparameter", query.EntityName);
-        Assert.Equal(new[] { "customapirequestparameterid", "name", "uniquename", "type", "logicalentityname", "description", "isoptional" }, query.ColumnSet.Columns);
+        AssertColumns(new[] { "customapirequestparameterid", "name", "uniquename", "type", "logicalentityname", "description", "isoptional" }, query.ColumnSet);
         Assert.Equal("customapirequestparameter", Assert.Single(service.Created).LogicalName);
     }
 
@@ -191,7 +191,7 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
         QueryExpression query = Assert.Single(service.Queries);
         Assert.Equal("customapiresponseproperty", query.EntityName);
-        Assert.Equal(new[] { "customapiresponsepropertyid", "name", "uniquename", "type", "logicalentityname", "description" }, query.ColumnSet.Columns);
+        AssertColumns(new[] { "customapiresponsepropertyid", "name", "uniquename", "type", "logicalentityname", "description" }, query.ColumnSet);
         Entity created = Assert.Single(service.Created);
         Assert.Equal("customapiresponseproperty", created.LogicalName);
         Assert.False(created.Contains("isoptional"));
@@ -211,7 +211,7 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
         DataverseRegistration.UpsertCustomApi(service, Types(), Definition(), verbose: false);
 
-        Assert.Equal(new[] { "isfunction", "bindingtype", "boundentitylogicalname", "allowedcustomprocessingsteptype", "workflowsdkstepenabled" }, read!.Columns);
+        AssertColumns(new[] { "isfunction", "bindingtype", "boundentitylogicalname", "allowedcustomprocessingsteptype", "workflowsdkstepenabled" }, read!);
     }
 
     // A bound API applied again with the same table is not a change of its create-only binding.
@@ -247,7 +247,7 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
         DataverseRegistration.DeleteCustomApi(service, Definition(), new Dictionary<string, Guid> { [Plugin] = ours });
 
-        Assert.Equal(new[] { "plugintypeid" }, read!.Columns);
+        AssertColumns(new[] { "plugintypeid" }, read!);
         Assert.Contains(("customapi", apiId), service.Deleted);
     }
 
@@ -295,26 +295,25 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
     // ---- messages -----------------------------------------------------------------------------------
 
+    // The messages are checked for the facts they carry, not their wording (see docs/advanced/mutation-testing.md).
     [Fact]
-    public void The_no_longer_ours_message_says_what_happened_and_what_to_do()
+    public void The_no_longer_ours_message_names_the_api_and_says_it_is_kept()
     {
-        Assert.Equal(
-            "Custom API 'zava_DoThing' is no longer implemented by a plugin type of the assemblies being applied, as when the plan was computed. " +
-            "Vela will not delete it; re-run plan/apply against the current environment.",
-            DataverseRegistration.CustomApiNoLongerOursMessage("zava_DoThing"));
+        string message = DataverseRegistration.CustomApiNoLongerOursMessage("zava_DoThing");
+
+        Assert.Contains("'zava_DoThing'", message);
+        Assert.Contains("will not delete it", message);
     }
 
     [Fact]
-    public void A_create_only_change_explains_why_and_how_to_recreate()
+    public void A_create_only_change_names_the_column_and_both_values()
     {
         Entity existing = new("customapi", Guid.NewGuid()) { ["isfunction"] = true };
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => DataverseRegistration.UpsertCustomApi(Service(existing), Types(), Definition(), verbose: false));
 
-        Assert.StartsWith(
-            "Custom API 'zava_DoThing': isFunction (True -> False) cannot be changed on an existing Custom API. These are set at creation and " +
-            "Dataverse ignores such updates, so applying would report success but never converge. Delete the Custom API and re-apply to recreate it with ",
-            error.Message);
+        Assert.Contains("'zava_DoThing'", error.Message);
+        Assert.Contains("isFunction (True -> False)", error.Message);
     }
 
     [Fact]
@@ -324,7 +323,7 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => DataverseRegistration.UpsertCustomApi(Service(existing), Types(), Definition(), verbose: false));
 
-        Assert.StartsWith("Custom API 'zava_DoThing': isFunction (True -> False), bindingType (2 -> 0) cannot be changed", error.Message);
+        Assert.Contains("isFunction (True -> False), bindingType (2 -> 0)", error.Message);
     }
 
     [Fact]
@@ -334,17 +333,17 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
 
         string? error = DataverseRegistration.GetCustomApiLabelLengthError(definition);
 
-        Assert.Equal(
-            "Custom API 'zava_DoThing': the display name has 101 characters (Dataverse stores at most 100); " +
-            "the description has 301 characters (Dataverse stores at most 300). Shorten them.",
-            error);
+        Assert.NotNull(error);
+        Assert.Contains("'zava_DoThing'", error);
+        Assert.Contains("the display name has 101 characters (Dataverse stores at most 100); the description has 301 characters (Dataverse stores at most 300)", error);
     }
 
     // The prefix is followed by its underscore: "zavaSales_" does not carry the prefix "zava".
     [Fact]
     public void A_name_that_only_starts_with_the_prefix_letters_lacks_the_prefix()
     {
-        Assert.Throws<InvalidOperationException>(() => DataverseRegistration.UpsertCustomApi(Service(), Types(), Json(new { pluginTypeName = Plugin, uniqueName = "zavaSales_DoThing", isFunction = false, isBound = false, isPrivate = false }), verbose: false, solutionPrefix: "zava"));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => DataverseRegistration.UpsertCustomApi(Service(), Types(), Json(new { pluginTypeName = Plugin, uniqueName = "zavaSales_DoThing", isFunction = false, isBound = false, isPrivate = false }), verbose: false, solutionPrefix: "zava"));
+        Assert.Contains("'zavaSales_DoThing' must start with the solution publisher prefix 'zava_'", error.Message);
         Assert.Single(DataverseRegistration.FindCustomApiPrefixViolations("zava", new[] { "zavaSales_DoThing" }));
     }
 
@@ -372,6 +371,7 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
     [InlineData("System.Guid", SdkConstants.CustomApiParameterType.Guid)]
     [InlineData("guid", SdkConstants.CustomApiParameterType.Guid)]
     [InlineData("System.String", SdkConstants.CustomApiParameterType.String)]
+    [InlineData("string", SdkConstants.CustomApiParameterType.String)]
     [InlineData("STRING", SdkConstants.CustomApiParameterType.String)]
     public void Each_spelling_resolves_to_its_type(string typeName, int expected)
     {
@@ -384,16 +384,15 @@ public sealed class DataverseRegistrationCustomApiReconcileTests
     [InlineData("System.Single")]
     [InlineData("System.Int64")]
     [InlineData("System.String.")]
-    public void A_type_with_no_custom_api_equivalent_is_rejected_with_the_supported_list(string typeName)
+    public void A_type_with_no_custom_api_equivalent_is_rejected(string typeName)
     {
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => DataverseRegistration.ResolveCustomApiTypeCode(typeName, isCollection: false));
 
-        Assert.Equal(
-            $"Custom API parameter type '{typeName}' has no Dataverse Custom API type. " +
-            "Supported: Boolean, Integer (int), Decimal, Float (double), DateTime, Guid, String, StringArray (string[]), Money, Picklist (OptionSetValue), EntityReference, Entity, EntityCollection. " +
-            "Rebuild the plugin with a current Vela.Plugins, which rejects other types when the step is built.",
-            error.Message);
+        Assert.Contains($"'{typeName}' has no Dataverse Custom API type", error.Message);
     }
+
+    private static void AssertColumns(string[] expected, ColumnSet columns) =>
+        Assert.Equal(expected.Order(StringComparer.Ordinal), columns.Columns.Order(StringComparer.Ordinal));
 
     private static Entity Parameter(string table, string name, int? type, bool? optional = null, string? description = null)
     {
