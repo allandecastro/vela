@@ -178,6 +178,10 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- **Deploy from CI:** a new page with a GitHub Actions workflow and an Azure DevOps pipeline that build and test once,
+  run `vela plan --detailed-exitcode`, wait for an approval on a protected environment, then apply the same package
+  with `vela apply --expect-sha256`, signed in with federated credentials (a plan identity and an apply identity) and
+  `--url` alone; plus a scheduled read-only check. See [Deploy from CI](docs/configuration/deploy-from-ci.md) (#639, #616, #764).
 - **Plugins, Preventing recursion:** the `maxDepth` guard (default 8) is Vela's own backstop, not the platform's depth
   limit, which Microsoft documents and which an environment can set higher. See
   [Preventing recursion](docs/guides/plugins.md#preventing-recursion) (#701).

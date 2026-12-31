@@ -52,6 +52,7 @@ Key facts: plugin classes are `sealed partial` with a primary constructor `(stri
 
 - [Authentication](https://allandecastro.github.io/vela/configuration/authentication.md): Connect the CLI: ambient Azure credential, client secret, connection string, interactive login, sovereign clouds
 - [Environments and CI](https://allandecastro.github.io/vela/configuration/environments-secrets.md): Run the CLI unattended: passing secrets, strict mode, output in pipelines
+- [Deploy from CI](https://allandecastro.github.io/vela/configuration/deploy-from-ci.md): Deploy from a pipeline: build once, plan, approve, apply the same package (GitHub Actions, Azure DevOps), and a scheduled read-only check
 
 ## Reference
 

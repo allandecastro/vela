@@ -2,3 +2,5 @@
   href: authentication.md
 - name: Environments and CI
   href: environments-secrets.md
+- name: Deploy from CI
+  href: deploy-from-ci.md
