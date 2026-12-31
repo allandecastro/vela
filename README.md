@@ -50,8 +50,11 @@ Full guides, reference and FAQ live at **[allandecastro.github.io/vela](https://
 - **Typed reads:** read one record by id (`service.Retrieve<Account>(id, a => a.Name)`), by alternate key, or query by
   criteria (`Query.For<Account>()`) with early-bound column selectors instead of column-name strings.
 - **Analyzers, code fixes and source generators:** bundled Roslyn analyzers (VELA001 to VELA028) catch invalid step and column usage and plugin pitfalls at build time, several with an IDE code fix, and a source generator emits typed image projections and typed step contexts (`ctx.PreImage` / `ctx.PostImage`). They ship inside `Vela.Plugins`, with no extra reference or setup.
-- **`vela` CLI:** preview-first `plan` → `apply` of registrations, scaffolding (`vela init` / `vela add`), early-bound generation (`vela models`), package signing (`vela sign`)
-  and execution logs from the Plug-in Trace Log or failed system jobs (`vela logs`).
+- **`vela` CLI:** preview-first `plan` → `apply` of registrations (`apply --expect-sha256` deploys only the package a
+  plan previewed), scaffolding (`vela init` / `vela add`), early-bound generation (`vela models`), package signing
+  (`vela sign`), read-only views (`vela inspect` for local and live registrations side by side, `vela env show` for
+  an environment's version, languages, installed apps and solutions, `vela table show` for everything that runs on a
+  table) and execution logs from the Plug-in Trace Log or failed system jobs (`vela logs`).
 - **Idempotent apply:** safe upsert and delete of steps, Custom APIs, and images against a live environment.
 - **No-connection testing:** run plugins against an in-memory Dataverse with no live connection and no mocking-library dependency, with an **opt-in security model** (roles, privileges, business units, teams, sharing and relationship cascades) when you need it.
 
