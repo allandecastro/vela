@@ -481,19 +481,18 @@ internal static partial class DataverseRegistration
     // and the C# alias ("int"/"double"). All exact - no substring matching, so an unrelated name that merely
     // contains "int" no longer resolves to Integer. A type with no exact Custom API equivalent (long, float, an
     // enum, ...) is rejected rather than registered as a lookalike: it would read back as its default value.
+    // The keys match ignoring case, so a lowercase C# alias ("decimal", "double", "guid", "string") needs no entry.
     private static readonly Dictionary<string, int> CustomApiScalarTypeCodes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Boolean"] = SdkConstants.CustomApiParameterType.Boolean,
         ["bool"] = SdkConstants.CustomApiParameterType.Boolean,
         ["DateTime"] = SdkConstants.CustomApiParameterType.DateTime,
         ["Decimal"] = SdkConstants.CustomApiParameterType.Decimal,
-        ["decimal"] = SdkConstants.CustomApiParameterType.Decimal,
         ["Entity"] = SdkConstants.CustomApiParameterType.Entity,
         ["EntityCollection"] = SdkConstants.CustomApiParameterType.EntityCollection,
         ["EntityReference"] = SdkConstants.CustomApiParameterType.EntityReference,
         ["Float"] = SdkConstants.CustomApiParameterType.Float,
         ["Double"] = SdkConstants.CustomApiParameterType.Float,
-        ["double"] = SdkConstants.CustomApiParameterType.Float,
         ["Integer"] = SdkConstants.CustomApiParameterType.Integer,
         ["Int32"] = SdkConstants.CustomApiParameterType.Integer,
         ["int"] = SdkConstants.CustomApiParameterType.Integer,
@@ -501,9 +500,7 @@ internal static partial class DataverseRegistration
         ["OptionSetValue"] = SdkConstants.CustomApiParameterType.Picklist,
         ["Picklist"] = SdkConstants.CustomApiParameterType.Picklist,
         ["Guid"] = SdkConstants.CustomApiParameterType.Guid,
-        ["guid"] = SdkConstants.CustomApiParameterType.Guid,
         ["String"] = SdkConstants.CustomApiParameterType.String,
-        ["string"] = SdkConstants.CustomApiParameterType.String,
     };
 
     internal static int ResolveCustomApiTypeCode(string? parameterTypeName, bool isCollection)
@@ -523,9 +520,10 @@ internal static partial class DataverseRegistration
         throw UnsupportedCustomApiType(parameterTypeName, isCollection: true);
     }
 
-    // The CLR spellings with no exact Custom API type. The table matches case-insensitively (so the Dataverse label
-    // "Float" and the C# alias "double" both resolve), which would let the C# alias "float" through as Float.
-    if (simple is "float" or "Single")
+    // The C# alias "float" has no exact Custom API type, but the table matches case-insensitively (so the Dataverse
+    // label "Float" and the C# alias "double" both resolve), which would let it through as Float. ("Single" is in no
+    // row, so it is rejected below like any other unknown type.)
+    if (simple == "float")
     {
         throw UnsupportedCustomApiType(parameterTypeName, isCollection);
     }
@@ -564,12 +562,9 @@ internal static partial class DataverseRegistration
         "Rebuild the plugin with a current Vela.Plugins, which rejects other types when the step is built.");
 }
 
-    // The simple (last dotted segment) of a type name; e.g. "System.Int32" -> "Int32", "Picklist" -> "Picklist".
-    private static string SimpleTypeName(string typeName)
-{
-    int lastDot = typeName.LastIndexOf('.');
-    return lastDot >= 0 && lastDot < typeName.Length - 1 ? typeName.Substring(lastDot + 1) : typeName;
-}
+    // The simple (last dotted segment) of a type name; e.g. "System.Int32" -> "Int32", "Picklist" -> "Picklist". A
+    // name ending with a dot gives "", which no type matches (rejected like the full name would be).
+    private static string SimpleTypeName(string typeName) => typeName.Substring(typeName.LastIndexOf('.') + 1);
 
     internal static (string typeName, bool isCollection) ResolveCustomApiTypeName(int typeCode, string? logicalEntityName)
 {
