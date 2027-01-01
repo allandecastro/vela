@@ -25,68 +25,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Changed (Framework, breaking)
+## [0.37.0] - 2027-01-01 (Vela.Cli)
 
-- The test harness refuses an `In` or `NotIn` condition with no values with `0x80040203`, as Dataverse does,
-  wherever the condition sits (it used to match no row or every row). A test that sends one now fails as the plug-in
-  would on Dataverse; the typed `WhereIn` / `WhereNotIn` never send one (#701).
-- The test harness's `Upsert` no longer drops the related records of its `Target` (`RelatedEntities`). An upsert that
-  creates its record runs them as a deep insert. An `Update`, `UpdateMultiple`, or upsert that matches a record now
-  throws `NotSupportedException` when its `Target` carries related rows, instead of ignoring them: the harness does not
-  run a deep update. A test that sends such an update now fails; update the related records with their own requests.
-  An empty related collection is still accepted. See [Limitations](docs/reference/limitations.md) (#790).
-- `GetMessage` and `TryGetMessage` cache the user's UI language setting and the organization's language across
-  executions for 5 minutes (`MessageService.LanguageCacheDuration`), so a run no longer queries `usersettings` each
-  time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
-  between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
-  execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
-- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
-  instead of leaving it out silently: `GetStepDefinitionFromType` throws instead of returning null, and
-  `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
-  rejected such a plugin (#700).
-
-### Added (Framework)
-
-- `Vela.Plugins` ships MSBuild targets for plugin-package projects (those that reference
-  `Microsoft.PowerApps.MSBuild.Plugin`): the assembly gets an auto-incremented `1.0.*` version, the build is
-  non-deterministic as the wildcard requires and CS7035 is silenced, and the `.nupkg` is deleted before each build so it
-  is always repacked from the new assembly. A project that sets its own `AssemblyVersion` keeps it, and
-  `<VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>` turns both off. Projects scaffolded earlier keep their
-  inline copy of these settings, which still works; it can be removed (#796).
-- An image the message or stage does not support fails the build with the reason (CS0619), not a bare CS1061: for
-  example `Create has no pre-image: the record does not exist yet. Read the Target, or capture a post-image at
-  PostOperation.` The errors are generated from the same model as the step builder. See
-  [Troubleshooting](docs/guides/troubleshooting.md#withpreimage-or-withpostimage-does-not-compile) (#741).
-
-### Changed (Framework)
-
-- The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
-  among the contexts a handler may take. VELA016's says to give each image-capturing step its own handler and to
-  share the logic through a method or a service. Taking `ILocalPluginContext` does not avoid VELA016, and
-  [the rule's page](docs/reference/analyzers.md#vela016) no longer suggests it (#742).
-
-### Fixed (Framework)
-
-- `PluginPipeline`: a Create PostOperation step's `ParentContext` (the Create main operation) now names the created
-  record when a PreOperation step is registered too and the caller supplies no id. It used to carry an empty id in
-  that case (#812).
-- `WhereIn`, `WhereNotIn`, `ConditionIn` and `ConditionNotIn` accept an empty collection: `In` then matches no row
-  and `NotIn` every row. They used to send an `In` condition without values, which Dataverse refuses (`0x80040203`).
-  See [Conditions over a collection](docs/guides/queries.md#conditions-over-a-collection) (#701).
-- The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
-  A nested operation that changes the amount afterwards (the state change of an Update) no longer leaks into them:
-  the Target no longer pairs the amount sent with a base computed from another amount. See
-  [System columns](docs/guides/testing.md#system-columns).
-- A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
-  all its stages first, with the related records in its Target at PreValidation only. Then each child's Create runs
-  one level deeper, under the parent's main operation, without the parent lookup in its Target, and an Update of the
-  child sets the lookup. Before, the children ran inside the parent's main operation with the lookup already set, so
-  a child handler reading its parent from the lookup passed in tests and failed on the platform. See
-  [Relationships](docs/guides/testing.md#relationships) (#785).
-- Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
-  hierarchy models) use ASCII punctuation instead of an em dash (#769).
-
-### Changed (CLI, breaking)
+### Changed (breaking)
 
 - `vela models --roles` / `--solution-roles` generates the `Roles` class as one file per role in a `Roles` folder
   (`Roles/Roles.cs` declares the partial class, `Roles/<Role>.cs` holds each role), each role a nested class:
@@ -99,7 +40,7 @@ All notable changes to Vela are documented here. The format is based on
   suffix, and role identifiers are unique ignoring case. `--verify` reads the folder and reports a single-file `Roles.cs` (`legacyRolesLayout` in `--json`) so
   you regenerate it. (#751)
 
-### Added (CLI)
+### Added
 
 - `vela apply --expect-sha256 <sha256>` (repeatable) refuses to apply unless the plugin packages are exactly the ones
   with these hashes, as a reviewed `plan` lists them. The check runs before the connection, so a rebuilt package is
@@ -141,8 +82,13 @@ All notable changes to Vela are documented here. The format is based on
   previewed package from a rebuild. A run copies each package when it starts, so its preview, its hash and the package
   `apply` publishes come from the same bytes, even when the file is rebuilt during the run. See [What the plan contains](docs/guides/plan-apply.md#what-the-plan-contains) (#768).
 
-### Changed (CLI)
+### Changed
 
+- `vela init` scaffolds against framework 0.49.0 (`Vela.Messages`, `Vela.Plugins` and `Vela.Testing`) by default: it
+  takes the newest listed stable 0.49.x on nuget.org (prereleases are skipped), and 0.49.0 itself when nuget.org is
+  unreachable or lists no such version. `--core-version` pins another version. 0.49.0 brings the MSBuild
+  targets for plugin-package projects, the build error for an image the message or stage does not support, and the
+  harness fixes of that release.
 - The rank-collision check of `vela plan` / `vela apply` ignores hidden platform steps (`ishidden`). When one of
   your steps shares its rank only with managed steps (the step or its plugin assembly is managed, such as
   Microsoft's), the collision is reported in `info` instead of the warnings, so `--strict` no longer fails on it. A
@@ -159,7 +105,7 @@ All notable changes to Vela are documented here. The format is based on
   plugin project added to a solution that references an older `Vela.Plugins` builds with assembly version `1.0.0.0`
   and no repack before each build until that reference is updated (#796).
 
-### Fixed (CLI)
+### Fixed
 
 - When the CLI cannot restrict its config folder or token cache to the owner (macOS, Linux), it prints a warning on
   stderr instead of continuing silently (#700).
@@ -181,10 +127,8 @@ All notable changes to Vela are documented here. The format is based on
 - **Deploy from CI:** a new page with a GitHub Actions workflow and an Azure DevOps pipeline that build and test once,
   run `vela plan --detailed-exitcode`, wait for an approval on a protected environment, then apply the same package
   with `vela apply --expect-sha256`, signed in with federated credentials (a plan identity and an apply identity) and
-  `--url` alone; plus a scheduled read-only check. See [Deploy from CI](docs/configuration/deploy-from-ci.md) (#639, #616, #764).
-- **Plugins, Preventing recursion:** the `maxDepth` guard (default 8) is Vela's own backstop, not the platform's depth
-  limit, which Microsoft documents and which an environment can set higher. See
-  [Preventing recursion](docs/guides/plugins.md#preventing-recursion) (#701).
+  `--url` alone; plus a scheduled read-only check. See [Deploy from CI](docs/configuration/deploy-from-ci.md)
+  (#639, #616, #764).
 - **Scaffold, Versions:** the two versions of a plugin project. The package version stays fixed, the assembly version
   is informational, and `vela apply` republishes on content. See [Versions](docs/guides/scaffold.md#versions) (#787).
 - **Reference, Changelog:** a page in the navigation that points to the changelog and the GitHub Releases, and explains
@@ -193,6 +137,76 @@ All notable changes to Vela are documented here. The format is based on
   the file by hand in an existing project that has none. See [PROJECT.md](docs/guides/scaffold.md#projectmd) (#774).
 - The **AI layer** section follows vela-agentic v0.17.0: see its
   [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.17.0).
+
+## [0.49.0] - 2027-01-01 (Vela.Messages + Vela.Plugins + Vela.Testing)
+
+### Changed (breaking)
+
+- The test harness refuses an `In` or `NotIn` condition with no values with `0x80040203`, as Dataverse does,
+  wherever the condition sits (it used to match no row or every row). A test that sends one now fails as the plug-in
+  would on Dataverse; the typed `WhereIn` / `WhereNotIn` never send one (#701).
+- The test harness's `Upsert` no longer drops the related records of its `Target` (`RelatedEntities`). An upsert that
+  creates its record runs them as a deep insert. An `Update`, `UpdateMultiple`, or upsert that matches a record now
+  throws `NotSupportedException` when its `Target` carries related rows, instead of ignoring them: the harness does not
+  run a deep update. A test that sends such an update now fails; update the related records with their own requests.
+  An empty related collection is still accepted. See [Limitations](docs/reference/limitations.md) (#790).
+- `GetMessage` and `TryGetMessage` cache the user's UI language setting and the organization's language across
+  executions for 5 minutes (`MessageService.LanguageCacheDuration`), so a run no longer queries `usersettings` each
+  time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
+  between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
+  execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
+- `StepDefinitionReader` reports an entity plugin without a public `(string unsecure, string secure)` constructor as
+  an error, instead of leaving it out silently (a protected or private constructor with that signature counts as
+  missing): `GetStepDefinitionFromType` throws instead of returning null, and
+  `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
+  rejected such a plugin (#700).
+
+### Added
+
+- `Vela.Plugins` ships MSBuild targets for plugin-package projects (those that reference
+  `Microsoft.PowerApps.MSBuild.Plugin`): the assembly gets an auto-incremented `1.0.*` version, the build is
+  non-deterministic as the wildcard requires and CS7035 is silenced, and the `.nupkg` is deleted before each build so it
+  is always repacked from the new assembly. A project that sets its own `AssemblyVersion` keeps it, and
+  `<VelaPluginPackageDefaults>false</VelaPluginPackageDefaults>` turns both off. Projects scaffolded earlier keep their
+  inline copy of these settings, which still works; it can be removed (#796).
+- An image the message or stage does not support fails the build with the reason (CS0619), not a bare CS1061: for
+  example `Create has no pre-image: the record does not exist yet. Read the Target, or capture a post-image at
+  PostOperation.` The errors are generated from the same model as the step builder. See
+  [Troubleshooting](docs/guides/troubleshooting.md#withpreimage-or-withpostimage-does-not-compile) (#741).
+
+### Changed
+
+- The VELA015 and VELA016 messages say how to fix the error. VELA015's message names the plain `ILocalPluginContext`
+  among the contexts a handler may take. VELA016's says to give each image-capturing step its own handler and to
+  share the logic through a method or a service. Taking `ILocalPluginContext` does not avoid VELA016, and
+  [the rule's page](docs/reference/analyzers.md#vela016) no longer suggests it (#742).
+
+### Fixed
+
+- `PluginPipeline`: a Create PostOperation step's `ParentContext` (the Create main operation) now names the created
+  record when a PreOperation step is registered too and the caller supplies no id. It used to carry an empty id in
+  that case (#812).
+- `WhereIn`, `WhereNotIn`, `ConditionIn` and `ConditionNotIn` accept an empty collection: `In` then matches no row
+  and `NotIn` every row. They used to send an `In` condition without values, which Dataverse refuses (`0x80040203`).
+  See [Conditions over a collection](docs/guides/queries.md#conditions-over-a-collection) (#701).
+- The test harness's PostOperation Target computes `<column>_base` and `exchangerate` from the record's own write.
+  A nested operation that changes the amount afterwards (the state change of an Update) no longer leaks into them:
+  the Target no longer pairs the amount sent with a base computed from another amount. See
+  [System columns](docs/guides/testing.md#system-columns).
+- A deep insert through `PluginPipeline` runs in the order Dataverse uses (verified live). The parent's Create runs
+  all its stages first, with the related records in its Target at PreValidation only. Then each child's Create runs
+  one level deeper, under the parent's main operation, without the parent lookup in its Target, and an Update of the
+  child sets the lookup. Before, the children ran inside the parent's main operation with the lookup already set, so
+  a child handler reading its parent from the lookup passed in tests and failed on the platform. See
+  [Relationships](docs/guides/testing.md#relationships) (#785).
+- Two exception messages (`HasChanged` without an Entity Target, and a harness security configuration with both
+  hierarchy models) use ASCII punctuation instead of an em dash (#769).
+
+### Docs
+
+- **Plugins, Preventing recursion:** the `maxDepth` guard (default 8) is Vela's own backstop, not the platform's depth
+  limit, which Microsoft documents and which an environment can set higher. See
+  [Preventing recursion](docs/guides/plugins.md#preventing-recursion) (#701).
 
 ## [0.36.2] - 2026-12-07 (Vela.Cli)
 
