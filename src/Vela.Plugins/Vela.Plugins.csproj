@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net462</TargetFramework>
+    <!-- net462 is the plugin sandbox build, the one deployed; net10.0 only lets plugin tests run with dotnet test on
+         any OS (no Mono). It is never deployed: a plugin package holds the net462/net48 build only. -->
+    <TargetFrameworks>net462;net10.0</TargetFrameworks>
     <AssemblyName>Vela.Plugins</AssemblyName>
     <RootNamespace>Vela</RootNamespace>
     <PackageId>Vela.Plugins</PackageId>
@@ -39,9 +41,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Newtonsoft.Json" />
+  </ItemGroup>
+
+  <!-- net462: the plugin sandbox provides the SDK at runtime. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net462'">
+    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" />
     <PackageReference Include="System.ComponentModel.Annotations" />
+  </ItemGroup>
+
+  <!-- net10.0: the cross-platform client supplies Microsoft.Xrm.Sdk, as in Vela.Messages. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <PackageReference Include="Microsoft.PowerPlatform.Dataverse.Client" />
   </ItemGroup>
 </Project>

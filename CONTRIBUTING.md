@@ -70,10 +70,11 @@ dotnet build Vela.sln -c Release
 dotnet test Vela.sln -c Release      # Windows
 ```
 
-The runtime, harness and their tests target `net462`. `dotnet build` works on every OS, but `dotnet test` runs a
-`net462` test project only on Windows. On macOS and Linux, run the `net10.0` projects (`Vela.Cli.Tests`,
-`Vela.Analyzers.Tests`, `Vela.CodeFixes.Tests`) with `dotnet test`, and the `net462` ones (`Vela.Tests`,
-`Vela.Testing.Tests`, `docs/samples/Vela.DocSamples`) with Mono and the xUnit console runner:
+The runtime, the harness and their tests (`Vela.Tests`, `Vela.Testing.Tests`, `docs/samples/Vela.DocSamples`) target
+`net462` and `net10.0`; the CLI, analyzer and code-fix projects target `net10.0`. On every OS, `dotnet test -f net10.0`
+runs the framework suites, and `dotnet test` runs the others. The `net462` run is the reference (the Dataverse
+sandbox's framework) and the one CI gates on: `dotnet test` runs it on Windows, and on macOS and Linux it runs with
+Mono and the xUnit console runner:
 
 ```bash
 mono ~/.nuget/packages/xunit.runner.console/2.9.2/tools/net462/xunit.console.exe \

@@ -7,7 +7,7 @@ Vela is pre-1.0: until 1.0, a minor version (`0.y`) may contain breaking changes
 
 | Package | What it is |
 | --- | --- |
-| `Vela.Plugins` | The plugin runtime (.NET Framework 4.6.2): fluent step and Custom API registration, typed handler contexts, DI, caching. Bundles the Roslyn analyzers (VELA001-VELA028, several with a code fix) and the source generator for typed images and step contexts. |
+| `Vela.Plugins` | The plugin runtime (.NET Framework 4.6.2; a .NET 10.0 build for tests, never deployed): fluent step and Custom API registration, typed handler contexts, DI, caching. Bundles the Roslyn analyzers (VELA001-VELA028, several with a code fix) and the source generator for typed images and step contexts. |
 | `Vela.Messages` | Typed request/response base classes (`TypedRequest`, `CustomApiRequest`, ...), a dependency of `Vela.Plugins` that client code can use alone. |
 | `Vela.Testing` | The no-connection test harness: an in-memory Dataverse and plugin pipeline, and a fake execution context for single-plugin edge cases. |
 | `Vela.Cli` | The `vela` .NET tool: `plan` / `apply` registrations, `init` / `add` scaffolding, `models` generation, `sign`. |

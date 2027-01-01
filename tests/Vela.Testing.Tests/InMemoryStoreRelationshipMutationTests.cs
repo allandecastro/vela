@@ -306,7 +306,7 @@ namespace Vela.Testing.Tests
         {
             PrincipalAccess[] shares = ((RetrieveSharedPrincipalsAndAccessResponse)svc.Execute(
                 new RetrieveSharedPrincipalsAndAccessRequest { Target = target })).PrincipalAccesses;
-            return Array.Find(shares, s => s.Principal.Id == principal);
+            return Array.Find(shares, s => s.Principal.Id == principal)!;
         }
 
         [Fact]

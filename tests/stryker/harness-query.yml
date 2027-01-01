@@ -7,6 +7,8 @@
 stryker-config:
   solution: ../../Vela.sln
   project: Vela.Testing.csproj
+  # The project also targets net10.0 (#739); mutation stays measured on the sandbox target.
+  target-framework: net462
   mutate:
     - "**/InMemoryQueryEngine.cs"
     - "**/FetchXmlParser.cs"

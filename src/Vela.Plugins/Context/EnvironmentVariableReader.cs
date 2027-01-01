@@ -142,7 +142,7 @@ namespace Vela.Context
             }
 
             // Default: fresh per execution, but memoized so repeated reads in one run hit Dataverse once.
-            if (_perExecution.TryGetValue(schemaName, out EnvironmentVariable cached))
+            if (_perExecution.TryGetValue(schemaName, out var cached))
             {
                 return cached;
             }

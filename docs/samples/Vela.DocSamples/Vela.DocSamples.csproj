@@ -6,7 +6,7 @@
     its tests run, so a snippet that no longer compiles or no longer behaves as documented fails CI. Never packed.
   -->
   <PropertyGroup>
-    <TargetFramework>net462</TargetFramework>
+    <TargetFrameworks>net462;net10.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <RootNamespace>Vela.DocSamples</RootNamespace>
     <AssemblyName>Vela.DocSamples</AssemblyName>

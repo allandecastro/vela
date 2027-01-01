@@ -161,7 +161,7 @@ namespace Vela.Testing.Tests
             InvalidOperationException ex = Assert.Throws<InvalidOperationException>(
                 () => PluginPipeline.Empty().Register<PlainPluginWithoutSteps>());
 
-            Assert.Contains(typeof(PlainPluginWithoutSteps).FullName, ex.Message);
+            Assert.Contains(typeof(PlainPluginWithoutSteps).FullName!, ex.Message);
             Assert.Contains("declares no step and no Custom API", ex.Message);
         }
 

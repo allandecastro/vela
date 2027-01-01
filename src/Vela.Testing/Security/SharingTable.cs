@@ -81,7 +81,7 @@ namespace Vela.Testing.Security
             public void Grant(EntityReference target, PrincipalAccess access)
             {
                 Dictionary<Guid, PrincipalAccess> record = RecordGrants(target.LogicalName, target.Id, create: true)!;
-                AccessRights existing = record.TryGetValue(access.Principal.Id, out PrincipalAccess current)
+                AccessRights existing = record.TryGetValue(access.Principal.Id, out var current)
                     ? current.AccessMask
                     : AccessRights.None;
 

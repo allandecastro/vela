@@ -708,7 +708,7 @@ namespace Vela.Testing.Tests
 
         public void Execute(IServiceProvider serviceProvider)
         {
-            IPluginExecutionContext ctx = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+            IPluginExecutionContext ctx = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext))!;
             string tag = ctx.MessageName switch
             {
                 "Delete" => "raw-any-delete",

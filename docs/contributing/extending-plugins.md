@@ -81,8 +81,9 @@ Make these changes in this order.
 
 ## Verify
 
-- **Framework:** run `dotnet build Vela.sln` and the plugin tests. The `net462` suites run under Mono outside
-  Windows, and the CLI suite runs with `dotnet test` (see [Build and test](index.md#build-and-test)).
+- **Framework:** run `dotnet build Vela.sln` and the plugin tests. The framework suites run on `net10.0` with
+  `dotnet test -f net10.0` on any OS, and on `net462` (the reference) on Windows or under Mono; the CLI suite runs
+  with `dotnet test` (see [Build and test](index.md#build-and-test)).
 - **CLI wiring:** assert the generated call in a `vela add` test (see `Add_Plugin_KnownMessage_RendersTypedOnCall`),
   and compile a generated plugin end to end with the build smoke test. Clear the stale packed framework from the
   NuGet cache first (see [Run the build smoke test](index.md#run-the-build-smoke-test)).

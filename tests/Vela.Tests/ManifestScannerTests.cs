@@ -81,7 +81,8 @@ public sealed class ManifestScannerTests
         ArgumentException ex = Assert.Throws<ArgumentException>(() => Trigger(new StepBuilder<TestAccount>())
             .OnUpdate().PostOperation().Sync().FilterOn(a => a.Name).WithSecureConfigFrom(name));
 
-        Assert.DoesNotContain(name.Length > 0 ? name : "\0", ex.Message);
+        // Ordinal: under ICU (.NET on macOS and Linux), a culture-aware search finds "\0" at position 0 of any string.
+        Assert.DoesNotContain(name.Length > 0 ? name : "\0", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

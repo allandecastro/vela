@@ -34,7 +34,7 @@ namespace Vela.Testing.Tests
         {
             var response = (RetrieveSharedPrincipalsAndAccessResponse)svc.Execute(
                 new RetrieveSharedPrincipalsAndAccessRequest { Target = new EntityReference("contact", contactId) });
-            PrincipalAccess share = response.PrincipalAccesses.FirstOrDefault(p => p.Principal.Id == principal);
+            PrincipalAccess? share = response.PrincipalAccesses.FirstOrDefault(p => p.Principal.Id == principal);
             return share?.AccessMask ?? AccessRights.None;
         }
 

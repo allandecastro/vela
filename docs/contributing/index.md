@@ -24,13 +24,13 @@ dotnet build Vela.sln -c Release
 dotnet test Vela.sln -c Release      # Windows
 ```
 
-The runtime, the harness and their tests target `net462`. `dotnet build` works on every OS, but `dotnet test` runs a
-`net462` test project only on Windows. On macOS and Linux:
+The runtime, the harness and their tests (`Vela.Tests`, `Vela.Testing.Tests`, `Vela.DocSamples`) target `net462` and
+`net10.0`; the other projects target `net10.0`. On macOS and Linux:
 
-- run the `net10.0` projects (`Vela.Cli.Tests`, `Vela.Analyzers.Tests`, `Vela.CodeFixes.Tests`) with `dotnet test`;
-- run the `net462` ones (`Vela.Tests`, `Vela.Testing.Tests`, `Vela.DocSamples`) with Mono and the xUnit console
-  runner, as `CONTRIBUTING.md` shows. Mono can crash partway through these suites on macOS; when it does, rerun
-  them, or run them on Windows.
+- run every suite on `net10.0` with `dotnet test` (`-f net10.0` for the framework suites);
+- run the `net462` framework suites, the reference that CI gates on, with Mono and the xUnit console runner, as
+  `CONTRIBUTING.md` shows. Mono can crash partway through these suites on macOS; when it does, rerun them, or run
+  them on Windows.
 
 ## Regenerate the step API
 

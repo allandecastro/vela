@@ -6,6 +6,8 @@
 stryker-config:
   solution: ../../Vela.sln
   project: Vela.Plugins.csproj
+  # The project also targets net10.0 (#739); mutation stays measured on the sandbox target.
+  target-framework: net462
   test-projects:
     - ./Vela.Tests.csproj
     - ../Vela.Testing.Tests/Vela.Testing.Tests.csproj

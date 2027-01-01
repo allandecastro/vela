@@ -61,7 +61,7 @@ namespace Vela.DI
 
             try
             {
-                return (IServiceRegistrar)Activator.CreateInstance(type);
+                return (IServiceRegistrar)Activator.CreateInstance(type)!;
             }
             catch (MissingMethodException ex)
             {
