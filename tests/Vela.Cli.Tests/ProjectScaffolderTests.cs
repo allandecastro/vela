@@ -26,6 +26,16 @@ public class ProjectScaffolderTests
         Interactive: false,
         IncludeSamples: demos);
 
+    // #739 cross review: the Integrations test project has the same net10.0 layout; the guide names it when it exists.
+    [Fact]
+    public void AgentsGuide_NamesTheIntegrationsTestProject_OnlyWithIntegrations()
+    {
+        string guide = ScaffoldTemplates.AgentsGuide(Options("unused", integrations: true));
+        Assert.Contains("- `tests/Zava.Integrations.Tests`: the same, for `src/Zava.Integrations`.", guide);
+        Assert.Contains("dotnet test tests/Zava.Integrations.Tests -c Release", guide);
+        Assert.DoesNotContain("Zava.Integrations.Tests", ScaffoldTemplates.AgentsGuide(Options("unused", integrations: false)));
+    }
+
     [Fact]
     public void Generate_Minimal_WritesBareShellWithoutDemoContent()
     {
