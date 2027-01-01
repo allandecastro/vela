@@ -25,6 +25,16 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (Framework)
+
+- Harness: `Seed(...)` fills the base-currency values a seeded record lacks: each money column's `<column>_base` and
+  `exchangerate`, when the record's `transactioncurrencyid` is a currency in the store with a positive
+  `exchangerate` (#819). An existing record on Dataverse holds them, so a plugin reading a seeded record's base (from
+  a pre-image, say) no longer needs the record created through the pipeline first. The record and its currency may be
+  seeded in any order, and a base or rate set in the seeded row is kept.
+- Harness: creating a `transactioncurrency` row that sets its own `transactioncurrencyid` (an early-bound currency
+  always does) no longer throws an `InvalidCastException`; the base-currency code read that primary key as a lookup.
+
 ### Fixed (CLI)
 
 - `vela init --core-version 0.50` (two components, which NuGet reads as 0.50.0) is no longer refused as a framework
@@ -34,6 +44,8 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
+- The **AI layer** section follows vela-agentic v0.18.0: see its
+  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.18.0).
 - Testing, Target framework: how to keep a plugin's embedded resource readable from the `net10.0` test assembly
   (`LogicalName`), why a test on a localized or formatted value can fail in a container with invariant
   globalization, and that the tests cannot repeat an assembly attribute the plugin declares.

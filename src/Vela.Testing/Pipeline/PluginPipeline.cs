@@ -264,7 +264,11 @@ namespace Vela.Testing
             return this;
         }
 
-        /// <summary>Pre-populates the store (no plugins fire).</summary>
+        /// <summary>
+        /// Pre-populates the store (no plugins fire). A seeded record whose currency is a seeded
+        /// <c>transactioncurrency</c> with an <c>exchangerate</c> gets the base-currency values it lacks (see
+        /// <see cref="InMemoryOrganizationService.Seed"/>).
+        /// </summary>
         public PluginPipeline Seed(params Entity[] entities)
         {
             _store.Seed(entities);

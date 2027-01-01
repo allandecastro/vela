@@ -491,10 +491,14 @@ namespace Vela.Testing
         /// Pre-populates the store without going through Create (ids are assigned when empty). With a security model
         /// configured, a seeded child of a parental relationship gets the inherited access a Create under its parent
         /// would give it. The setup may come in any order: the seeded rows are re-derived when
-        /// <see cref="WithSecurity"/>, a relationship or a <see cref="WithSharedRecord"/> is declared after them.
+        /// <see cref="WithSecurity"/>, a relationship or a <see cref="WithSharedRecord"/> is declared after them. A
+        /// seeded record whose <c>transactioncurrencyid</c> is a seeded currency with an <c>exchangerate</c> gets the
+        /// base-currency values it lacks (each money column's <c>&lt;column&gt;_base</c> and <c>exchangerate</c>), in
+        /// whichever order the two are seeded; a value given in the seeded row is kept.
         /// </summary>
         public InMemoryOrganizationService Seed(params Entity[] entities)
         {
+            List<Entity> seededNow = new List<Entity>();
             foreach (Entity entity in entities)
             {
                 Entity stored = EntityValues.Clone(entity);
@@ -511,10 +515,28 @@ namespace Vela.Testing
 
                 Table(stored.LogicalName)[stored.Id] = stored;
                 _seededRows[stored.Id] = stored.LogicalName;
+                seededNow.Add(stored);
             }
 
-            // Derived once every row of the call is stored, so a parent may be listed after its child.
+            // Derived once every row of the call is stored, so a parent may be listed after its child, and a currency
+            // after the records that use it (in this call or a later one).
             DeriveSeededAccess();
+            // The rows of this call, and, for a currency of this call, the rows already in the store that point at it.
+            // The store is scanned, not _seededRows: that is security bookkeeping (an entry is replaced by a row of
+            // another table with the same id, and removed by a share cascade), not a registry of the seeded rows.
+            HashSet<Guid> currencies = new HashSet<Guid>(seededNow
+                .Where(row => string.Equals(row.LogicalName, BaseCurrencyApplier.CurrencyTable, StringComparison.OrdinalIgnoreCase))
+                .Select(row => row.Id));
+            IEnumerable<Entity> earlier = currencies.Count == 0
+                ? Enumerable.Empty<Entity>()
+                : _store.Values
+                    .SelectMany(table => table.Values)
+                    .Where(row => BaseCurrencyApplier.CurrencyOf(row) is Guid id && currencies.Contains(id));
+            foreach (Entity row in seededNow.Concat(earlier).ToList())
+            {
+                BaseCurrencyApplier.FillSeeded(row, CurrencyRow);
+            }
+
             return this;
         }
 
