@@ -9,6 +9,13 @@ namespace Vela.Tests;
 
 public sealed class RelationshipTranche1Tests
 {
+    // A null entity is returned as is: there is nothing to project, and the call must not throw.
+    [Fact]
+    public void PopulateRelatedEntities_returns_a_null_entity_unchanged()
+    {
+        Assert.Null(RelationshipProjector.PopulateRelatedEntities(null!));
+    }
+
     [Fact]
     public void GetAttributeLogicalName_throws_on_a_1N_relationship_nav()
     {
