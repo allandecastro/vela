@@ -557,6 +557,20 @@ namespace Vela.Testing.Tests
             Assert.Equal(20m, BaseOf(Saved(store, earlierCall)));
         }
 
+        // Copilot on #822: the fill no longer reads the security bookkeeping of seeded rows, where a row of another
+        // table with the same id replaced the record's entry and the record was skipped when its currency came later.
+        [Fact]
+        public void A_currency_seeded_later_fills_a_record_whose_id_another_table_reuses()
+        {
+            Guid shared = Guid.NewGuid();
+            InMemoryOrganizationService store = new InMemoryOrganizationService()
+                .Seed(new Entity("account", shared) { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) })
+                .Seed(new Entity("contact", shared) { ["lastname"] = "Same id" })
+                .Seed(Currency(Euro, 0.5m));
+
+            Assert.Equal(2000m, BaseOf(Saved(store, shared)));
+        }
+
         [Fact]
         public void Seed_keeps_a_base_or_a_rate_the_caller_gave()
         {

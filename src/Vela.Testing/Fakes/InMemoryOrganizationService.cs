@@ -521,15 +521,16 @@ namespace Vela.Testing
             // Derived once every row of the call is stored, so a parent may be listed after its child, and a currency
             // after the records that use it (in this call or a later one).
             DeriveSeededAccess();
-            // The rows of this call, and, for a currency of this call, the rows seeded earlier that point at it.
+            // The rows of this call, and, for a currency of this call, the rows already in the store that point at it.
+            // The store is scanned, not _seededRows: that is security bookkeeping (an entry is replaced by a row of
+            // another table with the same id, and removed by a share cascade), not a registry of the seeded rows.
             HashSet<Guid> currencies = new HashSet<Guid>(seededNow
                 .Where(row => string.Equals(row.LogicalName, BaseCurrencyApplier.CurrencyTable, StringComparison.OrdinalIgnoreCase))
                 .Select(row => row.Id));
             IEnumerable<Entity> earlier = currencies.Count == 0
                 ? Enumerable.Empty<Entity>()
-                : _seededRows
-                    .Select(row => Table(row.Value).TryGetValue(row.Key, out Entity? seeded) ? seeded : null)
-                    .OfType<Entity>()
+                : _store.Values
+                    .SelectMany(table => table.Values)
                     .Where(row => BaseCurrencyApplier.CurrencyOf(row) is Guid id && currencies.Contains(id));
             foreach (Entity row in seededNow.Concat(earlier).ToList())
             {
