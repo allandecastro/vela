@@ -35,7 +35,14 @@ All notable changes to Vela are documented here. The format is based on
 - Harness: creating a `transactioncurrency` row that sets its own `transactioncurrencyid` (an early-bound currency
   always does) no longer throws an `InvalidCastException`; the base-currency code read that primary key as a lookup.
 
-### Fixed (CLI)
+### Docs
+
+- The **AI layer** section follows vela-agentic v0.18.0: see its
+  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.18.0).
+
+## [0.38.1] - 2027-01-02 (Vela.Cli)
+
+### Fixed
 
 - `vela init --core-version 0.50` (two components, which NuGet reads as 0.50.0) is no longer refused as a framework
   without a `net10.0` build.
@@ -44,8 +51,6 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Docs
 
-- The **AI layer** section follows vela-agentic v0.18.0: see its
-  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.18.0).
 - Testing, Target framework: how to keep a plugin's embedded resource readable from the `net10.0` test assembly
   (`LogicalName`), why a test on a localized message can fail where invariant globalization is on, and that the
   tests cannot repeat a single-use assembly attribute the plugin declares.
