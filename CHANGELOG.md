@@ -84,8 +84,9 @@ All notable changes to Vela are documented here. The format is based on
 
 ### Changed
 
-- `vela init` scaffolds against framework 0.49.0 (`Vela.Messages`, `Vela.Plugins` and `Vela.Testing`): it takes the
-  newest listed 0.49.x on nuget.org, and 0.49.0 itself when nuget.org is unreachable. 0.49.0 brings the MSBuild
+- `vela init` scaffolds against framework 0.49.0 (`Vela.Messages`, `Vela.Plugins` and `Vela.Testing`) by default: it
+  takes the newest listed stable 0.49.x on nuget.org (prereleases are skipped), and 0.49.0 itself when nuget.org is
+  unreachable or lists no such version. `--core-version` pins another version. 0.49.0 brings the MSBuild
   targets for plugin-package projects, the build error for an image the message or stage does not support, and the
   harness fixes of that release.
 - The rank-collision check of `vela plan` / `vela apply` ignores hidden platform steps (`ishidden`). When one of
@@ -154,8 +155,9 @@ All notable changes to Vela are documented here. The format is based on
   time. A user's new UI language applies within that time. A `PluginPipeline` test that changes `usersettings`
   between two executions moves the pipeline's clock past 5 minutes, or sets the duration to `null` (once per
   execution, as before). See [Caching](docs/guides/localization.md#caching) (#700).
-- `StepDefinitionReader` reports a plugin without the `(string unsecure, string secure)` constructor as an error,
-  instead of leaving it out silently: `GetStepDefinitionFromType` throws instead of returning null, and
+- `StepDefinitionReader` reports an entity plugin without a public `(string unsecure, string secure)` constructor as
+  an error, instead of leaving it out silently (a protected or private constructor with that signature counts as
+  missing): `GetStepDefinitionFromType` throws instead of returning null, and
   `GetStepDefinitions` adds the error to its diagnostics (the overload without diagnostics throws). `vela plan` already
   rejected such a plugin (#700).
 
