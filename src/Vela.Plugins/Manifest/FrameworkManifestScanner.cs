@@ -160,7 +160,7 @@ public static class FrameworkManifestScanner
     {
         while (ex is TargetInvocationException { InnerException: not null } wrapper)
         {
-            ex = wrapper.InnerException;
+            ex = wrapper.InnerException!;
         }
 
         return $"{subject} discovery failed ({ex.GetType().Name}): {ex.Message}";

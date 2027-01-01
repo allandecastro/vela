@@ -123,7 +123,7 @@ namespace Vela.Testing.Tests
             Money money => money.Value.ToString("0.##", CultureInfo.InvariantCulture),
             decimal rate => rate.ToString("0.##", CultureInfo.InvariantCulture),
             null => "null",
-            _ => value.ToString(),
+            _ => value.ToString()!,
         };
     }
 

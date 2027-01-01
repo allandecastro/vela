@@ -8,16 +8,16 @@ Human contributors: [`CONTRIBUTING.md`](CONTRIBUTING.md). User docs: `docs/` (in
 
 | Path | TFM | What lives there |
 | --- | --- | --- |
-| `src/Vela.Plugins` | net462 | Runtime: `PluginBase` / `EntityPluginBase<T>` / `CustomApiBase`, the type-state step builder (`Steps/`), typed contexts (`Context/`), DI, caching, retry, localization, files. |
+| `src/Vela.Plugins` | net462, net10.0 | Runtime: `PluginBase` / `EntityPluginBase<T>` / `CustomApiBase`, the type-state step builder (`Steps/`), typed contexts (`Context/`), DI, caching, retry, localization, files. |
 | `src/Vela.Plugins/Steps/StepImageRules.cs` | | The image property and stage rules per message, shared by the builder, VELA007, the harness and the CLI. |
 | `src/Vela.Plugins/Steps/SdkMessageNames.cs` | | SDK request name to sdkmessage name (`SendEmail` registers on `Send`). |
 | `src/Vela.Messages` | net462, net10.0 | `TypedRequest` / `TypedResponse`, `CustomApiRequest` / `CustomApiResponse`, typed CRUD requests. |
 | `src/Vela.Analyzers` | netstandard2.0 | VELA001-VELA028 and the source generator for typed images and `{Handler}Context`. Rule ids in `DiagnosticIds.cs`; release tracking in `AnalyzerReleases.*.md`. |
 | `src/Vela.CodeFixes` | netstandard2.0 | Code fixes, packed inside `Vela.Plugins`. |
-| `src/Vela.Testing` | net462 | `InMemoryOrganizationService`, `PluginPipeline` (the public harness: stages, transactions, async steps, Custom APIs), the internal `PluginContext` (one plugin, for the framework's own tests). |
+| `src/Vela.Testing` | net462, net10.0 | `InMemoryOrganizationService`, `PluginPipeline` (the public harness: stages, transactions, async steps, Custom APIs), the internal `PluginContext` (one plugin, for the framework's own tests). |
 | `src/Vela.Cli` | net10.0 | `Program.cs` dispatches. `Cli/CliCommands.cs` is the command and option table that drives the help and each command's option allowlist. `PlanApplyCommand`, `DiffEngine`, `DataverseRegistration.*` (apply), `PackageScanner` / `IsolatedPackageScan` (the scan runs in a child process), `ProjectScaffolder` / `ScaffoldTemplates*` (`vela init`), `AddCommand` (`vela add`), `ModelsCommand` (`vela models`). |
-| `tests/*` | | One test project per `src` project; `Vela.Tests` and `Vela.Testing.Tests` are net462, the rest net10.0. |
-| `docs/` | | docfx site. `docs/samples/Vela.DocSamples` (net462, in `Vela.sln`) holds compiled snippets that the pages include. `docs/ai-layer/` (git-ignored) is vela-agentic's `docs/` at the tag in `docs/ai-layer.version`, filled by `docs/tools/Get-AgentsDocs.ps1`. |
+| `tests/*` | | One test project per `src` project; `Vela.Tests` and `Vela.Testing.Tests` are net462 and net10.0, the rest net10.0. |
+| `docs/` | | docfx site. `docs/samples/Vela.DocSamples` (net462 and net10.0, in `Vela.sln`) holds compiled snippets that the pages include. `docs/ai-layer/` (git-ignored) is vela-agentic's `docs/` at the tag in `docs/ai-layer.version`, filled by `docs/tools/Get-AgentsDocs.ps1`. |
 | `tools/codegen/Vela.StepApiGen` | net10.0 | Generates the step API (below). |
 
 Architecture rules (details in [docs/advanced/architecture.md](docs/advanced/architecture.md#architecture-rules)):
@@ -35,14 +35,26 @@ dotnet test tests/Vela.Analyzers.Tests -c Release
 dotnet test tests/Vela.CodeFixes.Tests -c Release
 ```
 
-The net462 suites (`Vela.Tests`, `Vela.Testing.Tests`, `Vela.DocSamples`) run with `dotnet test` on Windows only.
-On macOS and Linux, build first, then run them with Mono and the xUnit console runner:
+`Vela.Plugins`, `Vela.Testing` and their suites (`Vela.Tests`, `Vela.Testing.Tests`, `Vela.DocSamples`) target net462
+and net10.0. The net10.0 run works anywhere with `dotnet test`; the net462 run, the reference that CI gates on,
+needs Windows (or Mono):
+
+```bash
+dotnet test tests/Vela.Tests -c Release -f net10.0        # any OS
+dotnet test tests/Vela.Testing.Tests -c Release -f net10.0
+dotnet test docs/samples/Vela.DocSamples -c Release -f net10.0
+```
+
+On macOS and Linux, the net462 run uses Mono and the xUnit console runner, after a build:
 
 ```bash
 mono ~/.nuget/packages/xunit.runner.console/2.9.2/tools/net462/xunit.console.exe \
   tests/Vela.Tests/bin/Release/net462/Vela.Tests.dll tests/Vela.Testing.Tests/bin/Release/net462/Vela.Testing.Tests.dll \
   docs/samples/Vela.DocSamples/bin/Release/net462/Vela.DocSamples.dll
 ```
+
+A net10.0 run is not the sandbox runtime (ICU instead of NLS, another `Microsoft.Xrm.Sdk` assembly): an assertion on
+culture-sensitive text can pass on one target and fail on the other. Compare strings ordinally in tests.
 
 When the scaffold (`ProjectScaffolder`, `ScaffoldTemplates*`, `AddCommand`) changes, run the build smoke test. It
 packs the framework as 0.0.0-local, so clear that version from the NuGet cache first:

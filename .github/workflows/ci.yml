@@ -129,23 +129,27 @@ jobs:
       # merge of the two: the Vela.Tests run collects the runtime to JSON, and the Vela.Testing.Tests run (which also
       # collects the harness) merges over it. A coverlet threshold is one number for every module, so the gate below
       # reads each module's branch-rate from the merged Cobertura report instead (the same figure coverlet prints).
+      #
+      # Vela.Tests and Vela.Testing.Tests target net462 and net10.0 (#739). The gates measure the net462 run, the
+      # sandbox's framework; the net10.0 run (the one developers get on macOS and Linux) is checked right after.
+      # On a multi-targeted project, coverlet appends the target to the report name (plugins-coverage.net462.json).
       - name: Test + coverage (collect) - plugin runtime
         if: ${{ !cancelled() }} # run every project even when an earlier gate failed
         run: >
-          dotnet test tests/Vela.Tests/Vela.Tests.csproj -c Release --no-build
+          dotnet test tests/Vela.Tests/Vela.Tests.csproj -c Release --no-build -f net462
           -p:CollectCoverage=true -p:CoverletOutputFormat=json
           -p:Include="[Vela.Plugins]*" -p:CoverletOutput=./plugins-coverage.json
       - name: Test + coverage (collect) - test harness, merged with the plugin runtime
         if: ${{ !cancelled() }} # run every project even when an earlier gate failed
         run: >
-          dotnet test tests/Vela.Testing.Tests/Vela.Testing.Tests.csproj -c Release --no-build
+          dotnet test tests/Vela.Testing.Tests/Vela.Testing.Tests.csproj -c Release --no-build -f net462
           -p:CollectCoverage=true -p:CoverletOutputFormat=cobertura
-          -p:MergeWith="${{ github.workspace }}/tests/Vela.Tests/plugins-coverage.json"
+          -p:MergeWith="${{ github.workspace }}/tests/Vela.Tests/plugins-coverage.net462.json"
           -p:Include="[Vela.Testing]*%2c[Vela.Plugins]*" -p:CoverletOutput=./merged-coverage.xml
       - name: Coverage gate (branch) - test harness and plugin runtime
         if: ${{ !cancelled() }} # run every project even when an earlier gate failed
         run: |
-          [xml]$report = Get-Content tests/Vela.Testing.Tests/merged-coverage.xml
+          [xml]$report = Get-Content tests/Vela.Testing.Tests/merged-coverage.net462.xml
           $gates = [ordered]@{ 'Vela.Testing' = 87; 'Vela.Plugins' = 83 }
           $failed = $false
           foreach ($module in $gates.Keys) {
@@ -156,6 +160,13 @@ jobs:
             if ($branch -lt $gates[$module]) { Write-Error "$module branch coverage $branch% is below $($gates[$module])%"; $failed = $true }
           }
           if ($failed) { exit 1 }
+      - name: Test - plugin runtime and test harness on net10.0
+        if: ${{ !cancelled() }} # run every project even when an earlier gate failed
+        run: |
+          dotnet test tests/Vela.Tests/Vela.Tests.csproj -c Release --no-build -f net10.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test tests/Vela.Testing.Tests/Vela.Testing.Tests.csproj -c Release --no-build -f net10.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # The CLI runs on macOS and Linux too, and some of its code only runs there: the token cache file and its chmod
   # hardening, the config directory permissions, the signing temp files, the child scan command resolution. The
@@ -183,3 +194,15 @@ jobs:
         run: dotnet build tests/Vela.Cli.Tests/Vela.Cli.Tests.csproj -c Release --no-restore -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors="NU1901%3BNU1902%3BNU1903%3BNU1904"
       - name: Test - CLI on Linux
         run: dotnet test tests/Vela.Cli.Tests/Vela.Cli.Tests.csproj -c Release --no-build
+      # The framework suites on Linux, net10.0 only (net462 needs Windows or Mono): what a developer runs with a plain
+      # `dotnet test` outside Windows (#739). No gate: coverage stays measured on the Windows net462 run.
+      - name: Build - framework suites (net10.0)
+        run: |
+          for p in tests/Vela.Tests/Vela.Tests.csproj tests/Vela.Testing.Tests/Vela.Testing.Tests.csproj docs/samples/Vela.DocSamples/Vela.DocSamples.csproj; do
+            dotnet build "$p" -c Release -f net10.0 -p:TreatWarningsAsErrors=true -p:WarningsNotAsErrors="NU1901%3BNU1902%3BNU1903%3BNU1904"
+          done
+      - name: Test - framework suites on Linux (net10.0)
+        run: |
+          for p in tests/Vela.Tests/Vela.Tests.csproj tests/Vela.Testing.Tests/Vela.Testing.Tests.csproj docs/samples/Vela.DocSamples/Vela.DocSamples.csproj; do
+            dotnet test "$p" -c Release --no-build -f net10.0
+          done

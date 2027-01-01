@@ -77,7 +77,7 @@ namespace Vela.Steps
         {
             public static readonly ReferenceComparer Instance = new ReferenceComparer();
 
-            public bool Equals(Entity x, Entity y) => ReferenceEquals(x, y);
+            public bool Equals(Entity? x, Entity? y) => ReferenceEquals(x, y);
 
             public int GetHashCode(Entity obj) => RuntimeHelpers.GetHashCode(obj);
         }

@@ -62,14 +62,15 @@ Full guides, reference and FAQ live at **[allandecastro.github.io/vela](https://
 
 | Package | Target | What it gives you |
 | --- | --- | --- |
-| `Vela.Plugins` | .NET Framework 4.6.2 | Runtime: fluent plugin and Custom API base types, typed context helpers, lightweight DI and caching. Bundles the Roslyn analyzers (VELA001 to VELA028), their code fixes and source generators (typed image projections and step contexts). |
+| `Vela.Plugins` | .NET Framework 4.6.2, .NET 10.0 (tests) | Runtime: fluent plugin and Custom API base types, typed context helpers, lightweight DI and caching. Bundles the Roslyn analyzers (VELA001 to VELA028), their code fixes and source generators (typed image projections and step contexts). |
 | `Vela.Messages` | .NET Framework 4.6.2, .NET 10.0 | Typed request/response base classes (`TypedRequest`, `CustomApiRequest`); a dependency of `Vela.Plugins`, usable alone from client code. |
 | `Vela.Cli` (command `vela`) | .NET 10.0 | Plan and apply, scaffolding, early-bound model generation and package signing for plugins and Custom APIs. |
-| `Vela.Testing` | .NET Framework 4.6.2 | Test harness: an in-memory Dataverse and plugin pipeline (`PluginPipeline`). |
+| `Vela.Testing` | .NET Framework 4.6.2, .NET 10.0 | Test harness: an in-memory Dataverse and plugin pipeline (`PluginPipeline`). |
 
 The libraries target .NET Framework 4.6.2 so any supported plugin project can reference them (see
 [Support for .NET Framework versions](https://learn.microsoft.com/power-apps/developer/data-platform/supported-customizations#support-for-net-framework-versions)
-on Microsoft Learn); `vela init` scaffolds plugin projects on `net48`. See [Target framework](https://allandecastro.github.io/vela/guides/migrating.html#before-you-start) for the plugin-package caveat.
+on Microsoft Learn); `vela init` scaffolds plugin projects on `net48`. `Vela.Plugins` and `Vela.Testing` also ship a
+.NET 10.0 build, for tests only; a plugin deployed to Dataverse uses the .NET Framework build. See [Target framework](https://allandecastro.github.io/vela/guides/migrating.html#before-you-start) for the plugin-package caveat.
 
 ## Install
 

@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net462</TargetFramework>
+    <!-- Same targets as Vela.Plugins: net462 for the reference runs, net10.0 to run plugin tests without Mono. -->
+    <TargetFrameworks>net462;net10.0</TargetFrameworks>
+    <!-- Mutation testing: net462 only, declared as a single target, as the project was before #739 (Directory.Build.props). -->
+    <TargetFrameworks Condition="'$(VelaNet462Only)' == 'true'"></TargetFrameworks>
+    <TargetFramework Condition="'$(VelaNet462Only)' == 'true'">net462</TargetFramework>
     <AssemblyName>Vela.Testing</AssemblyName>
     <RootNamespace>Vela.Testing</RootNamespace>
     <PackageId>Vela.Testing</PackageId>

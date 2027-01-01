@@ -103,7 +103,7 @@ namespace Vela.Plugin
 
                 localContext.Trace(
                     "Executing {0}. Message={1}, Stage={2}, Mode={3}, Depth={4}",
-                    GetType().FullName,
+                    GetType().FullName!,
                     localContext.MessageName,
                     localContext.Stage,
                     localContext.Mode,

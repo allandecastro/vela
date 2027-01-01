@@ -108,6 +108,12 @@ jobs:
           # fetches every branch as origin/<branch>, so the base branch is there without another fetch.
           fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
           persist-credentials: false
+      # Vela.Plugins, Vela.Testing and their test projects target net462 and net10.0 (#739). Stryker paired a
+      # multi-targeted test project with the wrong target (tests of the mutated code reported as NoCoverage), so the
+      # projects build net462 only here (see Directory.Build.props): mutation is measured on the sandbox's framework.
+      # A file, not an environment variable: Stryker's project analysis does not see the job's environment.
+      - name: Build the framework projects for net462 only
+        run: New-Item -ItemType File -Force -Path .vela-net462-only | Out-Null
       - name: Make the base branch available as main
         if: github.event_name == 'pull_request'
         env:

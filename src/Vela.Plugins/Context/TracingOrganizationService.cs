@@ -221,7 +221,7 @@ public sealed class TracingOrganizationService : IOrganizationService
         // The same request type keeps the typed response and any type-based dispatch (e.g. a test double); a
         // request type without a public parameterless constructor falls back to the base OrganizationRequest.
         OrganizationRequest copy = request.GetType().GetConstructor(Type.EmptyTypes) != null
-            ? (OrganizationRequest)Activator.CreateInstance(request.GetType())
+            ? (OrganizationRequest)Activator.CreateInstance(request.GetType())!
             : new OrganizationRequest();
         copy.RequestName = request.RequestName;
         copy.RequestId = request.RequestId;

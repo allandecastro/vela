@@ -364,7 +364,7 @@ namespace Vela.Testing.Tests
 
         public void Execute(IServiceProvider serviceProvider)
         {
-            IPluginExecutionContext ctx = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext));
+            IPluginExecutionContext ctx = (IPluginExecutionContext)serviceProvider.GetService(typeof(IPluginExecutionContext))!;
             PmRecorder.Add(ctx.MessageName == Message ? "unnamed-target" : "async-preval", ctx);
         }
 
