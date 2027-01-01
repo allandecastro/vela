@@ -534,6 +534,8 @@ public class ScaffoldOptionsTests
     [InlineData("0.49.0.9", false)]
     [InlineData("0.50.0.0", true)]
     [InlineData("0.50-rc.1", true)]
+    [InlineData("0.0.0.1", false)]  // a revision is not the 0.0.0 local build (#824 Copilot)
+    [InlineData("0.0", true)]
     [InlineData("1.0.0", true)]
     [InlineData("0.0.0-local", true)]   // a framework packed from the repository (the build smoke test)
     public void CoreVersionSupportsTests_RequiresTheNet10Build(string version, bool supported)

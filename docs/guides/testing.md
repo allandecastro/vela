@@ -55,8 +55,9 @@ What follows from it:
 - The tests run on .NET 10, not on the .NET Framework of the sandbox. Culture-sensitive string operations can differ
   (ICU instead of NLS), so compare strings ordinally in assertions. With invariant globalization
   (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, set in some runtime-only container images), creating a culture throws
-  `CultureNotFoundException` and Vela's localized messages fall back to the invariant culture, so a test on a
-  localized message can pass locally and fail there. A .NET Framework API that .NET 10 lacks fails to compile, and
+  `CultureNotFoundException`: Vela's localized messages fall back to the invariant culture, and a test that creates a
+  culture itself throws. A test on a localized message can pass locally and fail there; run culture-specific tests
+  where ICU is installed and invariant mode is off. A .NET Framework API that .NET 10 lacks fails to compile, and
   some that it keeps throw `PlatformNotSupportedException` when called (`BinaryFormatter`, `AppDomain.CreateDomain`).
   Test a plugin that needs such an API with the earlier layout below, on `net48`.
 - The plugin classes and the test classes share one assembly, so `PluginPipeline.FromAssemblyOf<T>()` also registers
