@@ -101,6 +101,10 @@ jobs:
       # (<work>/_tool, next to the <work>/<repo>/<repo> workspace) and adds it to PATH for the run steps. The tool cache
       # survives the checkout's clean, so the SDK is downloaded once, not on every job.
       DOTNET_INSTALL_DIR: ${{ vars.WINDOWS_RUNNER && format('{0}/../../_tool/dotnet', github.workspace) || '' }}
+      # Vela.Plugins, Vela.Testing and their test projects target net462 and net10.0 (#739). Stryker paired a
+      # multi-targeted test project with the wrong target (tests of the mutated code reported as NoCoverage), so the
+      # projects build net462 only here: mutation is measured on the sandbox's framework, as before.
+      VELA_NET462_ONLY: 'true'
     steps:
       - uses: actions/checkout@v7
         with:

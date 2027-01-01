@@ -132,6 +132,7 @@ jobs:
       #
       # Vela.Tests and Vela.Testing.Tests target net462 and net10.0 (#739). The gates measure the net462 run, the
       # sandbox's framework; the net10.0 run (the one developers get on macOS and Linux) is checked right after.
+      # On a multi-targeted project, coverlet appends the target to the report name (plugins-coverage.net462.json).
       - name: Test + coverage (collect) - plugin runtime
         if: ${{ !cancelled() }} # run every project even when an earlier gate failed
         run: >
@@ -143,12 +144,12 @@ jobs:
         run: >
           dotnet test tests/Vela.Testing.Tests/Vela.Testing.Tests.csproj -c Release --no-build -f net462
           -p:CollectCoverage=true -p:CoverletOutputFormat=cobertura
-          -p:MergeWith="${{ github.workspace }}/tests/Vela.Tests/plugins-coverage.json"
+          -p:MergeWith="${{ github.workspace }}/tests/Vela.Tests/plugins-coverage.net462.json"
           -p:Include="[Vela.Testing]*%2c[Vela.Plugins]*" -p:CoverletOutput=./merged-coverage.xml
       - name: Coverage gate (branch) - test harness and plugin runtime
         if: ${{ !cancelled() }} # run every project even when an earlier gate failed
         run: |
-          [xml]$report = Get-Content tests/Vela.Testing.Tests/merged-coverage.xml
+          [xml]$report = Get-Content tests/Vela.Testing.Tests/merged-coverage.net462.xml
           $gates = [ordered]@{ 'Vela.Testing' = 87; 'Vela.Plugins' = 83 }
           $failed = $false
           foreach ($module in $gates.Keys) {

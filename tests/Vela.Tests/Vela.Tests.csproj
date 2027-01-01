@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net462;net10.0</TargetFrameworks>
+    <!-- Mutation testing (mutation.yml sets VELA_NET462_ONLY=true) builds net462 only: Stryker does not pair a
+         multi-targeted test project with the mutated target reliably. -->
+    <TargetFrameworks Condition="'$(VELA_NET462_ONLY)' == 'true'">net462</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <RootNamespace>Vela.Tests</RootNamespace>
     <AssemblyName>Vela.Tests</AssemblyName>

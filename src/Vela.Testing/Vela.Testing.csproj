@@ -2,6 +2,9 @@
   <PropertyGroup>
     <!-- Same targets as Vela.Plugins: net462 for the reference runs, net10.0 to run plugin tests without Mono. -->
     <TargetFrameworks>net462;net10.0</TargetFrameworks>
+    <!-- Mutation testing (mutation.yml sets VELA_NET462_ONLY=true) builds net462 only: Stryker does not pair a
+         multi-targeted test project with the mutated target reliably. -->
+    <TargetFrameworks Condition="'$(VELA_NET462_ONLY)' == 'true'">net462</TargetFrameworks>
     <AssemblyName>Vela.Testing</AssemblyName>
     <RootNamespace>Vela.Testing</RootNamespace>
     <PackageId>Vela.Testing</PackageId>

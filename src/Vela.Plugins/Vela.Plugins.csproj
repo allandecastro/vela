@@ -3,6 +3,9 @@
     <!-- net462 is the plugin sandbox build, the one deployed; net10.0 only lets plugin tests run with dotnet test on
          any OS (no Mono). It is never deployed: a plugin package holds the net462/net48 build only. -->
     <TargetFrameworks>net462;net10.0</TargetFrameworks>
+    <!-- Mutation testing (mutation.yml sets VELA_NET462_ONLY=true) builds net462 only: Stryker does not pair a
+         multi-targeted test project with the mutated target reliably. -->
+    <TargetFrameworks Condition="'$(VELA_NET462_ONLY)' == 'true'">net462</TargetFrameworks>
     <AssemblyName>Vela.Plugins</AssemblyName>
     <RootNamespace>Vela</RootNamespace>
     <PackageId>Vela.Plugins</PackageId>
