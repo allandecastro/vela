@@ -62,10 +62,10 @@ namespace Vela.Testing
         }
 
         // A seeded record: an existing row on Dataverse already holds its base values and rate, so Seed fills the ones
-        // the caller left out (vela#819), from the record's own exchangerate when given, else its currency's. A value
-        // the caller set is kept, so a test can still arrange an inconsistent row on purpose. Nothing happens until
-        // the currency is seeded with a rate; Seed calls this again for every seeded row, so the order of the setup
-        // does not matter.
+        // the caller left out (vela#819), from the record's own exchangerate when it is a positive decimal, else its
+        // currency's. A value the caller set is kept, so a test can still arrange an inconsistent row on purpose.
+        // Nothing happens until the currency has a rate; Seed calls this for the rows it stores and, when it stores a
+        // currency, for the seeded rows that point at it, so the order of the setup does not matter.
         internal static void FillSeeded(Entity record, Func<Guid, Entity?> currency)
         {
             if (!Applies(record, currency))
@@ -73,9 +73,9 @@ namespace Vela.Testing
                 return;
             }
 
-            decimal rate = record.GetAttributeValue<decimal?>(ExchangeRateColumn) is decimal given && given > 0
+            decimal rate = record.GetAttributeValue<object>(ExchangeRateColumn) is decimal given && given > 0
                 ? given
-                : CurrencyRate(currency(record.GetAttributeValue<EntityReference>(CurrencyColumn).Id))!.Value;
+                : CurrencyRate(currency(CurrencyOf(record)!.Value))!.Value;
             if (!record.Contains(ExchangeRateColumn))
             {
                 record[ExchangeRateColumn] = rate;
@@ -120,30 +120,34 @@ namespace Vela.Testing
 
         // Whether the stored record carries a rate this applier computed from, i.e. Apply ran for it.
         internal static bool Applies(Entity record, Func<Guid, Entity?> currency) =>
-            record.GetAttributeValue<EntityReference>(CurrencyColumn) is EntityReference reference
-            && CurrencyRate(currency(reference.Id)) != null;
+            CurrencyOf(record) is Guid id && CurrencyRate(currency(id)) != null;
+
+        // The currency a record points at. Read as an object: on a transactioncurrency row the same column is its
+        // primary key, a Guid (an early-bound currency always sets it), not a lookup.
+        internal static Guid? CurrencyOf(Entity record) =>
+            record.GetAttributeValue<object>(CurrencyColumn) is EntityReference reference ? reference.Id : null;
 
         private static decimal? Rate(Entity record, bool currencyChanged, Func<Guid, Entity?> currency)
         {
-            if (record.GetAttributeValue<EntityReference>(CurrencyColumn) is not EntityReference reference)
+            if (CurrencyOf(record) is not Guid id)
             {
                 return null;
             }
 
-            decimal? currencyRate = CurrencyRate(currency(reference.Id));
+            decimal? currencyRate = CurrencyRate(currency(id));
             if (currencyRate == null)
             {
                 return null;
             }
 
             // An Update that keeps the currency keeps the record's rate; a new currency brings its own.
-            return !currencyChanged && record.GetAttributeValue<decimal?>(ExchangeRateColumn) is decimal kept && kept > 0
+            return !currencyChanged && record.GetAttributeValue<object>(ExchangeRateColumn) is decimal kept && kept > 0
                 ? kept
                 : currencyRate;
         }
 
         private static decimal? CurrencyRate(Entity? currency) =>
-            currency?.GetAttributeValue<decimal?>(ExchangeRateColumn) is decimal rate && rate > 0 ? rate : null;
+            currency?.GetAttributeValue<object>(ExchangeRateColumn) is decimal rate && rate > 0 ? rate : null;
 
         // The money columns whose base is recomputed: every money column of the record when the currency is new,
         // otherwise those the write sets (a cleared one included, recognised by its stored value or base).

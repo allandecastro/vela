@@ -498,6 +498,7 @@ namespace Vela.Testing
         /// </summary>
         public InMemoryOrganizationService Seed(params Entity[] entities)
         {
+            List<Entity> seededNow = new List<Entity>();
             foreach (Entity entity in entities)
             {
                 Entity stored = EntityValues.Clone(entity);
@@ -514,17 +515,25 @@ namespace Vela.Testing
 
                 Table(stored.LogicalName)[stored.Id] = stored;
                 _seededRows[stored.Id] = stored.LogicalName;
+                seededNow.Add(stored);
             }
 
             // Derived once every row of the call is stored, so a parent may be listed after its child, and a currency
             // after the records that use it (in this call or a later one).
             DeriveSeededAccess();
-            foreach (KeyValuePair<Guid, string> row in _seededRows)
+            // The rows of this call, and, for a currency of this call, the rows seeded earlier that point at it.
+            HashSet<Guid> currencies = new HashSet<Guid>(seededNow
+                .Where(row => string.Equals(row.LogicalName, BaseCurrencyApplier.CurrencyTable, StringComparison.OrdinalIgnoreCase))
+                .Select(row => row.Id));
+            IEnumerable<Entity> earlier = currencies.Count == 0
+                ? Enumerable.Empty<Entity>()
+                : _seededRows
+                    .Select(row => Table(row.Value).TryGetValue(row.Key, out Entity? seeded) ? seeded : null)
+                    .OfType<Entity>()
+                    .Where(row => BaseCurrencyApplier.CurrencyOf(row) is Guid id && currencies.Contains(id));
+            foreach (Entity row in seededNow.Concat(earlier).ToList())
             {
-                if (Table(row.Value).TryGetValue(row.Key, out Entity? seeded))
-                {
-                    BaseCurrencyApplier.FillSeeded(seeded, CurrencyRow);
-                }
+                BaseCurrencyApplier.FillSeeded(row, CurrencyRow);
             }
 
             return this;

@@ -587,6 +587,38 @@ namespace Vela.Testing.Tests
             });
 
             Assert.Equal(2000m, BaseOf(Saved(store, id)));
+            // The given rate itself is kept, as any value set in the seeded row.
+            Assert.Equal(0m, Saved(store, id).GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        // #822 review: on a transactioncurrency row, transactioncurrencyid is the primary key (a Guid), which an
+        // early-bound currency always sets. Reading it as a lookup threw, in Seed (and every later Seed) and in Create.
+        [Fact]
+        public void A_currency_row_carrying_its_primary_key_is_not_read_as_a_lookup()
+        {
+            Guid id = Guid.NewGuid(), account = Guid.NewGuid();
+            InMemoryOrganizationService store = new InMemoryOrganizationService()
+                .Seed(new Entity("transactioncurrency", Euro) { ["transactioncurrencyid"] = Euro, ["exchangerate"] = 0.5m })
+                .Seed(new Entity("account", account) { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+            store.Create(new Entity("transactioncurrency", id) { ["transactioncurrencyid"] = id, ["exchangerate"] = 2m });
+
+            Assert.Equal(2000m, BaseOf(Saved(store, account)));
+        }
+
+        // A rate of another type than decimal is not the record's rate: the currency's is used, and the value kept.
+        [Fact]
+        public void Seed_reads_a_rate_of_another_type_as_no_rate()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(new Entity("account", id)
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["exchangerate"] = 4.0d,
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            Assert.Equal(2000m, BaseOf(Saved(store, id)));
+            Assert.Equal(4.0d, Saved(store, id)["exchangerate"]);
         }
 
         [Fact]
