@@ -44,7 +44,7 @@ public class ScaffoldTemplatesTests
         Assert.Contains("<TargetFramework>net10.0</TargetFramework>", csproj);
         Assert.DoesNotContain("<TargetFramework>net48", csproj);
         Assert.DoesNotContain("Zava.Integrations.csproj", csproj);
-        Assert.Contains("<Compile Include=\"..\\..\\src\\Zava.Integrations\\**\\*.cs\" Exclude=\"..\\..\\src\\Zava.Integrations\\bin\\**;..\\..\\src\\Zava.Integrations\\obj\\**\"", csproj);
+        Assert.Contains("<Compile Include=\"..\\..\\src\\Zava.Integrations\\**\\*.cs\" Exclude=\"..\\..\\src\\Zava.Integrations\\bin\\**;..\\..\\src\\Zava.Integrations\\obj\\**;..\\..\\src\\Zava.Integrations\\Properties\\AssemblyInfo.cs\"", csproj);
         Assert.Contains("<Compile Include=\"..\\..\\src\\Zava.Shared\\Models\\Generated\\Messages\\*.Steps.cs\"", csproj);
         Assert.Contains("<ProjectReference Include=\"..\\..\\src\\Zava.Shared\\Zava.Shared.csproj\" />", csproj);
         // net48 leftovers: the SDK reference assemblies and the System.Net.Http GAC facade (inbox on .NET 10).

@@ -631,8 +631,8 @@ internal static class AddCommand
             return Fail($"Unsupported --kind '{kind}'. Expected 'plugin' or 'customapi'.", ExitInvalidArguments, includeUsage: false);
         }
 
-        // The class under test is read from the source of the projects the test project references (else the
-        // solution), so the test names the real class, namespace, steps, unique name and request type.
+        // The class under test is read from the source of the projects the test project references and of the
+        // directories its Compile Include items draw from (else the solution), so the test names the real class, namespace, steps, unique name and request type.
         List<AddTestSources.SourceClass> classes = AddTestSources.FindClasses(AddTestSources.SearchRoots(projectFile, projectDir));
         string modelsNamespace = $"{prefix}.Shared.Models.Generated";
         bool json = HasFlag(args, "--json");
@@ -654,7 +654,7 @@ internal static class AddCommand
                 string create = completed is null
                     ? $"'vela add plugin {name} --entity <Entity>' (it writes the class <Entity>{name}Plugin; pass that class name here, or --entity)"
                     : $"'vela add plugin {name} --entity {entity}' (it writes the class {completed})";
-                return Fail($"No plugin class '{name}'{(completed is not null && completed != name ? $" or '{completed}'" : string.Empty)} was found in the projects this test project references. Create it first with {create}.", ExitInvalidArguments, includeUsage: false);
+                return Fail($"No plugin class '{name}'{(completed is not null && completed != name ? $" or '{completed}'" : string.Empty)} was found in the sources this test project references or compiles. Create it first with {create}.", ExitInvalidArguments, includeUsage: false);
             }
 
             // The test is named after the class found, not the name as typed.
@@ -704,7 +704,7 @@ internal static class AddCommand
 
         if (matches.Count == 0)
         {
-            return Fail($"No Custom API '{name}' was found in the projects this test project references (a class {(name == apiStem + "CustomApi" ? name : $"{name} or {apiStem}CustomApi")} deriving from CustomApiBase, or one registering '<prefix>_{apiStem}'). Create it first with 'vela add customapi {apiStem}', or pass the Custom API's class name.", ExitInvalidArguments, includeUsage: false);
+            return Fail($"No Custom API '{name}' was found in the sources this test project references or compiles (a class {(name == apiStem + "CustomApi" ? name : $"{name} or {apiStem}CustomApi")} deriving from CustomApiBase, or one registering '<prefix>_{apiStem}'). Create it first with 'vela add customapi {apiStem}', or pass the Custom API's class name.", ExitInvalidArguments, includeUsage: false);
         }
 
         if (matches.Count > 1)

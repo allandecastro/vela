@@ -520,4 +520,19 @@ public class ScaffoldOptionsTests
         Assert.True(latest.Success, "No framework release heading found in CHANGELOG.md.");
         Assert.Equal(ScaffoldOptions.DefaultCoreVersion, latest.Groups["v"].Value);
     }
+
+    // #739 review: the scaffolded test projects target net10.0; a framework without a net10.0 build restores its net462
+    // build through AssetTargetFallback and the tests do not compile, so `vela init` refuses such a version.
+    [Theory]
+    [InlineData("0.49.0", false)]
+    [InlineData("0.49.9-preview", false)]
+    [InlineData("0.9.1", false)]
+    [InlineData(ScaffoldOptions.MinimumCoreVersionForTests, true)]
+    [InlineData("0.50.1", true)]
+    [InlineData("1.0.0", true)]
+    [InlineData("0.0.0-local", true)]   // a framework packed from the repository (the build smoke test)
+    public void CoreVersionSupportsTests_RequiresTheNet10Build(string version, bool supported)
+    {
+        Assert.Equal(supported, ScaffoldOptions.CoreVersionSupportsTests(version));
+    }
 }

@@ -232,9 +232,11 @@ $$"""
   </ItemGroup>
 
   <!-- The code under test: the plugin project's sources, and the step extensions `vela models` writes beside the
-       message contracts in the Shared project (the plugin project compiles them too). -->
+       message contracts in the Shared project (the plugin project compiles them too). A Properties\AssemblyInfo.cs
+       stays out: its assembly attributes would clash with this assembly's. A reference added to the plugin project
+       (a package, an assembly, a project) is not inherited: add it here too. -->
   <ItemGroup>
-    <Compile Include="..\..\src\{{pluginsProjectName}}\**\*.cs" Exclude="..\..\src\{{pluginsProjectName}}\bin\**;..\..\src\{{pluginsProjectName}}\obj\**" Link="{{pluginsProjectName}}\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\{{pluginsProjectName}}\**\*.cs" Exclude="..\..\src\{{pluginsProjectName}}\bin\**;..\..\src\{{pluginsProjectName}}\obj\**;..\..\src\{{pluginsProjectName}}\Properties\AssemblyInfo.cs" Link="{{pluginsProjectName}}\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\src\{{sharedProjectName}}\Models\Generated\Messages\*.Steps.cs" Link="{{pluginsProjectName}}\Models\Generated\Messages\%(Filename)%(Extension)" />
   </ItemGroup>
 

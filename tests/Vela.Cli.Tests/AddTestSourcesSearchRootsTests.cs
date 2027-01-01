@@ -62,6 +62,45 @@ public class AddTestSourcesSearchRootsTests
         });
     }
 
+    // Copilot on #820: an include with no directory is the project directory. With a Shared reference present there is
+    // no solution-root fallback, so skipping it lost a plugin compiled from the test project's own folder.
+    [Fact]
+    public void An_include_without_a_directory_searches_the_project_directory()
+    {
+        RunInSolution((root, testsDir, tests) =>
+        {
+            File.WriteAllText(tests,
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup>" +
+                "<ProjectReference Include=\"..\\..\\src\\Acme.Shared\\Acme.Shared.csproj\" />" +
+                "<Compile Include=\"LocalPlugin.cs\" />" +
+                "</ItemGroup></Project>");
+            File.WriteAllText(Path.Combine(testsDir, "LocalPlugin.cs"), "namespace Acme.Plugins { public class LocalPlugin : Vela.EntityPluginBase<Account> { } }");
+
+            string[] roots = AddTestSources.SearchRoots(tests, testsDir);
+
+            Assert.Equal([Path.Combine(root, "src", "Acme.Shared"), testsDir], roots);
+            Assert.Contains(AddTestSources.FindClasses(roots), c => c.Name == "LocalPlugin");
+        });
+    }
+
+    // The two properties that name the project directory are expanded, and Include need not be the first attribute.
+    [Fact]
+    public void Project_directory_properties_are_expanded_and_attribute_order_does_not_matter()
+    {
+        RunInSolution((root, testsDir, tests) =>
+        {
+            File.WriteAllText(tests,
+                "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup>" +
+                "<Compile Link=\"P\\%(Filename)\" Include=\"$(MSBuildProjectDirectory)\\..\\..\\src\\Acme.Plugins\\**\\*.cs\" />" +
+                "<Compile Include=\"$(MSBuildThisFileDirectory)../../src/Acme.Shared/**/*.cs\" />" +
+                "</ItemGroup></Project>");
+
+            string[] roots = AddTestSources.SearchRoots(tests, testsDir);
+
+            Assert.Equal([Path.Combine(root, "src", "Acme.Plugins"), Path.Combine(root, "src", "Acme.Shared")], roots);
+        });
+    }
+
     private static void RunInSolution(Action<string, string, string> action)
     {
         string root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "vela-searchroots-" + Guid.NewGuid().ToString("N")));

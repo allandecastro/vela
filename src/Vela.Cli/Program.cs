@@ -120,6 +120,12 @@ static int RunNew(string[] args)
         }
     }
 
+    // The scaffolded test projects target net10.0 and need a framework release that ships a net10.0 build.
+    if (options.IncludeTests && !ScaffoldOptions.CoreVersionSupportsTests(options.CoreVersion))
+    {
+        return Fail($"Vela.Plugins {options.CoreVersion} has no net10.0 build, which the scaffolded test projects (net10.0) need: use --core-version {ScaffoldOptions.MinimumCoreVersionForTests} or later, or --no-tests.", ExitInvalidArguments, includeUsage: false);
+    }
+
     bool verbose = options.Verbose;
     try
     {

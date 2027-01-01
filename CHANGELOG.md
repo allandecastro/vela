@@ -28,8 +28,8 @@ All notable changes to Vela are documented here. The format is based on
 ### Added (Framework)
 
 - `Vela.Plugins` and `Vela.Testing` also target `net10.0`, as `Vela.Messages` already did: the first step toward
-  running plugin tests with `dotnet test` on macOS and Linux, without Mono (#739). The projects `vela init` scaffolds
-  still target `net48` until the CLI follows. The `net462` build behaves as before and is the one a plugin deploys:
+  running plugin tests with `dotnet test` on macOS and Linux, without Mono (#739); the test projects `vela init`
+  scaffolds use it (see Changed (CLI)). The `net462` build behaves as before and is the one a plugin deploys:
   its package dependencies are the same as before. The `net10.0` build uses `Microsoft.PowerPlatform.Dataverse.Client`
   for the `Microsoft.Xrm.Sdk` types, is never deployed, and is not the sandbox runtime (for example, string comparison
   follows ICU instead of NLS).
@@ -39,8 +39,10 @@ All notable changes to Vela are documented here. The format is based on
 - The test projects `vela init` scaffolds target `net10.0`, so `dotnet test` runs them on Windows, macOS and Linux,
   without Mono (#739). The plugin projects stay on `net48` and their packages do not change: a test project no
   longer references its plugin project, it compiles the plugin sources (a linked `Compile Include`, plus the
-  `*.Steps.cs` files of the Shared project). `vela add test` also finds the class under test through a
-  `Compile Include`. An existing test project keeps working as it is;
+  `*.Steps.cs` files of the Shared project), so a reference added to the plugin project must be added to the test
+  project too, and plugin and test classes share one assembly. `vela add test` also finds the class under test
+  through a `Compile Include`. `vela init` refuses to scaffold a test project against a framework version without a
+  `net10.0` build (pass a newer `--core-version`, or `--no-tests`). An existing test project keeps working as it is;
   [Testing](https://allandecastro.github.io/vela/guides/testing.html#target-framework) shows how to move it to
   `net10.0`.
 

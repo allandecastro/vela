@@ -45,8 +45,9 @@ Pass the publisher prefix of the target solution. `PROJECT.md` records it, and
 ## `dotnet build` fails because the `.nupkg` is used by another process
 
 The message is `The process cannot access the file '...<Plugin>.1.0.0.nupkg' because it is being used by another
-process`. One likely cause is a test project's `ProjectReference` building the plugin project a second time (in Debug)
-alongside the solution's Release build, with both packing into the same file. A binary log (`dotnet build -bl`) shows
+process`. One likely cause is a test project's `ProjectReference` to the plugin project (test projects scaffolded
+before the `net10.0` layout have one) building the plugin project a second time (in Debug) alongside the solution's
+Release build, with both packing into the same file. A binary log (`dotnet build -bl`) shows
 whether the plugin project was built twice. If so, add
 `<ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>` to the test project's
 `<PropertyGroup>` (projects scaffolded by `vela init` already set it). Otherwise, look for concurrent builds or

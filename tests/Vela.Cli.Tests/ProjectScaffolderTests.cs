@@ -1123,6 +1123,31 @@ public class ProjectScaffolderTests
             // Stand in for `vela models`, then add one of everything.
             Directory.CreateDirectory(Path.Combine(root, "src", "Zava.Shared", "Models", "Generated"));
             File.WriteAllText(Path.Combine(root, "src", "Zava.Shared", "Models", "Generated", "Account.cs"), ScaffoldTemplates.AccountModel("Zava"));
+
+            // And for `vela models --messages`: a message contract in Shared and its step extension (*.Steps.cs), which
+            // the Shared project leaves out. The test project compiles it with the plugin sources (#739): the test below
+            // names the internal extension class, so it compiles only when the test project includes the file.
+            Directory.CreateDirectory(Path.Combine(root, "src", "Zava.Shared", "Models", "Generated", "Messages"));
+            foreach (GeneratedModel model in SdkMessageGenerator.Generate(
+                [new SdkMessage("zava_Recalculate", Array.Empty<SdkMessageField>(), Array.Empty<SdkMessageField>()) { Entities = ["account"] }],
+                "Zava.Shared.Models.Generated"))
+            {
+                File.WriteAllText(Path.Combine(root, "src", "Zava.Shared", "Models", "Generated", model.FileName), model.Code);
+            }
+
+            File.WriteAllText(Path.Combine(root, "tests", "Zava.Plugins.Tests", "StepExtensionsCompiledTests.cs"), """
+                namespace Zava.Plugins.Tests
+                {
+                    using Xunit;
+
+                    public class StepExtensionsCompiledTests
+                    {
+                        [Fact]
+                        public void The_test_project_compiles_the_Shared_step_extensions() =>
+                            Assert.True(typeof(Zava.Shared.Models.Generated.zava_RecalculateStepExtensions).IsAbstract);
+                    }
+                }
+                """);
             string plugins = Path.Combine(root, "src", "Zava.Plugins", "Zava.Plugins.csproj");
             string tests = Path.Combine(root, "tests", "Zava.Plugins.Tests", "Zava.Plugins.Tests.csproj");
             string[][] adds =

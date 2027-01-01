@@ -149,6 +149,26 @@ internal sealed record ScaffoldOptions(
     // generated On<Message>() extensions can emit - OnAsyncOnly / IAsyncOnlyModeSelector - landed in 0.9.0).
     public const string DefaultCoreVersion = "0.49.0";
 
+    // The first framework release whose Vela.Plugins and Vela.Testing ship the net10.0 build that the scaffolded
+    // test projects (net10.0, #739) compile against. An older version restores its net462 build through
+    // AssetTargetFallback and the test project does not compile.
+    public const string MinimumCoreVersionForTests = "0.50.0";
+
+    /// <summary>
+    /// True when <paramref name="coreVersion"/> ships the net10.0 build the scaffolded test projects need: at least
+    /// <see cref="MinimumCoreVersionForTests"/>, or a 0.0.0 local build of the framework (packed from the repository).
+    /// </summary>
+    internal static bool CoreVersionSupportsTests(string coreVersion)
+    {
+        string release = coreVersion.Split('-', '+')[0];
+        if (!Version.TryParse(release, out Version? version))
+        {
+            return true;
+        }
+
+        return version == new Version(0, 0, 0) || version >= Version.Parse(MinimumCoreVersionForTests);
+    }
+
     // Windows reserved device names: unusable as a folder / file name on Windows even with a valid character set.
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
     {
