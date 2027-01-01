@@ -35,13 +35,21 @@ public class ScaffoldTemplatesTests
     }
 
     [Fact]
-    public void TestsCsproj_ReferencesSystemNetHttp()
+    public void TestsCsproj_RunsOnNet10AndCompilesThePluginSources()
     {
         string csproj = ScaffoldTemplates.TestsCsproj("Zava.Integrations.Tests", "Zava.Integrations", "Zava.Shared", "1.0.0");
 
-        // On net48 a test that builds new HttpClient(fakeHandler) needs the System.Net.Http GAC facade, as the plugin
-        // project does; every scaffolded test project (plugins and integrations) comes from this template.
-        Assert.Contains("<Reference Include=\"System.Net.Http\" />", csproj);
+        // #739: the tests run on .NET 10 (`dotnet test` on any OS) while the plugin project stays on net48. The test
+        // project compiles the plugin sources rather than referencing the plugin project, whose package is unchanged.
+        Assert.Contains("<TargetFramework>net10.0</TargetFramework>", csproj);
+        Assert.DoesNotContain("<TargetFramework>net48", csproj);
+        Assert.DoesNotContain("Zava.Integrations.csproj", csproj);
+        Assert.Contains("<Compile Include=\"..\\..\\src\\Zava.Integrations\\**\\*.cs\" Exclude=\"..\\..\\src\\Zava.Integrations\\bin\\**;..\\..\\src\\Zava.Integrations\\obj\\**;..\\..\\src\\Zava.Integrations\\Properties\\AssemblyInfo.cs\"", csproj);
+        Assert.Contains("<Compile Include=\"..\\..\\src\\Zava.Shared\\Models\\Generated\\Messages\\*.Steps.cs\"", csproj);
+        Assert.Contains("<ProjectReference Include=\"..\\..\\src\\Zava.Shared\\Zava.Shared.csproj\" />", csproj);
+        // net48 leftovers: the SDK reference assemblies and the System.Net.Http GAC facade (inbox on .NET 10).
+        Assert.DoesNotContain("Microsoft.CrmSdk.CoreAssemblies", csproj);
+        Assert.DoesNotContain("System.Net.Http", csproj);
     }
 
     [Fact]

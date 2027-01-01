@@ -29,8 +29,7 @@ The pipeline runs the step with its filter and its pre-image, and records every 
 
 [!code-csharp[](../samples/Vela.DocSamples/EndToEndSample.cs#test)]
 
-Run it with `dotnet test tests/Zava.Plugins.Tests -c Release` on Windows, or with Mono on macOS and Linux (see
-[Install](../getting-started/install.md#prerequisites)). See [Testing](testing.md).
+Run it with `dotnet test tests/Zava.Plugins.Tests -c Release`, on any OS. See [Testing](testing.md).
 
 ## 3. Build the plugin package
 

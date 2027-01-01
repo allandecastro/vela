@@ -31,7 +31,7 @@ ZavaSales/
     Zava.Integrations/      # opt-in second plugin package, with its own ProjectServices.cs (add with --integrations)
     Zava.WebResources/      # opt-in TypeScript web resources, preview (add with --web-resources)
   tests/
-    Zava.Plugins.Tests/     # xUnit tests with Vela.Testing, no connection (omit with --no-tests); empty until `vela add test`
+    Zava.Plugins.Tests/     # xUnit tests with Vela.Testing on net10.0, no connection (omit with --no-tests); empty until `vela add test`
     Zava.Integrations.Tests/ # with --integrations (omit with --no-tests); empty until `vela add test`
   .vela/scaffold-manifest.json  # what init wrote, so `--force` never touches your code (commit it)
   PROJECT.md                   # the publisher prefix and the solution of each package (never read by the CLI)
@@ -70,7 +70,7 @@ vela models --entities account --project src/Zava.Shared/Zava.Shared.csproj --in
 vela add plugin --entity Account --filtering-attributes Name --project src/Zava.Plugins
 vela add test AccountPlugin --entity Account --project tests/Zava.Plugins.Tests
 dotnet build ZavaSales.sln -c Release
-dotnet test tests/Zava.Plugins.Tests -c Release   # on Windows; with Mono elsewhere (see Install)
+dotnet test tests/Zava.Plugins.Tests -c Release   # any OS
 vela plan --packages-dir artifacts --solution ZavaSales --interactive
 ```
 

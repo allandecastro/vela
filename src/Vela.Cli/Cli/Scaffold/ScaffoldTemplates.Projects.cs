@@ -204,15 +204,16 @@ $$"""
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!-- Plugins target net48, so their tests do too (Vela.Testing is a net462 package, consumable from net48). -->
-    <TargetFramework>net48</TargetFramework>
+    <!-- The tests run on .NET 10, so `dotnet test` works on Windows, macOS and Linux. The plugin project stays on net48
+         (what Dataverse runs) and is not referenced: its sources are compiled into this test assembly below, so the
+         deployed plugin package does not change. Vela.Plugins and Vela.Testing ship a net10.0 build for this. -->
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>{{testProjectName}}</RootNamespace>
     <AssemblyName>{{testProjectName}}</AssemblyName>
     <IsPackable>false</IsPackable>
     <!-- In a solution build, a ProjectReference that MSBuild cannot match to the solution configuration (its path
          differs in form, e.g. through a symlink) is otherwise built WITHOUT Configuration/Platform, i.e. a second,
-         Debug build of the plugin project running in parallel with the solution's Release one. Both pack into the
-         same artifacts/<Plugin>.1.0.0.nupkg and fail with "being used by another process". Inheriting this
+         Debug build of the referenced project running in parallel with the solution's Release one. Inheriting this
          project's Configuration/Platform makes it the same build, run once. -->
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
   </PropertyGroup>
@@ -221,19 +222,22 @@ $$"""
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="{{TestSdkVersion}}" />
     <PackageReference Include="xunit" Version="{{XunitVersion}}" />
     <PackageReference Include="xunit.runner.visualstudio" Version="{{XunitRunnerVersion}}" />
-    <!-- The test host runs against the real SDK assemblies (not the sandbox), so they are copied to output. -->
-    <PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="{{CrmCoreAssembliesVersion}}" />
     <!-- Vela.Testing resolves from nuget.org, the same source as Vela.Plugins. -->
     <PackageReference Include="Vela.Testing" Version="{{coreVersion}}" />
-    <!-- HttpClient on .NET Framework binds against this GAC facade, as in the plugin project; without it a test that
-         builds an HttpClient (e.g. around a fake HttpMessageHandler) does not compile. Harmless when unused. -->
-    <Reference Include="System.Net.Http" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Test projects live under tests/; the projects under test are under src/. -->
-    <ProjectReference Include="..\..\src\{{pluginsProjectName}}\{{pluginsProjectName}}.csproj" />
     <ProjectReference Include="..\..\src\{{sharedProjectName}}\{{sharedProjectName}}.csproj" />
+  </ItemGroup>
+
+  <!-- The code under test: the plugin project's sources, and the step extensions `vela models` writes beside the
+       message contracts in the Shared project (the plugin project compiles them too). A Properties\AssemblyInfo.cs
+       stays out: its assembly attributes would clash with this assembly's. A reference added to the plugin project
+       (a package, an assembly, a project) is not inherited: add it here too. -->
+  <ItemGroup>
+    <Compile Include="..\..\src\{{pluginsProjectName}}\**\*.cs" Exclude="..\..\src\{{pluginsProjectName}}\bin\**;..\..\src\{{pluginsProjectName}}\obj\**;..\..\src\{{pluginsProjectName}}\Properties\AssemblyInfo.cs" Link="{{pluginsProjectName}}\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\{{sharedProjectName}}\Models\Generated\Messages\*.Steps.cs" Link="{{pluginsProjectName}}\Models\Generated\Messages\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

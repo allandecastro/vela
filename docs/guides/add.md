@@ -190,8 +190,9 @@ vela add customapi GetOpenItems --global --function --prefix zava \
 ## Test (`add test`)
 
 `vela add test <ClassUnderTest>` writes a `Vela.Testing` test. Run it inside the test project, whose `RootNamespace`
-must end in `.Tests`. It reads the class under test from the source of the projects the test project references (or
-else the solution) and fails when it finds none, so the test names the real class, namespace, steps and unique name.
+must end in `.Tests`. It reads the class under test from the source of the projects the test project references and
+of the plugin sources it compiles (or else the solution) and fails when it finds none, so the test names the real
+class, namespace, steps and unique name.
 See [Testing with Vela.Testing](testing.md).
 
 - **Plugin test** (the default, `<Plugin>Tests`). It drives the plugin through `PluginPipeline`. For each step it

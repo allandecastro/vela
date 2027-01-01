@@ -8,7 +8,7 @@ using static Vela.Cli.CliExitCodes;
 
 namespace Vela.Cli.Tests;
 
-// `vela add test` reads the class under test from the source of the projects the test project references, and drives a
+// `vela add test` reads the class under test from the source the test project references or compiles, and drives a
 // plugin through PluginPipeline the way a caller sends its message.
 public class AddTestCommandTests
 {

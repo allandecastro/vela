@@ -8,8 +8,9 @@ namespace Vela.Cli;
 
 /// <summary>
 /// Reads the plugin and Custom API classes a <c>vela add test</c> test is written for, from the source of the projects
-/// the test project references (else the solution), so the generated test uses the real class, namespace, steps, unique
-/// name and request type instead of names guessed from the command line. Text-based (no compilation): it reads the
+/// the test project references and the directories its <c>Compile Include</c> items draw from (else the solution), so
+/// the generated test uses the real class, namespace, steps, unique name and request type instead of names guessed
+/// from the command line. Text-based (no compilation): it reads the
 /// shapes <c>vela add</c> and <c>vela init</c> generate, with comments and literal contents masked.
 /// </summary>
 internal static class AddTestSources
@@ -21,6 +22,7 @@ internal static class AddTestSources
     internal sealed record PluginStep(string Message, string? RequestType, string[] Filters, string? Stage = null);
 
     private static readonly Regex ProjectReference = new(@"<ProjectReference\s+Include\s*=\s*""(?<path>[^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex CompileInclude = new(@"<Compile\b[^>]*?\sInclude\s*=\s*""(?<path>[^""]+)""", RegexOptions.Compiled);
     private static readonly Regex NamespaceDecl = new(@"^\s*namespace\s+(?<ns>[\w\.]+)", RegexOptions.Compiled | RegexOptions.Multiline);
     private static readonly Regex ClassDecl = new(@"\bclass\s+(?<name>[A-Za-z_]\w*)(?<tail>[^{;]*)", RegexOptions.Compiled);
     private static readonly Regex StepChain = new(
@@ -33,8 +35,10 @@ internal static class AddTestSources
     private static readonly Regex RegisterCustomApiCall = new(@"\bRegisterCustomApi\s*\(\s*(?:(?<literal>"")|(?<name>[A-Za-z_][\w\.]*))", RegexOptions.Compiled);
 
     /// <summary>
-    /// The directories whose sources are searched: those of the projects <paramref name="projectFile"/> references, or,
-    /// when it references none that exist, the solution root (see <see cref="AddCommand.FindSolutionRoot"/>).
+    /// The directories whose sources are searched: those of the projects <paramref name="projectFile"/> references and
+    /// those its <c>Compile Include</c> items draw sources from (a scaffolded test project compiles the plugin sources
+    /// rather than referencing the plugin project), or, when none exists, the solution root (see
+    /// <see cref="AddCommand.FindSolutionRoot"/>).
     /// </summary>
     internal static string[] SearchRoots(string projectFile, string projectDir)
     {
@@ -58,6 +62,46 @@ internal static class AddTestSources
                 roots.Add(dir);
             }
         }
+
+        // A wildcard include (..\..\src\Zava.Plugins\**\*.cs) searches the directory before its first wildcard; a
+        // single file, its directory. A pattern with no directory (Local.cs, *.cs) is the project directory, and the
+        // two properties that name it are expanded; a pattern with any other property is skipped.
+        foreach (Match include in CompileInclude.Matches(project))
+        {
+            foreach (string pattern in include.Groups["path"].Value.Split(';'))
+            {
+                string relative = pattern.Trim();
+                foreach (string property in new[] { "$(MSBuildProjectDirectory)", "$(MSBuildThisFileDirectory)" })
+                {
+                    if (relative.StartsWith(property, StringComparison.OrdinalIgnoreCase))
+                    {
+                        relative = relative.Substring(property.Length).TrimStart('\\', '/');
+                    }
+                }
+
+                if (relative.Length == 0 || relative.Contains("$(", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                relative = relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+                int wildcard = relative.IndexOfAny(['*', '?']);
+                string dir = wildcard >= 0
+                    ? relative.Substring(0, relative.LastIndexOf(Path.DirectorySeparatorChar, wildcard) + 1)
+                    : Path.GetDirectoryName(relative) ?? string.Empty;
+                string full = Path.GetFullPath(Path.Combine(projectDir, dir)).TrimEnd(Path.DirectorySeparatorChar);
+                if (Directory.Exists(full) && !roots.Contains(full, StringComparer.Ordinal))
+                {
+                    roots.Add(full);
+                }
+            }
+        }
+
+        // A root inside another (the Shared project's Messages folder, under the Shared project) is already searched.
+        string sep = Path.DirectorySeparatorChar.ToString();
+        roots = roots
+            .Where(root => !roots.Any(other => other != root && root.StartsWith(other.TrimEnd(Path.DirectorySeparatorChar) + sep, StringComparison.Ordinal)))
+            .ToList();
 
         return roots.Count > 0 ? roots.ToArray() : [AddCommand.FindSolutionRoot(projectDir)];
     }

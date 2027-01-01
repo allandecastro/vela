@@ -49,8 +49,8 @@ those defaults. See [Add a component (`vela add`)](../guides/add.md).
 
 **Test.** `vela add test` writes `tests/Zava.Plugins.Tests/Account/Plugins/AccountPluginTests.cs`. It drives the
 plugin through `PluginPipeline`, which simulates the Dataverse pipeline in memory: one test asserts that the step fires, and a skipped
-one is the skeleton for asserting what the plugin does. `dotnet test` runs .NET Framework tests on Windows only; on
-macOS and Linux, run them with Mono (see [Install](install.md#prerequisites)).
+one is the skeleton for asserting what the plugin does. `dotnet test` runs it on any OS: the test project targets
+.NET 10 and compiles the plugin sources, while the plugin itself stays on .NET Framework 4.8.
 
 **Build.** `dotnet build -c Release` packs the plugin package into `artifacts/` as a `.nupkg`. Use the build, not
 `dotnet pack`.

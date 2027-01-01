@@ -20,6 +20,46 @@ dotnet add package Vela.Testing
 `vela add test <Plugin>` writes a first `PluginPipeline` test for each step of a plugin, and a test for a Custom API
 (see [Add a file](add.md)). The test project that `vela init` scaffolds already references `Vela.Testing`.
 
+## Target framework
+
+The plugin project targets `net48`, the framework Dataverse runs. The test project that `vela init` scaffolds targets
+`net10.0`, so `dotnet test` runs it on Windows, macOS and Linux. It does not reference the plugin project: it compiles
+the plugin sources itself, and the plugin package the build produces stays the same.
+
+```xml
+<TargetFramework>net10.0</TargetFramework>
+...
+<ItemGroup>
+  <ProjectReference Include="..\..\src\Zava.Shared\Zava.Shared.csproj" />
+</ItemGroup>
+<ItemGroup>
+  <Compile Include="..\..\src\Zava.Plugins\**\*.cs" Exclude="..\..\src\Zava.Plugins\bin\**;..\..\src\Zava.Plugins\obj\**;..\..\src\Zava.Plugins\Properties\AssemblyInfo.cs" Link="Zava.Plugins\%(RecursiveDir)%(Filename)%(Extension)" />
+  <Compile Include="..\..\src\Zava.Shared\Models\Generated\Messages\*.Steps.cs" Link="Zava.Plugins\Models\Generated\Messages\%(Filename)%(Extension)" />
+</ItemGroup>
+```
+
+What follows from it:
+
+- A source file added to the plugin project is compiled into the tests without a project change, and `vela add test`
+  finds the plugin class through that `Compile Include`. A `Properties\AssemblyInfo.cs` is left out, since its assembly
+  attributes would clash with the test assembly's.
+- The test project does not inherit what the plugin project declares: add a package, assembly or project reference of
+  the plugin project to the test project too, and the build settings the sources need (`DefineConstants`,
+  `AllowUnsafeBlocks`) and embedded resources.
+- The tests run on .NET 10, not on the .NET Framework of the sandbox. Culture-sensitive string operations can differ
+  (ICU instead of NLS), so compare strings ordinally in assertions. A .NET Framework API that .NET 10 lacks fails to
+  compile, and some that it keeps throw `PlatformNotSupportedException` when called (`BinaryFormatter`,
+  `AppDomain.CreateDomain`). Test a plugin that needs such an API with the earlier layout below, on `net48`.
+- The plugin classes and the test classes share one assembly, so `PluginPipeline.FromAssemblyOf<T>()` also registers
+  a plugin class declared in the tests.
+
+The earlier layout, which a test project created by an earlier `vela init` has, targets `net48`: a `ProjectReference`
+to the plugin project, the `Microsoft.CrmSdk.CoreAssemblies` package and a `System.Net.Http` reference. It keeps
+working with `dotnet test` on Windows. To run it on macOS or Linux, either move it to the layout above (`net10.0`,
+drop those three, add the two `Compile Include` items, on a Vela.Plugins and Vela.Testing version with a `net10.0`
+build), or run its assembly with Mono and the xUnit console runner:
+`mono ~/.nuget/packages/xunit.runner.console/<version>/tools/net462/xunit.console.exe <tests>.dll`.
+
 ## What the pipeline tests
 
 Registered with every plugin of the assembly (`PluginPipeline.FromAssemblyOf<T>()`), the pipeline is an
