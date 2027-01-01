@@ -522,5 +522,104 @@ namespace Vela.Testing.Tests
             Assert.Equal(2, AccountTargetRecorder.Seen.Count);
             return AccountTargetRecorder.Seen.First();
         }
+
+        // vela#819: an existing record on Dataverse already holds its base values, so a seeded one gets them too.
+        [Fact]
+        public void Seed_fills_the_base_and_the_rate_from_the_seeded_currency()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(new Entity("account", id)
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["revenue"] = new Money(300m),
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            Entity saved = Saved(store, id);
+            Assert.Equal(2000m, BaseOf(saved));
+            Assert.Equal(600m, saved.GetAttributeValue<Money>("revenue_base").Value);
+            Assert.Equal(0.5m, saved.GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void Seed_fills_the_base_whichever_is_seeded_first()
+        {
+            Guid listedFirst = Guid.NewGuid(), earlierCall = Guid.NewGuid();
+            InMemoryOrganizationService store = new InMemoryOrganizationService()
+                .Seed(new Entity("account", earlierCall) { ["creditlimit"] = new Money(10m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+            Assert.False(Saved(store, earlierCall).Contains("creditlimit_base"));
+
+            store.Seed(
+                new Entity("account", listedFirst) { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) },
+                Currency(Euro, 0.5m));
+
+            Assert.Equal(2000m, BaseOf(Saved(store, listedFirst)));
+            Assert.Equal(20m, BaseOf(Saved(store, earlierCall)));
+        }
+
+        [Fact]
+        public void Seed_keeps_a_base_or_a_rate_the_caller_gave()
+        {
+            Guid withBase = Guid.NewGuid(), withRate = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(
+                new Entity("account", withBase) { ["creditlimit"] = new Money(1000m), ["creditlimit_base"] = new Money(1m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) },
+                new Entity("account", withRate) { ["creditlimit"] = new Money(1000m), ["revenue"] = new Money(40m), ["exchangerate"] = 4m, ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) });
+
+            Assert.Equal(1m, BaseOf(Saved(store, withBase)));
+            // A computed column is not a money column of its own: no creditlimit_base_base.
+            Assert.False(Saved(store, withBase).Contains("creditlimit_base_base"));
+            Assert.Equal(0.5m, Saved(store, withBase).GetAttributeValue<decimal>("exchangerate"));
+            // The record's own rate is the one its bases are computed with, as on a record whose currency rate moved.
+            Assert.Equal(250m, BaseOf(Saved(store, withRate)));
+            Assert.Equal(10m, Saved(store, withRate).GetAttributeValue<Money>("revenue_base").Value);
+            Assert.Equal(4m, Saved(store, withRate).GetAttributeValue<decimal>("exchangerate"));
+        }
+
+        [Fact]
+        public void Seed_computes_with_the_currency_rate_when_the_given_rate_is_not_positive()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = Store().Seed(new Entity("account", id)
+            {
+                ["creditlimit"] = new Money(1000m),
+                ["exchangerate"] = 0m,
+                ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro),
+            });
+
+            Assert.Equal(2000m, BaseOf(Saved(store, id)));
+        }
+
+        [Fact]
+        public void Seed_without_a_seeded_currency_keeps_the_row_as_given()
+        {
+            Guid id = Guid.NewGuid();
+            InMemoryOrganizationService store = new InMemoryOrganizationService()
+                .Seed(new Entity("account", id) { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) })
+                .Seed(Currency(Dollar, 1m), new Entity("account") { ["creditlimit"] = new Money(5m) });
+
+            Assert.False(Saved(store, id).Contains("creditlimit_base"));
+            Assert.False(Saved(store, id).Contains("exchangerate"));
+            Assert.DoesNotContain(store.GetAll("account"), a => a.Contains("creditlimit_base"));
+        }
+
+        // The case reported from vela-agentic: a plugin reading the base of a seeded record from its pre-image.
+        [Fact]
+        public void A_seeded_record_shows_its_base_in_the_pre_image()
+        {
+            while (BaseCurrencyRecorder.Seen.TryDequeue(out _))
+            {
+            }
+
+            Guid id = Guid.NewGuid();
+            PluginPipeline pipeline = PluginPipeline.Empty()
+                .Seed(Currency(Euro, 0.5m), new Entity("account", id) { ["creditlimit"] = new Money(1000m), ["transactioncurrencyid"] = new EntityReference("transactioncurrency", Euro) })
+                .Register<BaseCurrencyRecorder>();
+
+            pipeline.Service.Update(new Entity("account", id) { ["creditlimit"] = new Money(1500m) });
+
+            Assert.Equal(
+                "U40 target=creditlimit:1500,creditlimit_base:3000 pre=creditlimit:1000,creditlimit_base:2000,exchangerate:0.5 post=creditlimit:1500,creditlimit_base:3000,exchangerate:0.5",
+                BaseCurrencyRecorder.Seen.Last());
+        }
     }
 }

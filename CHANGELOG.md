@@ -25,6 +25,14 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (Framework)
+
+- Harness: `Seed(...)` fills the base-currency values a seeded record lacks: each money column's `<column>_base` and
+  `exchangerate`, when the record's `transactioncurrencyid` is a seeded currency with an `exchangerate` (#819). An
+  existing record on Dataverse holds them, so a plugin reading a seeded record's base (from a pre-image, say) no
+  longer needs the record created through the pipeline first. The record and its currency may be seeded in any
+  order, and a base or rate set in the seeded row is kept.
+
 ## [0.38.0] - 2027-01-01 (Vela.Cli)
 
 ### Changed (CLI)

@@ -491,7 +491,10 @@ namespace Vela.Testing
         /// Pre-populates the store without going through Create (ids are assigned when empty). With a security model
         /// configured, a seeded child of a parental relationship gets the inherited access a Create under its parent
         /// would give it. The setup may come in any order: the seeded rows are re-derived when
-        /// <see cref="WithSecurity"/>, a relationship or a <see cref="WithSharedRecord"/> is declared after them.
+        /// <see cref="WithSecurity"/>, a relationship or a <see cref="WithSharedRecord"/> is declared after them. A
+        /// seeded record whose <c>transactioncurrencyid</c> is a seeded currency with an <c>exchangerate</c> gets the
+        /// base-currency values it lacks (each money column's <c>&lt;column&gt;_base</c> and <c>exchangerate</c>), in
+        /// whichever order the two are seeded; a value given in the seeded row is kept.
         /// </summary>
         public InMemoryOrganizationService Seed(params Entity[] entities)
         {
@@ -513,8 +516,17 @@ namespace Vela.Testing
                 _seededRows[stored.Id] = stored.LogicalName;
             }
 
-            // Derived once every row of the call is stored, so a parent may be listed after its child.
+            // Derived once every row of the call is stored, so a parent may be listed after its child, and a currency
+            // after the records that use it (in this call or a later one).
             DeriveSeededAccess();
+            foreach (KeyValuePair<Guid, string> row in _seededRows)
+            {
+                if (Table(row.Value).TryGetValue(row.Key, out Entity? seeded))
+                {
+                    BaseCurrencyApplier.FillSeeded(seeded, CurrencyRow);
+                }
+            }
+
             return this;
         }
 

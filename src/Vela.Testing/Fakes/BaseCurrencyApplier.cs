@@ -14,7 +14,8 @@ namespace Vela.Testing
     /// </summary>
     /// <remarks>
     /// Applies only when the record's currency is a seeded <c>transactioncurrency</c> row with an
-    /// <c>exchangerate</c>; otherwise the record keeps the values it was given, as before. Not modelled: the default
+    /// <c>exchangerate</c>; otherwise the record keeps the values it was given, as before. A seeded record gets the
+    /// values it lacks (<see cref="FillSeeded"/>), as an existing record on Dataverse has them. Not modelled: the default
     /// currency of a record created without one, a later change of a currency's rate, and rounding to the column's
     /// precision.
     /// </remarks>
@@ -57,6 +58,35 @@ namespace Vela.Testing
                 record[column + BaseSuffix] = record.GetAttributeValue<Money>(column) is Money value
                     ? new Money(value.Value / rate)
                     : null;
+            }
+        }
+
+        // A seeded record: an existing row on Dataverse already holds its base values and rate, so Seed fills the ones
+        // the caller left out (vela#819), from the record's own exchangerate when given, else its currency's. A value
+        // the caller set is kept, so a test can still arrange an inconsistent row on purpose. Nothing happens until
+        // the currency is seeded with a rate; Seed calls this again for every seeded row, so the order of the setup
+        // does not matter.
+        internal static void FillSeeded(Entity record, Func<Guid, Entity?> currency)
+        {
+            if (!Applies(record, currency))
+            {
+                return;
+            }
+
+            decimal rate = record.GetAttributeValue<decimal?>(ExchangeRateColumn) is decimal given && given > 0
+                ? given
+                : CurrencyRate(currency(record.GetAttributeValue<EntityReference>(CurrencyColumn).Id))!.Value;
+            if (!record.Contains(ExchangeRateColumn))
+            {
+                record[ExchangeRateColumn] = rate;
+            }
+
+            foreach (string column in record.Attributes.Keys.Where(key => !IsComputed(key)).ToList())
+            {
+                if (record.GetAttributeValue<object>(column) is Money value && !record.Contains(column + BaseSuffix))
+                {
+                    record[column + BaseSuffix] = new Money(value.Value / rate);
+                }
             }
         }
 
