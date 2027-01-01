@@ -25,6 +25,16 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (Framework)
+
+- Harness: `Seed(...)` fills the base-currency values a seeded record lacks: each money column's `<column>_base` and
+  `exchangerate`, when the record's `transactioncurrencyid` is a currency in the store with a positive
+  `exchangerate` (#819). An existing record on Dataverse holds them, so a plugin reading a seeded record's base (from
+  a pre-image, say) no longer needs the record created through the pipeline first. The record and its currency may be
+  seeded in any order, and a base or rate set in the seeded row is kept.
+- Harness: creating a `transactioncurrency` row that sets its own `transactioncurrencyid` (an early-bound currency
+  always does) no longer throws an `InvalidCastException`; the base-currency code read that primary key as a lookup.
+
 ### Docs
 
 - The **AI layer** section follows vela-agentic v0.18.0: see its

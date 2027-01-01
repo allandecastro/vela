@@ -501,7 +501,10 @@ they do online:
   harness computes the Target's values from the record's own write: the state change of an Update runs nested after
   that write, and an amount it changes shows in the post-image, not in the Target. So a
   plugin that compares a base value before and after reads it from a pre-image and a post-image on a PostOperation
-  step ([Images](plugins.md#images)). Without a seeded currency, the record keeps the values it was given.
+  step ([Images](plugins.md#images)). Without a seeded currency, the record keeps the values it was given. A
+  `Seed(...)` record gets the base values and rate it lacks, as an existing record has them, in whichever order the
+  record and its currency are seeded; a `<column>_base` or `exchangerate` set in the seeded row is kept, and a
+  positive decimal `exchangerate` in it is the rate its bases are computed with.
 - **Backdating:** a caller-supplied `overriddencreatedon` sets `createdon` on Create, as in a data migration, and
   `overriddencreatedon` then holds the actual creation time.
 - **Timestamps** use `DateTime.UtcNow`. Pin them with `WithClock(() => fixedInstant)` to assert

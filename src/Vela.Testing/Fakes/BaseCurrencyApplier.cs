@@ -14,7 +14,8 @@ namespace Vela.Testing
     /// </summary>
     /// <remarks>
     /// Applies only when the record's currency is a seeded <c>transactioncurrency</c> row with an
-    /// <c>exchangerate</c>; otherwise the record keeps the values it was given, as before. Not modelled: the default
+    /// <c>exchangerate</c>; otherwise the record keeps the values it was given, as before. A seeded record gets the
+    /// values it lacks (<see cref="FillSeeded"/>), as an existing record on Dataverse has them. Not modelled: the default
     /// currency of a record created without one, a later change of a currency's rate, and rounding to the column's
     /// precision.
     /// </remarks>
@@ -60,6 +61,35 @@ namespace Vela.Testing
             }
         }
 
+        // A seeded record: an existing row on Dataverse already holds its base values and rate, so Seed fills the ones
+        // the caller left out (vela#819), from the record's own exchangerate when it is a positive decimal, else its
+        // currency's. A value the caller set is kept, so a test can still arrange an inconsistent row on purpose.
+        // Nothing happens until the currency has a rate; Seed calls this for the rows it stores and, when it stores a
+        // currency, for the seeded rows that point at it, so the order of the setup does not matter.
+        internal static void FillSeeded(Entity record, Func<Guid, Entity?> currency)
+        {
+            if (!Applies(record, currency))
+            {
+                return;
+            }
+
+            decimal rate = record.GetAttributeValue<object>(ExchangeRateColumn) is decimal given && given > 0
+                ? given
+                : CurrencyRate(currency(CurrencyOf(record)!.Value))!.Value;
+            if (!record.Contains(ExchangeRateColumn))
+            {
+                record[ExchangeRateColumn] = rate;
+            }
+
+            foreach (string column in record.Attributes.Keys.Where(key => !IsComputed(key)).ToList())
+            {
+                if (record.GetAttributeValue<object>(column) is Money value && !record.Contains(column + BaseSuffix))
+                {
+                    record[column + BaseSuffix] = new Money(value.Value / rate);
+                }
+            }
+        }
+
         // The PostOperation Target as the platform hands it over (verified live): a base or rate a pre stage wrote is
         // gone, and the computed columns are added. On Create, each money column's base and the exchange rate; on an
         // Update of the amount, the changed money columns' bases; on an Update of the currency, every money column of
@@ -90,30 +120,34 @@ namespace Vela.Testing
 
         // Whether the stored record carries a rate this applier computed from, i.e. Apply ran for it.
         internal static bool Applies(Entity record, Func<Guid, Entity?> currency) =>
-            record.GetAttributeValue<EntityReference>(CurrencyColumn) is EntityReference reference
-            && CurrencyRate(currency(reference.Id)) != null;
+            CurrencyOf(record) is Guid id && CurrencyRate(currency(id)) != null;
+
+        // The currency a record points at. Read as an object: on a transactioncurrency row the same column is its
+        // primary key, a Guid (an early-bound currency always sets it), not a lookup.
+        internal static Guid? CurrencyOf(Entity record) =>
+            record.GetAttributeValue<object>(CurrencyColumn) is EntityReference reference ? reference.Id : null;
 
         private static decimal? Rate(Entity record, bool currencyChanged, Func<Guid, Entity?> currency)
         {
-            if (record.GetAttributeValue<EntityReference>(CurrencyColumn) is not EntityReference reference)
+            if (CurrencyOf(record) is not Guid id)
             {
                 return null;
             }
 
-            decimal? currencyRate = CurrencyRate(currency(reference.Id));
+            decimal? currencyRate = CurrencyRate(currency(id));
             if (currencyRate == null)
             {
                 return null;
             }
 
             // An Update that keeps the currency keeps the record's rate; a new currency brings its own.
-            return !currencyChanged && record.GetAttributeValue<decimal?>(ExchangeRateColumn) is decimal kept && kept > 0
+            return !currencyChanged && record.GetAttributeValue<object>(ExchangeRateColumn) is decimal kept && kept > 0
                 ? kept
                 : currencyRate;
         }
 
         private static decimal? CurrencyRate(Entity? currency) =>
-            currency?.GetAttributeValue<decimal?>(ExchangeRateColumn) is decimal rate && rate > 0 ? rate : null;
+            currency?.GetAttributeValue<object>(ExchangeRateColumn) is decimal rate && rate > 0 ? rate : null;
 
         // The money columns whose base is recomputed: every money column of the record when the currency is new,
         // otherwise those the write sets (a cleared one included, recognised by its stored value or base).
