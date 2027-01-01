@@ -25,6 +25,19 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed (CLI)
+
+- `vela init --core-version 0.50` (two components, which NuGet reads as 0.50.0) is no longer refused as a framework
+  without a `net10.0` build.
+- The `AGENTS.md` that `vela init --integrations` scaffolds names `tests/<Prefix>.Integrations.Tests`, which has the
+  same `net10.0` layout as the plugin tests.
+
+### Docs
+
+- Testing, Target framework: how to keep a plugin's embedded resource readable from the `net10.0` test assembly
+  (`LogicalName`), why a test on a localized or formatted value can fail in a container with invariant
+  globalization, and that the tests cannot repeat an assembly attribute the plugin declares.
+
 ## [0.38.0] - 2027-01-01 (Vela.Cli)
 
 ### Changed (CLI)

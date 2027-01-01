@@ -145,6 +145,24 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      - name: Framework packages carry net462 and net10.0
+        # The scaffolded test projects (net10.0) need the net10.0 build, and a plugin deploys the net462 one. A build
+        # that dropped a target (VELA_NET462_ONLY set on a runner, a .vela-net462-only file) must not ship.
+        if: env.LINE == 'framework'
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $missing = @()
+          foreach ($project in 'Vela.Messages', 'Vela.Plugins', 'Vela.Testing') {
+            $nupkg = ".\artifacts\$project.$env:VERSION.nupkg"
+            $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $nupkg))
+            try {
+              foreach ($tfm in 'net462', 'net10.0') {
+                if (-not ($zip.Entries | Where-Object { $_.FullName -eq "lib/$tfm/$project.dll" })) { $missing += "$project lib/$tfm" }
+              }
+            } finally { $zip.Dispose() }
+          }
+          if ($missing) { Write-Error "Framework packages are missing: $($missing -join ', ')"; exit 1 }
+
       - name: Pack cli (Vela.Cli)
         if: env.LINE == 'cli'
         run: dotnet pack .\src\Vela.Cli\Vela.Cli.csproj -c Release -o .\artifacts --no-build "-p:Version=$env:VERSION"

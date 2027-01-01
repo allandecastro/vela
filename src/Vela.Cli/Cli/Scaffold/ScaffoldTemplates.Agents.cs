@@ -15,7 +15,10 @@ internal static partial class ScaffoldTemplates
               $"  It targets .NET 10 and compiles the plugin sources itself (no reference to the net48 plugin project), so a\n" +
               $"  new source file in `src/{prefix}.Plugins` is tested without any project change, but a package or assembly\n" +
               $"  reference added to the plugin project must be added to the test project too. .NET 10 is not the sandbox\n" +
-              $"  runtime: compare strings ordinally in tests.\n"
+              $"  runtime: compare strings ordinally in tests.\n" +
+              (options.IncludeIntegrations
+                  ? $"- `tests/{prefix}.Integrations.Tests`: the same, for `src/{prefix}.Integrations`.\n"
+                  : string.Empty)
             : string.Empty;
         string testCommand = options.IncludeTests
             ? $"dotnet test tests/{prefix}.Plugins.Tests -c Release   # any OS\n"

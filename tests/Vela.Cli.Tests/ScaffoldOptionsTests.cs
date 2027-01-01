@@ -529,6 +529,8 @@ public class ScaffoldOptionsTests
     [InlineData("0.9.1", false)]
     [InlineData(ScaffoldOptions.MinimumCoreVersionForTests, true)]
     [InlineData("0.50.1", true)]
+    [InlineData("0.50", true)]      // NuGet reads it as 0.50.0 (#739 cross review)
+    [InlineData("0.49", false)]
     [InlineData("1.0.0", true)]
     [InlineData("0.0.0-local", true)]   // a framework packed from the repository (the build smoke test)
     public void CoreVersionSupportsTests_RequiresTheNet10Build(string version, bool supported)

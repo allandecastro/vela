@@ -166,7 +166,9 @@ internal sealed record ScaffoldOptions(
             return true;
         }
 
-        return version == new Version(0, 0, 0) || version >= Version.Parse(MinimumCoreVersionForTests);
+        // NuGet reads a missing component as 0 ("0.50" is 0.50.0); System.Version reads it as -1, which sorts lower.
+        Version normalized = new Version(version.Major, version.Minor, Math.Max(version.Build, 0));
+        return normalized == new Version(0, 0, 0) || normalized >= Version.Parse(MinimumCoreVersionForTests);
     }
 
     // Windows reserved device names: unusable as a folder / file name on Windows even with a valid character set.

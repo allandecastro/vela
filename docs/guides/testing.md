@@ -45,13 +45,22 @@ What follows from it:
   attributes would clash with the test assembly's.
 - The test project does not inherit what the plugin project declares: add a package, assembly or project reference of
   the plugin project to the test project too, and the build settings the sources need (`DefineConstants`,
-  `AllowUnsafeBlocks`) and embedded resources.
+  `AllowUnsafeBlocks`).
+- An embedded resource is named after the project's root namespace, so the plugin's resource gets another name in
+  the test assembly and `GetManifestResourceStream` returns null there. Give it the plugin's name with `LogicalName`:
+
+  ```xml
+  <EmbeddedResource Include="..\..\src\Zava.Plugins\Data\rates.json" LogicalName="Zava.Plugins.Data.rates.json" />
+  ```
 - The tests run on .NET 10, not on the .NET Framework of the sandbox. Culture-sensitive string operations can differ
-  (ICU instead of NLS), so compare strings ordinally in assertions. A .NET Framework API that .NET 10 lacks fails to
+  (ICU instead of NLS), so compare strings ordinally in assertions. In a container with invariant globalization
+  (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, the default of Alpine images), every culture formats as the invariant
+  one, so a test on a localized message or a formatted number can pass locally and fail there. A .NET Framework API that .NET 10 lacks fails to
   compile, and some that it keeps throw `PlatformNotSupportedException` when called (`BinaryFormatter`,
   `AppDomain.CreateDomain`). Test a plugin that needs such an API with the earlier layout below, on `net48`.
 - The plugin classes and the test classes share one assembly, so `PluginPipeline.FromAssemblyOf<T>()` also registers
-  a plugin class declared in the tests.
+  a plugin class declared in the tests, and the tests cannot declare an assembly attribute the plugin already has
+  (such as `[assembly: VelaServiceRegistrar(...)]`).
 
 The earlier layout, which a test project created by an earlier `vela init` has, targets `net48`: a `ProjectReference`
 to the plugin project, the `Microsoft.CrmSdk.CoreAssemblies` package and a `System.Net.Http` reference. It keeps
