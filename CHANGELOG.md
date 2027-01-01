@@ -25,14 +25,7 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Added (Framework)
-
-- `Vela.Plugins` and `Vela.Testing` also target `net10.0`, as `Vela.Messages` already did: the first step toward
-  running plugin tests with `dotnet test` on macOS and Linux, without Mono (#739); the test projects `vela init`
-  scaffolds use it (see Changed (CLI)). The `net462` build behaves as before and is the one a plugin deploys:
-  its package dependencies are the same as before. The `net10.0` build uses `Microsoft.PowerPlatform.Dataverse.Client`
-  for the `Microsoft.Xrm.Sdk` types, is never deployed, and is not the sandbox runtime (for example, string comparison
-  follows ICU instead of NLS).
+## [0.38.0] - 2027-01-01 (Vela.Cli)
 
 ### Changed (CLI)
 
@@ -45,6 +38,17 @@ All notable changes to Vela are documented here. The format is based on
   `net10.0` build (pass a newer `--core-version`, or `--no-tests`). An existing test project keeps working as it is;
   [Testing](https://allandecastro.github.io/vela/guides/testing.html#target-framework) shows how to move it to
   `net10.0`.
+
+## [0.50.0] - 2027-01-01 (Vela.Messages + Vela.Plugins + Vela.Testing)
+
+### Added (Framework)
+
+- `Vela.Plugins` and `Vela.Testing` also target `net10.0`, as `Vela.Messages` already did: the first step toward
+  running plugin tests with `dotnet test` on macOS and Linux, without Mono (#739); the test projects `vela init`
+  scaffolds use it (see Changed (CLI)). The `net462` build behaves as before and is the one a plugin deploys:
+  its package dependencies are the same as before. The `net10.0` build uses `Microsoft.PowerPlatform.Dataverse.Client`
+  for the `Microsoft.Xrm.Sdk` types, is never deployed, and is not the sandbox runtime (for example, string comparison
+  follows ICU instead of NLS).
 
 ## [0.37.0] - 2027-01-01 (Vela.Cli)
 
