@@ -70,7 +70,9 @@ never-empty edges, culture and version fallbacks). Kill the real ones, and do no
 
 ## Run an area locally
 
-Stryker builds `net462` projects only on Windows, so the harness and plugin-runtime areas run only on Windows. The
+Stryker builds `net462` projects only on Windows, so the harness and plugin-runtime areas run only on Windows. Their
+projects also target `net10.0`; each of those areas sets `target-framework: net462`, so mutation is measured on the
+sandbox's framework. The
 `net10.0` areas (the CLI cores and the analyzers) run anywhere. Run an area from its test project directory with its
 configuration, or narrow it to one file:
 

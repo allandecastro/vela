@@ -158,9 +158,9 @@ public static class FrameworkManifestScanner
     // nothing; report the innermost cause.
     private static string DiscoveryFailure(string subject, Exception ex)
     {
-        while (ex is TargetInvocationException { InnerException: { } inner })
+        while (ex is TargetInvocationException { InnerException: not null } wrapper)
         {
-            ex = inner;
+            ex = wrapper.InnerException!;
         }
 
         return $"{subject} discovery failed ({ex.GetType().Name}): {ex.Message}";
