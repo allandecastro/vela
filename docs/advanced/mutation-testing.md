@@ -71,8 +71,9 @@ never-empty edges, culture and version fallbacks). Kill the real ones, and do no
 ## Run an area locally
 
 Stryker builds `net462` projects only on Windows, so the harness and plugin-runtime areas run only on Windows. Their
-projects also target `net10.0`; `mutation.yml` sets `VELA_NET462_ONLY=true`, which makes them build `net462` only, so
-mutation is measured on the sandbox's framework. Set it too for a local run. The
+projects also target `net10.0`; `mutation.yml` creates a `.vela-net462-only` file at the repository root, which makes
+them build `net462` only (see `Directory.Build.props`), so mutation is measured on the sandbox's framework. Create it
+too for a local run, and delete it afterwards. The
 `net10.0` areas (the CLI cores and the analyzers) run anywhere. Run an area from its test project directory with its
 configuration, or narrow it to one file:
 

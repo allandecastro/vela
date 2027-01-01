@@ -63,3 +63,6 @@ docs/obj/
 
 # macOS
 .DS_Store
+
+# Mutation testing: builds the framework projects net462 only (Directory.Build.props, mutation.yml).
+.vela-net462-only

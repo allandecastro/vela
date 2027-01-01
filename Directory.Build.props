@@ -7,6 +7,15 @@
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
+  <!-- Vela.Plugins, Vela.Testing and their test projects target net462 and net10.0 (#739). Mutation testing builds them
+       net462 only (VelaNet462Only): Stryker does not pair a multi-targeted test project with the mutated target
+       reliably. mutation.yml turns it on with a .vela-net462-only file at the repository root, which every MSBuild
+       evaluation sees (Stryker's project analysis does not inherit the job's environment variables); locally, the
+       file or VELA_NET462_ONLY=true does the same. -->
+  <PropertyGroup>
+    <VelaNet462Only Condition="'$(VELA_NET462_ONLY)' == 'true' or Exists('$(MSBuildThisFileDirectory).vela-net462-only')">true</VelaNet462Only>
+  </PropertyGroup>
+
   <!-- Shared NuGet packaging metadata (only applied to packable projects). -->
   <PropertyGroup Condition="'$(IsPackable)' != 'false'">
     <VelaRepoUrl>https://github.com/allandecastro/vela</VelaRepoUrl>
