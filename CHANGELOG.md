@@ -35,6 +35,11 @@ All notable changes to Vela are documented here. The format is based on
 - Harness: creating a `transactioncurrency` row that sets its own `transactioncurrencyid` (an early-bound currency
   always does) no longer throws an `InvalidCastException`; the base-currency code read that primary key as a lookup.
 
+### Docs
+
+- The **AI layer** section follows vela-agentic v0.18.0: see its
+  [release notes](https://github.com/allandecastro/vela-agentic/releases/tag/v0.18.0).
+
 ## [0.38.0] - 2027-01-01 (Vela.Cli)
 
 ### Changed (CLI)
