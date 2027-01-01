@@ -53,14 +53,15 @@ What follows from it:
   <EmbeddedResource Include="..\..\src\Zava.Plugins\Data\rates.json" LogicalName="Zava.Plugins.Data.rates.json" />
   ```
 - The tests run on .NET 10, not on the .NET Framework of the sandbox. Culture-sensitive string operations can differ
-  (ICU instead of NLS), so compare strings ordinally in assertions. In a container with invariant globalization
-  (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, the default of Alpine images), every culture formats as the invariant
-  one, so a test on a localized message or a formatted number can pass locally and fail there. A .NET Framework API that .NET 10 lacks fails to
-  compile, and some that it keeps throw `PlatformNotSupportedException` when called (`BinaryFormatter`,
-  `AppDomain.CreateDomain`). Test a plugin that needs such an API with the earlier layout below, on `net48`.
+  (ICU instead of NLS), so compare strings ordinally in assertions. With invariant globalization
+  (`DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`, set in some runtime-only container images), creating a culture throws
+  `CultureNotFoundException` and Vela's localized messages fall back to the invariant culture, so a test on a
+  localized message can pass locally and fail there. A .NET Framework API that .NET 10 lacks fails to compile, and
+  some that it keeps throw `PlatformNotSupportedException` when called (`BinaryFormatter`, `AppDomain.CreateDomain`).
+  Test a plugin that needs such an API with the earlier layout below, on `net48`.
 - The plugin classes and the test classes share one assembly, so `PluginPipeline.FromAssemblyOf<T>()` also registers
-  a plugin class declared in the tests, and the tests cannot declare an assembly attribute the plugin already has
-  (such as `[assembly: VelaServiceRegistrar(...)]`).
+  a plugin class declared in the tests, and the tests cannot declare a single-use assembly attribute the plugin
+  already has (such as `[assembly: VelaServiceRegistrar(...)]`).
 
 The earlier layout, which a test project created by an earlier `vela init` has, targets `net48`: a `ProjectReference`
 to the plugin project, the `Microsoft.CrmSdk.CoreAssemblies` package and a `System.Net.Http` reference. It keeps

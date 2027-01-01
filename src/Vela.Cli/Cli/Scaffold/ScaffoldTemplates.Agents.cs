@@ -21,7 +21,8 @@ internal static partial class ScaffoldTemplates
                   : string.Empty)
             : string.Empty;
         string testCommand = options.IncludeTests
-            ? $"dotnet test tests/{prefix}.Plugins.Tests -c Release   # any OS\n"
+            ? $"dotnet test tests/{prefix}.Plugins.Tests -c Release   # any OS\n" +
+              (options.IncludeIntegrations ? $"dotnet test tests/{prefix}.Integrations.Tests -c Release\n" : string.Empty)
             : string.Empty;
         // With --no-tests the solution has no test project and no Vela.Testing reference, so the guide names neither.
         string packages = options.IncludeTests ? "`Vela.Plugins`, `Vela.Testing` and the `vela` CLI" : "`Vela.Plugins` and the `vela` CLI";

@@ -30,7 +30,9 @@ public class ProjectScaffolderTests
     [Fact]
     public void AgentsGuide_NamesTheIntegrationsTestProject_OnlyWithIntegrations()
     {
-        Assert.Contains("- `tests/Zava.Integrations.Tests`: the same, for `src/Zava.Integrations`.", ScaffoldTemplates.AgentsGuide(Options("unused", integrations: true)));
+        string guide = ScaffoldTemplates.AgentsGuide(Options("unused", integrations: true));
+        Assert.Contains("- `tests/Zava.Integrations.Tests`: the same, for `src/Zava.Integrations`.", guide);
+        Assert.Contains("dotnet test tests/Zava.Integrations.Tests -c Release", guide);
         Assert.DoesNotContain("Zava.Integrations.Tests", ScaffoldTemplates.AgentsGuide(Options("unused", integrations: false)));
     }
 
