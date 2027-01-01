@@ -20,6 +20,40 @@ dotnet add package Vela.Testing
 `vela add test <Plugin>` writes a first `PluginPipeline` test for each step of a plugin, and a test for a Custom API
 (see [Add a file](add.md)). The test project that `vela init` scaffolds already references `Vela.Testing`.
 
+## Target framework
+
+The plugin project targets `net48`, the framework Dataverse runs. The test project that `vela init` scaffolds targets
+`net10.0`, so `dotnet test` runs it on Windows, macOS and Linux. It does not reference the plugin project: it compiles
+the plugin sources itself, and the plugin package the build produces stays the same.
+
+```xml
+<TargetFramework>net10.0</TargetFramework>
+...
+<ItemGroup>
+  <ProjectReference Include="..\..\src\Zava.Shared\Zava.Shared.csproj" />
+</ItemGroup>
+<ItemGroup>
+  <Compile Include="..\..\src\Zava.Plugins\**\*.cs" Exclude="..\..\src\Zava.Plugins\bin\**;..\..\src\Zava.Plugins\obj\**" Link="Zava.Plugins\%(RecursiveDir)%(Filename)%(Extension)" />
+  <Compile Include="..\..\src\Zava.Shared\Models\Generated\Messages\*.Steps.cs" Link="Zava.Plugins\Models\Generated\Messages\%(Filename)%(Extension)" />
+</ItemGroup>
+```
+
+What follows from it:
+
+- A file added to the plugin project is compiled into the tests without a project change, and `vela add test` finds
+  the plugin class through that `Compile Include`.
+- The tests run on .NET 10, not on the .NET Framework of the sandbox: culture-sensitive string operations can differ
+  (ICU instead of NLS), so compare strings ordinally in assertions. A plugin that uses an API .NET 10 does not have
+  fails to compile in the test project; keep such a test project on `net48`.
+- The plugin classes and the test classes share one assembly, so `PluginPipeline.FromAssemblyOf<T>()` also registers
+  a plugin class declared in the tests.
+
+A test project created by an earlier `vela init` targets `net48` and references the plugin project. It keeps working
+with `dotnet test` on Windows. To run it on macOS or Linux, either move it to the layout above (`net10.0`, drop the
+plugin `ProjectReference`, the `Microsoft.CrmSdk.CoreAssemblies` package and the `System.Net.Http` reference, add the
+two `Compile Include` items, on a Vela.Plugins and Vela.Testing version with a `net10.0` build), or run its assembly with Mono and the
+xUnit console runner: `mono ~/.nuget/packages/xunit.runner.console/<version>/tools/net462/xunit.console.exe <tests>.dll`.
+
 ## What the pipeline tests
 
 Registered with every plugin of the assembly (`PluginPipeline.FromAssemblyOf<T>()`), the pipeline is an

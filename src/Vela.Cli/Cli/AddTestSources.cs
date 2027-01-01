@@ -21,6 +21,7 @@ internal static class AddTestSources
     internal sealed record PluginStep(string Message, string? RequestType, string[] Filters, string? Stage = null);
 
     private static readonly Regex ProjectReference = new(@"<ProjectReference\s+Include\s*=\s*""(?<path>[^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex CompileInclude = new(@"<Compile\s+Include\s*=\s*""(?<path>[^""]+)""", RegexOptions.Compiled);
     private static readonly Regex NamespaceDecl = new(@"^\s*namespace\s+(?<ns>[\w\.]+)", RegexOptions.Compiled | RegexOptions.Multiline);
     private static readonly Regex ClassDecl = new(@"\bclass\s+(?<name>[A-Za-z_]\w*)(?<tail>[^{;]*)", RegexOptions.Compiled);
     private static readonly Regex StepChain = new(
@@ -33,8 +34,10 @@ internal static class AddTestSources
     private static readonly Regex RegisterCustomApiCall = new(@"\bRegisterCustomApi\s*\(\s*(?:(?<literal>"")|(?<name>[A-Za-z_][\w\.]*))", RegexOptions.Compiled);
 
     /// <summary>
-    /// The directories whose sources are searched: those of the projects <paramref name="projectFile"/> references, or,
-    /// when it references none that exist, the solution root (see <see cref="AddCommand.FindSolutionRoot"/>).
+    /// The directories whose sources are searched: those of the projects <paramref name="projectFile"/> references and
+    /// those its <c>Compile Include</c> items draw sources from (a scaffolded test project compiles the plugin sources
+    /// rather than referencing the plugin project), or, when none exists, the solution root (see
+    /// <see cref="AddCommand.FindSolutionRoot"/>).
     /// </summary>
     internal static string[] SearchRoots(string projectFile, string projectDir)
     {
@@ -58,6 +61,36 @@ internal static class AddTestSources
                 roots.Add(dir);
             }
         }
+
+        // A wildcard include (..\..\src\Zava.Plugins\**\*.cs) searches the directory before its first wildcard; a
+        // single file, its directory.
+        foreach (Match include in CompileInclude.Matches(project))
+        {
+            foreach (string pattern in include.Groups["path"].Value.Split(';'))
+            {
+                string relative = pattern.Trim().Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+                int wildcard = relative.IndexOfAny(['*', '?']);
+                string? dir = wildcard >= 0
+                    ? relative.Substring(0, relative.LastIndexOf(Path.DirectorySeparatorChar, wildcard) + 1)
+                    : Path.GetDirectoryName(relative);
+                if (string.IsNullOrEmpty(dir) || relative.Contains("$(", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string full = Path.GetFullPath(Path.Combine(projectDir, dir)).TrimEnd(Path.DirectorySeparatorChar);
+                if (Directory.Exists(full) && !roots.Contains(full, StringComparer.Ordinal))
+                {
+                    roots.Add(full);
+                }
+            }
+        }
+
+        // A root inside another (the Shared project's Messages folder, under the Shared project) is already searched.
+        string sep = Path.DirectorySeparatorChar.ToString();
+        roots = roots
+            .Where(root => !roots.Any(other => other != root && root.StartsWith(other.TrimEnd(Path.DirectorySeparatorChar) + sep, StringComparison.Ordinal)))
+            .ToList();
 
         return roots.Count > 0 ? roots.ToArray() : [AddCommand.FindSolutionRoot(projectDir)];
     }

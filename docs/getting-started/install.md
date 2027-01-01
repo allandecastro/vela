@@ -1,5 +1,5 @@
 ---
-_description: "Install the vela CLI and the prerequisites: the .NET 10 SDK, Mono for .NET Framework tests outside Windows, an existing unmanaged solution"
+_description: "Install the vela CLI and the prerequisites: the .NET 10 SDK and an existing unmanaged solution"
 ---
 
 # Install
@@ -15,13 +15,9 @@ packages that `vela init` references for you.
 ## Prerequisites
 
 - **.NET 10 SDK.** The CLI is a `net10.0` tool. The same SDK builds the `net48` plugin projects on any OS, because
-  it brings the .NET Framework reference assemblies.
-- **Mono, to run plugin tests outside Windows.** Plugins and their `Vela.Testing` tests target `net48`, and
-  `dotnet test` runs a .NET Framework test project on Windows only. On macOS and Linux, install Mono
-  (`brew install mono`, or your distribution's `mono-complete`), add the `xunit.runner.console` package to the test
-  project, and run the built test assembly with it:
-  `mono ~/.nuget/packages/xunit.runner.console/<version>/tools/net462/xunit.console.exe <tests>.dll`.
-  Building needs no Mono.
+  it brings the .NET Framework reference assemblies, and runs the `net10.0` test projects that `vela init` scaffolds
+  with `dotnet test` on Windows, macOS and Linux. A test project created by an earlier `vela init` targets `net48`:
+  see [Testing](../guides/testing.md#target-framework) to run it outside Windows or move it to `net10.0`.
 - **A Dataverse solution and its publisher.** `vela plan` and `vela apply --solution <uniqueName>` deploy into an
   existing unmanaged solution and take the plugin package's required publisher prefix from it. Create the solution
   first (see [Create a solution](https://learn.microsoft.com/power-apps/maker/data-platform/create-solution) on

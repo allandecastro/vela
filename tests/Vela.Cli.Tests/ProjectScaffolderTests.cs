@@ -145,10 +145,8 @@ public class ProjectScaffolderTests
             string sln = File.ReadAllText(Path.Combine(root, "ZavaSales.sln"));
             Assert.Contains("src\\Zava.Integrations\\Zava.Integrations.csproj", sln);
             Assert.Contains("tests\\Zava.Integrations.Tests\\Zava.Integrations.Tests.csproj", sln);
-            Assert.Contains("..\\..\\src\\Zava.Integrations\\Zava.Integrations.csproj", File.ReadAllText(Path.Combine(root, "tests", "Zava.Integrations.Tests", "Zava.Integrations.Tests.csproj")));
+            Assert.Contains("..\\..\\src\\Zava.Integrations\\**\\*.cs", File.ReadAllText(Path.Combine(root, "tests", "Zava.Integrations.Tests", "Zava.Integrations.Tests.csproj")));
             Assert.DoesNotContain("SignPluginPackage", File.ReadAllText(Path.Combine(root, "src", "Zava.Integrations", "Zava.Integrations.csproj")));
-            // An integration test builds an HttpClient around a fake handler; on net48 that needs the GAC facade.
-            Assert.Contains("<Reference Include=\"System.Net.Http\" />", File.ReadAllText(Path.Combine(root, "tests", "Zava.Integrations.Tests", "Zava.Integrations.Tests.csproj")));
 
             string readme = File.ReadAllText(Path.Combine(root, "README.md"));
             Assert.Contains("`src/Zava.Integrations` - a second plugin package", readme);
@@ -411,9 +409,9 @@ public class ProjectScaffolderTests
             File.WriteAllText(trx, "<TestRun xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\"><ResultSummary outcome=\"Completed\"><Counters total=\"3\" executed=\"3\" passed=\"3\" failed=\"0\" error=\"0\" /></ResultSummary></TestRun>");
             Assert.Equal((3, 0), ReadTrxCounts(trx));
 
-            string xml = Path.Combine(temp, "r.xml");
-            File.WriteAllText(xml, "<assemblies><assembly name=\"a.dll\" total=\"4\" passed=\"3\" failed=\"1\" skipped=\"0\" errors=\"0\" /></assemblies>");
-            Assert.Equal((3, 1), ReadXunitCounts(xml));
+            string failing = Path.Combine(temp, "f.trx");
+            File.WriteAllText(failing, "<TestRun xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\"><ResultSummary outcome=\"Failed\"><Counters total=\"4\" executed=\"4\" passed=\"2\" failed=\"1\" error=\"1\" /></ResultSummary></TestRun>");
+            Assert.Equal((2, 2), ReadTrxCounts(failing));
         });
     }
 
@@ -885,7 +883,7 @@ public class ProjectScaffolderTests
     }
 
     [Fact]
-    public void Generate_TestProject_ReferencesPluginsAndVelaTesting()
+    public void Generate_TestProject_CompilesThePluginSourcesWithVelaTesting()
     {
         RunInTempDir(temp =>
         {
@@ -896,7 +894,9 @@ public class ProjectScaffolderTests
 
             Assert.Contains("Vela.Testing", testsCsproj);
             Assert.Contains("xunit", testsCsproj);
-            Assert.Contains("..\\..\\src\\Zava.Plugins\\Zava.Plugins.csproj", testsCsproj);
+            // #739: the plugin sources, not a reference to the net48 plugin project.
+            Assert.Contains("<Compile Include=\"..\\..\\src\\Zava.Plugins\\**\\*.cs\"", testsCsproj);
+            Assert.DoesNotContain("Zava.Plugins.csproj", testsCsproj);
         });
     }
 
@@ -1046,7 +1046,7 @@ public class ProjectScaffolderTests
         // Heavy integration test: restores + builds a generated --samples solution end to end, which is the only thing
         // that actually compiles the generated C#, then runs its generated tests and scans the packages as `vela plan`
         // does. Opt-in (VELA_BUILD_SMOKE=1) so the default suite stays fast and offline; needs the .NET SDK plus
-        // network/cache for the Microsoft SDK packages (and mono to run the net48 tests off Windows).
+        // network/cache for the Microsoft SDK packages. The generated tests target net10.0 and run on any OS.
         RunInTempDir(temp =>
         {
             Assert.Equal(ExitSuccess, ProjectScaffolder.Generate(Options(temp) with { ManagedIdentity = true }));
@@ -1072,8 +1072,7 @@ public class ProjectScaffolderTests
             Assert.Equal(ExitSuccess, AddCommand.Run(["test", "Lookup", "--kind", "customapi", "--project", testsProject]));
             Assert.Contains("Declares_Its_Parameters", File.ReadAllText(Path.Combine(root, "tests", "Zava.Plugins.Tests", "GlobalCustomApis", "LookupCustomApiTests.cs")));
 
-            // A test that drives an HttpClient through a fake handler, as integration tests do: it only compiles on
-            // net48 when the test project references the System.Net.Http facade.
+            // A test that drives an HttpClient through a fake handler, as integration tests do.
             File.WriteAllText(Path.Combine(root, "tests", "Zava.Integrations.Tests", "HttpClientFakeHandlerTests.cs"), """
                 using System.Net;
                 using System.Net.Http;
@@ -1409,27 +1408,25 @@ public class ProjectScaffolderTests
         }
     }
 
-    // Runs every generated net48 test assembly: `dotnet test` on Windows, the xunit console under mono elsewhere.
+    // Runs every generated test project with `dotnet test`: they target net10.0 (#739), so this runs on any OS.
     private static void RunGeneratedTests(string root)
     {
         string[] assemblies = Directory.GetDirectories(Path.Combine(root, "tests"))
-            .Select(dir => Path.Combine(dir, "bin", "Release", "net48", Path.GetFileName(dir) + ".dll"))
+            .Select(dir => Path.Combine(dir, "bin", "Release", "net10.0", Path.GetFileName(dir) + ".dll"))
             .ToArray();
         Assert.NotEmpty(assemblies);
         foreach (string assembly in assemblies)
         {
             Assert.True(File.Exists(assembly), $"Test assembly not built: {assembly}");
 
-            // The counts come from the runner's XML report, never its console text, which is localized (a French
-            // runner prints "réussite : N"): a TRX file from `dotnet test`, the xunit XML from the console runner.
-            string report = Path.Combine(root, Path.GetFileNameWithoutExtension(assembly) + (OperatingSystem.IsWindows() ? ".trx" : ".xunit.xml"));
-            (int exit, string output) = OperatingSystem.IsWindows()
-                ? RunProcess("dotnet", $"test \"{assembly}\" --logger \"trx;LogFileName={report}\" --blame-hang-timeout 2m", root)
-                : RunProcess("mono", $"\"{FindXunitConsole()}\" \"{assembly}\" -noshadow -xml \"{report}\"", root);
+            // The counts come from the TRX report, never the console text, which is localized (a French runner prints
+            // "réussite : N").
+            string report = Path.Combine(root, Path.GetFileNameWithoutExtension(assembly) + ".trx");
+            (int exit, string output) = RunProcess("dotnet", $"test \"{assembly}\" --logger \"trx;LogFileName={report}\" --blame-hang-timeout 2m", root);
             Assert.True(exit == 0, output);
             Assert.True(File.Exists(report), $"The test runner wrote no report at {report}.\n{output}");
 
-            (int passed, int failed) = OperatingSystem.IsWindows() ? ReadTrxCounts(report) : ReadXunitCounts(report);
+            (int passed, int failed) = ReadTrxCounts(report);
             Assert.True(failed == 0, output);
             // A runner that discovers nothing also exits 0: require that tests actually ran.
             Assert.True(passed > 0, $"No generated test ran in {assembly}.\n{output}");
@@ -1442,29 +1439,6 @@ public class ProjectScaffolderTests
         System.Xml.Linq.XElement counters = System.Xml.Linq.XDocument.Load(trxPath).Descendants()
             .First(element => element.Name.LocalName == "Counters");
         return ((int?)counters.Attribute("passed") ?? 0, ((int?)counters.Attribute("failed") ?? 0) + ((int?)counters.Attribute("error") ?? 0));
-    }
-
-    // xunit v2 XML: <assemblies><assembly total="N" passed="N" failed="N" errors="N" .../></assemblies>.
-    internal static (int Passed, int Failed) ReadXunitCounts(string xmlPath)
-    {
-        System.Xml.Linq.XElement[] assemblies = System.Xml.Linq.XDocument.Load(xmlPath).Descendants("assembly").ToArray();
-        return (
-            assemblies.Sum(a => (int?)a.Attribute("passed") ?? 0),
-            assemblies.Sum(a => ((int?)a.Attribute("failed") ?? 0) + ((int?)a.Attribute("errors") ?? 0)));
-    }
-
-    private static string FindXunitConsole()
-    {
-        string packages = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        string? console = Directory.Exists(Path.Combine(packages, "xunit.runner.console"))
-            ? Directory.GetFiles(Path.Combine(packages, "xunit.runner.console"), "xunit.console.exe", SearchOption.AllDirectories)
-                .Where(path => path.Contains($"{Path.DirectorySeparatorChar}net462{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-                .OrderByDescending(path => path, StringComparer.Ordinal)
-                .FirstOrDefault()
-            : null;
-        Assert.True(console is not null, "xunit.runner.console (net462 xunit.console.exe) is not in the NuGet cache; restore it to run the generated tests under mono.");
-        return console!;
     }
 
     private static string? FindRepoProject(string projectName)

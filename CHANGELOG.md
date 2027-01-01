@@ -34,6 +34,16 @@ All notable changes to Vela are documented here. The format is based on
   for the `Microsoft.Xrm.Sdk` types, is never deployed, and is not the sandbox runtime (for example, string comparison
   follows ICU instead of NLS).
 
+### Changed (CLI)
+
+- The test projects `vela init` scaffolds target `net10.0`, so `dotnet test` runs them on Windows, macOS and Linux,
+  without Mono (#739). The plugin projects stay on `net48` and their packages do not change: a test project no
+  longer references its plugin project, it compiles the plugin sources (a linked `Compile Include`, plus the
+  `*.Steps.cs` files of the Shared project). `vela add test` also finds the class under test through a
+  `Compile Include`. An existing test project keeps working as it is;
+  [Testing](https://allandecastro.github.io/vela/guides/testing.html#target-framework) shows how to move it to
+  `net10.0`.
+
 ## [0.37.0] - 2027-01-01 (Vela.Cli)
 
 ### Changed (breaking)

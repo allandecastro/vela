@@ -70,7 +70,8 @@ Full guides, reference and FAQ live at **[allandecastro.github.io/vela](https://
 The libraries target .NET Framework 4.6.2 so any supported plugin project can reference them (see
 [Support for .NET Framework versions](https://learn.microsoft.com/power-apps/developer/data-platform/supported-customizations#support-for-net-framework-versions)
 on Microsoft Learn); `vela init` scaffolds plugin projects on `net48`. `Vela.Plugins` and `Vela.Testing` also ship a
-.NET 10.0 build, for tests only; a plugin deployed to Dataverse uses the .NET Framework build. See [Target framework](https://allandecastro.github.io/vela/guides/migrating.html#before-you-start) for the plugin-package caveat.
+.NET 10.0 build, for tests only: the test projects `vela init` scaffolds target `net10.0` and run with `dotnet test` on
+any OS. A plugin deployed to Dataverse uses the .NET Framework build. See [Target framework](https://allandecastro.github.io/vela/guides/migrating.html#before-you-start) for the plugin-package caveat.
 
 ## Install
 

@@ -11,10 +11,13 @@ internal static partial class ScaffoldTemplates
     {
         string prefix = options.Prefix;
         string testsLine = options.IncludeTests
-            ? $"- `tests/{prefix}.Plugins.Tests`: xUnit tests on the in-memory harness (`Vela.Testing`), no Dataverse connection.\n"
+            ? $"- `tests/{prefix}.Plugins.Tests`: xUnit tests on the in-memory harness (`Vela.Testing`), no Dataverse connection.\n" +
+              $"  It targets .NET 10 and compiles the plugin sources itself (no reference to the net48 plugin project), so a\n" +
+              $"  new file in `src/{prefix}.Plugins` is tested without any project change. .NET 10 is not the sandbox runtime:\n" +
+              $"  compare strings ordinally in tests.\n"
             : string.Empty;
         string testCommand = options.IncludeTests
-            ? $"dotnet test tests/{prefix}.Plugins.Tests -c Release   # net48: on macOS/Linux run the test dll with Mono + xunit.console instead\n"
+            ? $"dotnet test tests/{prefix}.Plugins.Tests -c Release   # any OS\n"
             : string.Empty;
         // With --no-tests the solution has no test project and no Vela.Testing reference, so the guide names neither.
         string packages = options.IncludeTests ? "`Vela.Plugins`, `Vela.Testing` and the `vela` CLI" : "`Vela.Plugins` and the `vela` CLI";

@@ -6,7 +6,7 @@ Key facts: plugin classes are `sealed partial` with a primary constructor `(stri
 
 ## Getting started
 
-- [Install](https://allandecastro.github.io/vela/getting-started/install.md): Install the vela CLI and the prerequisites: the .NET 10 SDK, Mono for .NET Framework tests outside Windows, an existing unmanaged solution
+- [Install](https://allandecastro.github.io/vela/getting-started/install.md): Install the vela CLI and the prerequisites: the .NET 10 SDK and an existing unmanaged solution
 - [Quickstart](https://allandecastro.github.io/vela/getting-started/quickstart.md): From an empty folder to a tested, registered plugin: install, init, models, add, build and test, plan, apply
 - [Initialize a solution](https://allandecastro.github.io/vela/getting-started/initialize-a-solution.md): What vela init scaffolds and where to edit
 
