@@ -147,7 +147,7 @@ internal sealed record ScaffoldOptions(
     // whose API the scaffolded code needs (the typed message contexts landed in 0.3.0; the typed-requests
     // surface - Vela.Messages.TypedRequest - landed in 0.8.0; the async-only Custom API step surface the
     // generated On<Message>() extensions can emit - OnAsyncOnly / IAsyncOnlyModeSelector - landed in 0.9.0).
-    public const string DefaultCoreVersion = "0.49.0";
+    public const string DefaultCoreVersion = "0.50.0";
 
     // The first framework release whose Vela.Plugins and Vela.Testing ship the net10.0 build that the scaffolded
     // test projects (net10.0, #739) compile against. An older version restores its net462 build through
