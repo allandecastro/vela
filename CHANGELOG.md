@@ -25,7 +25,13 @@ All notable changes to Vela are documented here. The format is based on
 
 ## [Unreleased]
 
-### Fixed (Framework)
+### Changed (CLI)
+
+- `vela init` falls back to framework 0.50.1 when nuget.org cannot be reached (it was 0.50.0).
+
+## [0.50.1] - 2027-01-02 (Vela.Messages + Vela.Plugins + Vela.Testing)
+
+### Fixed
 
 - Harness: `Seed(...)` fills the base-currency values a seeded record lacks: each money column's `<column>_base` and
   `exchangerate`, when the record's `transactioncurrencyid` is a currency in the store with a positive
